@@ -1,0 +1,31 @@
+# Ferramentas locais
+.maestri/
+CLAUDE.md
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+**/application-local.yml
+
+# Backend
+backend/build/
+backend/.gradle/
+backend/bin/
+backend/out/
+backend/data/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.vite/
+
+# E2E
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
