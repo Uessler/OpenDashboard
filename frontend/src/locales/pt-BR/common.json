@@ -221,6 +221,14 @@
       "notFoundDescription": "Este quadro não existe ou você não tem acesso a ele.",
       "backToTeam": "Voltar para a equipe"
     },
+    "realtime": {
+      "live": "Ao vivo",
+      "reconnecting": "Reconectando…",
+      "liveStatusLabel": "Conexão em tempo real: Ao vivo",
+      "reconnectingStatusLabel": "Conexão em tempo real: Reconectando…",
+      "boardDeletedNotice": "Este quadro foi excluído por outro membro da equipe.",
+      "boardUnavailableNotice": "Você não tem mais acesso a este quadro."
+    },
     "filters": {
       "searchPlaceholder": "Buscar por título ou descrição...",
       "searchLabel": "Buscar tarefas",
@@ -370,8 +378,8 @@
     "drawer": {
       "loading": "Carregando tarefa...",
       "notFound": "Esta tarefa não foi encontrada ou foi excluída.",
-      "conflictTitle": "Conflito de edição",
-      "conflictReload": "Recarregar tarefa",
+      "externalUpdateBanner": "Esta tarefa foi alterada por outra pessoa.",
+      "externalUpdateReload": "Recarregar",
       "saved": "Salvo",
       "deleteButton": "Excluir tarefa",
       "deleteDialogTitle": "Excluir tarefa",
@@ -502,13 +510,25 @@
     "deleteDialogTitle": "Excluir notificação",
     "deleteDialogDescription": "Tem certeza de que deseja excluir esta notificação? Nenhum e-mail futuro será enviado por ela.",
     "deleteConfirm": "Excluir notificação",
-    "conflictTitle": "Notificação desatualizada",
-    "conflictReload": "Recarregar lista",
     "validation": {
       "targetStatusRequired": "Selecione o status de destino.",
       "recipientsRequired": "Selecione pelo menos um destinatário.",
       "recipientsMax": "Selecione no máximo {{max}} destinatários."
     }
+  },
+  "conflict": {
+    "dialog": {
+      "title": "Outra pessoa salvou antes de você",
+      "description": "Suas alterações não foram salvas para não sobrescrever a versão mais recente.",
+      "attemptedValueLabel": "O que você tentou salvar",
+      "copyButton": "Copiar",
+      "copied": "Copiado!",
+      "copyFailed": "Não foi possível copiar automaticamente. O texto foi selecionado para cópia manual.",
+      "reloadButton": "Recarregar"
+    },
+    "fieldValue": "{{field}}: {{value}}",
+    "statusValue": "{{name}} ({{category}})",
+    "hookToggleValue": "{{summary}} — {{state}}"
   },
   "errors": {
     "unknown": "Ocorreu um erro inesperado. Tente novamente.",

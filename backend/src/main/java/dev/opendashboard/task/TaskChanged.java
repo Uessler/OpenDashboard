@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public record TaskChanged(UUID eventId, UUID taskId, UUID boardId, UUID actorId, Instant at, List<Change> changes,
                           UUID enteredStatusId, TaskNotificationSnapshot snapshot,
-                          List<TaskNotificationSnapshot.Change> changedFields) {
+                          List<TaskNotificationSnapshot.Change> changedFields, UUID parentId, long version) {
 
     public TaskChanged {
         changes = List.copyOf(changes);

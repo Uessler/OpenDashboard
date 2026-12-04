@@ -29,7 +29,7 @@ class AttachmentFilesTest {
         var boardId = UUID.randomUUID();
         var actorId = UUID.randomUUID();
         var at = Instant.now();
-        var taskDeleted = new TaskDeleted(taskId, boardId, actorId, at);
+        var taskDeleted = new TaskDeleted(taskId, boardId, actorId, at, null);
         var snapshot = new TaskNotificationSnapshot(UUID.randomUUID(), "Board", 1, "Task", "Actor");
         var attachmentRemoved = new AttachmentRemoved(UUID.randomUUID(), UUID.randomUUID(), taskId, boardId,
                 actorId, at, snapshot, "attachment.txt");

@@ -442,23 +442,27 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     const titleInput = (await screen.findByLabelText('Título')) as HTMLInputElement;
     expect(titleInput.value).toBe('Configurar proxy reverso');
 
-    // Edit title -> triggers 409 conflict banner AND automatically reloads fresh version 2
+    // Edit title -> triggers 409 ConflictDialog showing attempted text and preserving draft
     await user.clear(titleInput);
     await user.type(titleInput, 'Minha edição local');
     await user.tab();
 
-    expect(await screen.findByText('Conflito de edição')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Esta tarefa foi alterada por outra pessoa.',
-    );
+    expect(
+      await screen.findByText('Outra pessoa salvou antes de você'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Minha edição local')).toBeInTheDocument();
 
-    // Task automatically reloaded to version 2 while keeping the conflict alert visible
+    // Clicking Reload fetches version 2 and updates input to colleague's title
+    await user.click(screen.getByRole('button', { name: 'Recarregar' }));
+
     await waitFor(() => {
       expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe(
         'Título atualizado por outro colega',
       );
     });
-    expect(screen.getByText('Conflito de edição')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Outra pessoa salvou antes de você'),
+    ).not.toBeInTheDocument();
 
     // Toggling a label preserves an unsaved description draft (no remount on version bump)
     const descInput = screen.getByLabelText('Descrição') as HTMLTextAreaElement;

@@ -864,16 +864,38 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     expect(screen.getAllByRole('button', { name: 'Editar comentário' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Excluir comentário' })).toHaveLength(2);
 
-    // Trigger 409 comment.version_conflict on Ana's comment
+    // Trigger 409 comment.version_conflict on Ana's comment -> opens ConflictDialog
     await user.click(screen.getByRole('button', { name: 'Editar comentário' }));
     const editBox = screen.getByLabelText('Editar texto do comentário');
     await user.type(editBox, ' edição local');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
+    const conflictTitle = await screen.findByText('Outra pessoa salvou antes de você');
+    const conflictDialog = conflictTitle.closest('[role="dialog"]') as HTMLElement;
     expect(
-      await screen.findByText(
-        'Este comentário foi alterado por outra pessoa. Recarregue para ver a versão mais recente.',
-      ),
+      within(conflictDialog).getByText('Nota da Ana edição local'),
     ).toBeInTheDocument();
+
+    // Cancel preserves local edit draft
+    await user.click(within(conflictDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(
+      screen.queryByText('Outra pessoa salvou antes de você'),
+    ).not.toBeInTheDocument();
+    expect(
+      (screen.getByLabelText('Editar texto do comentário') as HTMLTextAreaElement).value,
+    ).toBe('Nota da Ana edição local');
+
+    // Retry -> Reload fetches fresh version
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    const retryConflictTitle = await screen.findByText(
+      'Outra pessoa salvou antes de você',
+    );
+    const retryConflictDialog = retryConflictTitle.closest(
+      '[role="dialog"]',
+    ) as HTMLElement;
+    await user.click(
+      within(retryConflictDialog).getByRole('button', { name: 'Recarregar' }),
+    );
+    expect(await screen.findByText('Versão remota')).toBeInTheDocument();
   });
 });

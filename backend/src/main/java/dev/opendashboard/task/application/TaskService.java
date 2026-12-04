@@ -94,7 +94,7 @@ class TaskService implements TaskUseCases {
         tasks.addTask(task);
         hooks.createInitialHooks(task, scope.teamId(), command.hooks());
         history.record(task.id(), actor, now, "created", null, null);
-        events.publishEvent(new TaskCreated(task.id(), boardId, actor.value(), now));
+        events.publishEvent(new TaskCreated(task.id(), boardId, actor.value(), now, task.parentId()));
         return view(task, labels);
     }
 
@@ -183,7 +183,7 @@ class TaskService implements TaskUseCases {
                 existing.labelIds());
         var saved = tasks.updateTask(updated, false);
         events.publishEvent(new TaskMoved(taskId, boardId, actor.value(), saved.updatedAt(), existing.statusId(),
-                saved.statusId(), existing.position(), saved.position()));
+                saved.statusId(), existing.position(), saved.position(), saved.parentId(), saved.version()));
         var changes = changesBetween(existing, saved);
         var labels = labelsById(boardId);
         if (!changes.isEmpty()) {
@@ -214,16 +214,16 @@ class TaskService implements TaskUseCases {
         tasks.deleteTask(taskId);
         Instant now = Instant.now();
         for (UUID childId : childIds) {
-            events.publishEvent(new TaskDeleted(childId, boardId, actor.value(), now));
+            events.publishEvent(new TaskDeleted(childId, boardId, actor.value(), now, taskId));
         }
-        events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), now));
+        events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), now, task.parentId()));
     }
 
     private void publishChange(Task task, UserId actor, BoardAccess.Scope board, List<Change> changes,
             UUID enteredStatusId, List<TaskNotificationSnapshot.Change> recorded) {
         var snapshot = snapshots.capture(new TaskIdentity(task.number(), task.title()), board, actor);
         events.publishEvent(new TaskChanged(UuidV7.generate(), task.id(), task.boardId(), actor.value(),
-                task.updatedAt(), changes, enteredStatusId, snapshot, recorded));
+                task.updatedAt(), changes, enteredStatusId, snapshot, recorded, task.parentId(), task.version()));
     }
 
     private String positionAt(List<PositionedTask> column, int index) {

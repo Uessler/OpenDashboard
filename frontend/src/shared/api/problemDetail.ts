@@ -39,6 +39,21 @@ export function getApiProblemCode(problem?: ApiProblem): string | null {
   return trimmed || null;
 }
 
+export function isVersionConflictError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    if (error.status !== 409) {
+      return false;
+    }
+    const code = getApiProblemCode(error.problem);
+    return !code || code.endsWith('.version_conflict');
+  }
+  if (isApiProblem(error)) {
+    const code = getApiProblemCode(error);
+    return Boolean(code?.endsWith('.version_conflict'));
+  }
+  return false;
+}
+
 export interface TranslatedApiError {
   message: string;
   code: string | null;

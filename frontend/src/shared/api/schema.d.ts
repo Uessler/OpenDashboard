@@ -63,6 +63,40 @@ export interface paths {
         patch: operations["updateBoard"];
         trace?: never;
     };
+    "/api/boards/{boardId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subscribe to committed board changes
+         * @description Each SSE message contains `event: <type>` and `data: <JSON>`.
+         *
+         *     | Event | JSON data |
+         *     | --- | --- |
+         *     | `ready` | `{}` |
+         *     | `task.created`, `task.deleted` | `{taskId, parentId?, actorId}` |
+         *     | `task.updated`, `task.moved` | `{taskId, parentId?, actorId, version}` |
+         *     | `task.comments_changed`, `task.attachments_changed` | `{taskId, actorId}` |
+         *     | `board.updated`, `board.deleted` | `{boardId, actorId}` |
+         *
+         *     All IDs are UUIDs. `parentId` is present for subtasks. `version` is the committed task version.
+         *     The server sends a `: ping` comment every 25 seconds by default. A stream lasts at most 30 minutes.
+         *     The eleventh subscription for a user closes their oldest stream. Leaving the team closes streams for
+         *     that team. Deleting the board sends `board.deleted` and closes its streams. Reconnect and refetch to
+         *     resynchronize after a disconnect. The server does not replay events or use Last-Event-ID.
+         */
+        get: operations["subscribeBoardEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/boards/{boardId}/labels": {
         parameters: {
             query?: never;
@@ -652,6 +686,14 @@ export interface components {
             description?: string | null;
             name: string;
         };
+        BoardEventData: {
+            /** Format: uuid */
+            actorId: string;
+            /** Format: uuid */
+            boardId: string;
+        };
+        /** @enum {string} */
+        BoardEventType: "ready" | "task.created" | "task.updated" | "task.moved" | "task.deleted" | "task.comments_changed" | "task.attachments_changed" | "board.updated" | "board.deleted";
         BoardPatchRequest: {
             description?: string | null;
             name?: string;
@@ -916,6 +958,12 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        TaskActivityEventData: {
+            /** Format: uuid */
+            actorId: string;
+            /** Format: uuid */
+            taskId: string;
+        };
         TaskAssignee: {
             avatarUrl: string | null;
             /** Format: uuid */
@@ -940,6 +988,16 @@ export interface components {
             /** Format: uuid */
             statusId?: string;
             title: string;
+        };
+        TaskEventData: {
+            /** Format: uuid */
+            actorId: string;
+            /** Format: uuid */
+            parentId?: string;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: int64 */
+            version?: number;
         };
         TaskParent: {
             /** Format: uuid */
@@ -1233,6 +1291,54 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    subscribeBoardEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                boardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A stream of board change notices */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-cache";
+                    "X-Accel-Buffering"?: "no";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example event: ready
+                     *     data: {}
+                     *
+                     *     : ping
+                     */
+                    "text/event-stream": components["schemas"]["BoardEventType"] | components["schemas"]["TaskEventData"] | components["schemas"]["TaskActivityEventData"] | components["schemas"]["BoardEventData"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
         };
     };
     listLabels: {

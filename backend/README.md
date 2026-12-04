@@ -50,6 +50,16 @@ com a equipe. Uma remoção concorrente do membro pode aguardar o fim do envio. 
 e-mail e a transação falhar antes de gravar `SENT`, uma tentativa posterior pode repetir a mensagem.
 Os registros das entregas concluídas permanecem na tabela `notification_deliveries`.
 
+## Eventos de quadros
+
+A rota SSE publica avisos após o commit. A configuração
+`opendashboard.realtime.heartbeat-interval` controla o intervalo de heartbeat, de 25 segundos por padrão.
+`opendashboard.realtime.connection-timeout` controla a duração de cada conexão, com limite de 30 minutos.
+
+O servidor verifica a sessão ao abrir cada stream. O logout não encerra um stream já aberto no servidor.
+Se o cliente mantiver a conexão, ela expira no prazo configurado e a próxima abertura exige uma sessão válida.
+A remoção do membro ou a exclusão do quadro encerra os streams correspondentes imediatamente.
+
 ## Testes e OpenAPI
 
 ```sh

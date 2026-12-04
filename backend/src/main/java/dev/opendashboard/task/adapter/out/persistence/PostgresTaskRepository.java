@@ -81,9 +81,10 @@ class PostgresTaskRepository implements TaskRepository {
     }
 
     @Override
-    public List<UUID> findTaskIds(UUID boardId) {
-        return database.sql("SELECT id FROM tasks WHERE board_id = :board ORDER BY number")
-                .param("board", boardId).query(UUID.class).list();
+    public List<TaskRelation> findTaskRelations(UUID boardId) {
+        return database.sql("SELECT id, parent_id FROM tasks WHERE board_id = :board ORDER BY number")
+                .param("board", boardId).query((row, index) -> new TaskRelation(row.getObject("id", UUID.class),
+                        row.getObject("parent_id", UUID.class))).list();
     }
 
     @Override
@@ -203,11 +204,12 @@ class PostgresTaskRepository implements TaskRepository {
                 WHERE task.board_id = :board AND EXISTS (
                     SELECT 1 FROM task_labels WHERE task_id = task.id AND label_id = :label
                 )
-                RETURNING task.id, task.number, task.title, task.updated_at, ARRAY(
+                RETURNING task.id, task.parent_id, task.version, task.number, task.title, task.updated_at, ARRAY(
                     SELECT label_id FROM task_labels WHERE task_id = task.id ORDER BY label_id
                 ) AS label_ids
                 """).param("board", boardId).param("label", labelId).query((row, index) -> new LabelRemoval(
-                        row.getObject("id", UUID.class), identity(row),
+                        row.getObject("id", UUID.class), row.getObject("parent_id", UUID.class),
+                        row.getLong("version"), identity(row),
                         row.getObject("updated_at", OffsetDateTime.class).toInstant(),
                         readLabelIds(row)))
                 .list();

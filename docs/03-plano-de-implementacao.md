@@ -496,6 +496,99 @@ Critérios: seções 8 e 11.
 - E2E com dois navegadores: o que A move aparece para B.
 - Teste do cenário de conflito.
 
+### Fase 5: contrato e regras (definido pelo coordenador)
+
+**Eventos novos nos outros módulos [C]:**
+- `board` passa a publicar:
+  - `BoardUpdated {boardId, teamId, actorId, at}`: nome ou descrição do quadro, status (criar, editar, reordenar, apagar) e etiquetas (criar, editar, apagar);
+  - `BoardDeleted {boardId, teamId, actorId, at}`.
+- `team` passa a publicar `MemberRemoved {teamId, userId, actorId, at}`, tanto quando alguém é removido quanto quando a pessoa sai.
+- Os eventos ficam na API pública de cada módulo. O `realtime` só escuta e nunca chama os outros módulos para escrever nada.
+
+**Endpoint:** `GET /api/boards/{boardId}/events` → `text/event-stream`.
+- **Acesso:**
+  - a permissão é conferida ao abrir a conexão. Quem não é membro recebe 404, e quem não está logado recebe 401 em JSON, como no resto da API;
+  - ao receber `MemberRemoved`, as conexões dessa pessoa nos quadros da equipe são **fechadas na hora**;
+  - ao receber `BoardDeleted`, o servidor envia o evento `board.deleted` e fecha as conexões do quadro.
+- **Duração e heartbeat:**
+  - cada conexão dura no máximo **30 min**. Depois, o servidor fecha, o navegador reconecta e a permissão é conferida de novo;
+  - um heartbeat a cada **25 s**, como comentário SSE (`: ping`);
+  - logo ao conectar, o servidor envia `event: ready`.
+- **Headers:** `Cache-Control: no-cache` e `X-Accel-Buffering: no`, para nenhum proxy segurar o stream.
+- **Limite:** até 10 conexões abertas por usuário. A 11ª fecha a mais antiga (não recusa a nova), porque abas fechadas sem aviso não podem travar o usuário.
+- **Desligamento:** as conexões são encerradas no shutdown, para o graceful shutdown não ficar esperando.
+- **Implementação:**
+  - fica atrás do port `RealtimePublisher` (ADR 0003), com adapter em memória (uma instância);
+  - o emitter é assíncrono, sem prender uma thread por conexão;
+  - um cliente lento ou com erro é descartado sem afetar os outros.
+
+**Formato:** cada mensagem tem `event: <tipo>` e `data: <json>`. O evento é só um aviso. O front busca os dados de novo.
+
+| Origem | `event` | `data` |
+|---|---|---|
+| `TaskCreated` | `task.created` | `{taskId, parentId, actorId}` |
+| `TaskChanged` | `task.updated` | `{taskId, parentId, actorId, version}` |
+| `TaskMoved` | `task.moved` | `{taskId, parentId, actorId, version}` |
+| `TaskDeleted` | `task.deleted` | `{taskId, parentId, actorId}` |
+| `CommentAdded`/`Edited`/`Deleted` | `task.comments_changed` | `{taskId, actorId}` |
+| `AttachmentAdded`/`Removed` | `task.attachments_changed` | `{taskId, actorId}` |
+| `BoardUpdated` | `board.updated` | `{boardId, actorId}` |
+| `BoardDeleted` | `board.deleted` | `{boardId, actorId}` |
+
+- O `parentId` vai quando a tarefa é subtarefa, para o front atualizar os contadores do pai. Se `TaskCreated`, `TaskDeleted` e `TaskMoved` não tiverem esse dado, ele é acrescentado aos eventos.
+- Quando a origem já traz um `version` (como `task.version` em `task.updated` e `task.moved`), ele é repassado.
+- **Publicação depois do commit** (`@TransactionalEventListener(phase = AFTER_COMMIT)` ou equivalente). Um rollback nunca gera aviso.
+- **Sem replay:** não há `Last-Event-ID`. Quem reconecta ressincroniza buscando tudo de novo, então perder um aviso é aceitável.
+- O realtime **não** usa o outbox persistente para garantir entrega. Se o Modulith registrar a publicação, ela precisa terminar concluída.
+- Os hooks não geram aviso, porque só o criador os vê.
+
+**Front:**
+- O hook `useBoardEvents(boardId)` fica ativo na página do quadro, em qualquer visão, e com o painel da tarefa aberto. Ele usa `EventSource('/api/boards/{id}/events')`.
+- **O que cada aviso invalida:**
+  - `task.*`: a lista de tarefas do quadro (todas as variações de filtro) e o detalhe da tarefa;
+  - `task.comments_changed`: os comentários e o histórico;
+  - `task.attachments_changed`: os anexos e o histórico;
+  - quando houver `parentId`: também o pai e as subtarefas dele;
+  - `board.updated`: o quadro (status e etiquetas) e a lista de quadros da barra lateral;
+  - `board.deleted`: aviso traduzido e volta para a home da equipe.
+- **Agrupamento:** as invalidações que chegam juntas são agrupadas (cerca de 300 ms), para evitar uma rajada de requisições.
+- **Durante um arraste** no kanban, as invalidações ficam guardadas e são aplicadas quando o arraste termina. O card nunca pode pular durante o arraste.
+- **Reconexão:**
+  - quando a conexão cai, o `EventSource` reconecta sozinho;
+  - todo `ready` que chega **depois de uma queda** invalida tudo do quadro;
+  - se a conexão for fechada de vez (401, 404 ou quadro apagado), o front não insiste: com 401, vai para o login; com 404, vai para a home da equipe;
+  - para os outros erros, a reconexão espera de 1 s até 30 s, com backoff.
+- **Indicador discreto no topo do quadro:** "Ao vivo" quando a conexão está ativa e "Reconectando…" quando caiu, com o texto também para leitores de tela.
+- **Edição em andamento não é sobrescrita:**
+  - se chega um aviso sobre a tarefa aberta enquanto a pessoa edita um campo (com rascunho alterado), o rascunho fica;
+  - o painel mostra a faixa "Esta tarefa foi alterada por outra pessoa", com o botão "Recarregar";
+  - os campos que não estão sendo editados são atualizados normalmente.
+
+**Diálogo de conflito (critério 11):**
+- O componente `ConflictDialog` é usado em todo 409 `*.version_conflict`: tarefa, comentário, hook, quadro e status.
+- **Conteúdo:**
+  - o título traduzido "Outra pessoa salvou antes de você";
+  - **o valor que a pessoa tentou salvar**, com o botão "Copiar", para nada se perder;
+  - os botões "Recarregar" (busca a versão atual e descarta a edição local) e "Cancelar" (fecha o diálogo e mantém o rascunho, sem salvar).
+- O aviso simples da Fase 2 dá lugar a esse diálogo.
+
+**E2E [L]** (dois contextos de navegador, A e B, na mesma equipe):
+- **Kanban:**
+  - A cria uma tarefa e B a vê no kanban **sem recarregar**, em até 5 s;
+  - A move a tarefa e ela muda de coluna para B;
+  - A renomeia um status e B vê o nome novo.
+- **Painel:**
+  - A comenta e B, com o mesmo painel aberto, vê o comentário e o contador;
+  - A anexa um arquivo e B vê o anexo.
+- **Edição simultânea:**
+  - B está editando o título, sem salvar, e A muda a prioridade. B continua com o rascunho, vê a faixa de aviso e a prioridade atualizada;
+  - A e B editam o título, A salva primeiro e B salva depois. B vê o diálogo com o texto dele, clica em "Recarregar" e vê o título de A.
+- **Conexão:**
+  - A apaga o quadro e B volta para a home da equipe, com o aviso;
+  - B é removido da equipe e a conexão dele fecha. Ao reconectar, B recebe 404;
+  - quem não é membro recebe 404 em `/events`, e quem não está logado recebe 401.
+- **Teste de backend [C]:** o heartbeat é emitido. Por configuração, o intervalo pode ser reduzido nos testes.
+
 ## Fase 6: Acabamento
 - **[A]** i18n completo (auditoria das strings fixas), estados vazios e de carregamento, layout mobile sem quebrar e acessibilidade básica.
 - **[C]** Actuator e health, logs estruturados com id de correlação, e índices no banco a partir dos filtros. Limpeza por idade das entregas concluídas em `notification_deliveries`, porque o payload guarda nomes e trechos de comentário.

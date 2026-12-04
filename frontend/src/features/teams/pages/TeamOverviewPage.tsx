@@ -1,7 +1,7 @@
 import { type FormEvent, useId, useState } from 'react';
-import { Kanban, MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { Kanban, MoreHorizontal, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   type BoardSummary,
   useBoard,
@@ -11,11 +11,16 @@ import {
   useUpdateBoard,
 } from '@/features/boards/api/boardsApi';
 import { BoardDialog } from '@/features/boards/components/BoardDialog';
-import { ApiError, translateApiError } from '@/shared/api/problemDetail';
+import {
+  ApiError,
+  isVersionConflictError,
+  translateApiError,
+} from '@/shared/api/problemDetail';
 import { formatShortDate } from '@/shared/lib/formatDate';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { ConflictDialog } from '@/shared/ui/conflict-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -151,55 +156,116 @@ function RenameBoardModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const { data: fullBoard, isPending: isLoadingBoard } = useBoard(boardSummary?.id);
+  const {
+    data: fullBoard,
+    isPending: isLoadingBoard,
+    refetch: refetchBoard,
+  } = useBoard(boardSummary?.id);
   const updateBoard = useUpdateBoard(teamId);
+  const [resetToken, setResetToken] = useState(0);
+  const [isReloadingConflict, setIsReloadingConflict] = useState(false);
+  const [conflict, setConflict] = useState<{
+    attemptedValue: string;
+    message: string;
+  } | null>(null);
+
+  const nonConflictError =
+    updateBoard.error && !isVersionConflictError(updateBoard.error)
+      ? updateBoard.error
+      : null;
 
   return (
-    <BoardDialog
-      open={Boolean(boardSummary)}
-      onOpenChange={(open) => {
-        if (!open) {
+    <>
+      <BoardDialog
+        open={Boolean(boardSummary)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConflict(null);
+            updateBoard.reset();
+            onClose();
+          }
+        }}
+        title={t('boards.renameDialog.title')}
+        description={t('boards.renameDialog.description')}
+        submitLabel={t('boards.renameDialog.submit')}
+        initialName={fullBoard?.name ?? ''}
+        initialDescription={fullBoard?.description ?? ''}
+        isLoadingInitial={Boolean(boardSummary) && (isLoadingBoard || !fullBoard)}
+        formKey={fullBoard ? `${fullBoard.id}:${resetToken}` : undefined}
+        isPending={updateBoard.isPending}
+        error={nonConflictError}
+        onSubmit={({ name, description }) => {
+          if (!fullBoard) {
+            return;
+          }
+          const attemptedValue = description ? `${name}\n${description}` : name;
+          setConflict(null);
+          updateBoard.mutate(
+            {
+              boardId: fullBoard.id,
+              body: {
+                name,
+                description: description || null,
+                version: fullBoard.version,
+              },
+            },
+            {
+              onSuccess: () => {
+                onClose();
+              },
+              onError: (err) => {
+                if (isVersionConflictError(err)) {
+                  setConflict({
+                    attemptedValue,
+                    message: translateApiError(err, t).message,
+                  });
+                }
+              },
+            },
+          );
+        }}
+      />
+
+      <ConflictDialog
+        open={Boolean(conflict)}
+        attemptedValue={conflict?.attemptedValue ?? ''}
+        description={conflict?.message}
+        isReloading={isReloadingConflict}
+        onCancel={() => {
+          setConflict(null);
           updateBoard.reset();
-          onClose();
-        }
-      }}
-      title={t('boards.renameDialog.title')}
-      description={t('boards.renameDialog.description')}
-      submitLabel={t('boards.renameDialog.submit')}
-      initialName={fullBoard?.name ?? ''}
-      initialDescription={fullBoard?.description ?? ''}
-      isLoadingInitial={Boolean(boardSummary) && (isLoadingBoard || !fullBoard)}
-      formKey={fullBoard?.id}
-      isPending={updateBoard.isPending}
-      error={updateBoard.error}
-      onSubmit={({ name, description }) => {
-        if (!fullBoard) {
-          return;
-        }
-        updateBoard.mutate(
-          {
-            boardId: fullBoard.id,
-            body: {
-              name,
-              description: description || null,
-              version: fullBoard.version,
-            },
-          },
-          {
-            onSuccess: () => {
-              onClose();
-            },
-          },
-        );
-      }}
-    />
+        }}
+        onReload={() => {
+          void (async () => {
+            setIsReloadingConflict(true);
+            try {
+              await refetchBoard();
+              setConflict(null);
+              updateBoard.reset();
+              setResetToken((prev) => prev + 1);
+            } finally {
+              setIsReloadingConflict(false);
+            }
+          })();
+        }}
+      />
+    </>
   );
 }
 
 export function TeamOverviewPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { teamId } = useParams<{ teamId: string }>();
+
+  const rawNoticeKey = (location.state as { noticeKey?: unknown } | null)?.noticeKey;
+  const activeNotice =
+    rawNoticeKey === 'boardDeleted'
+      ? t('boards.realtime.boardDeletedNotice')
+      : rawNoticeKey === 'boardUnavailable'
+        ? t('boards.realtime.boardUnavailableNotice')
+        : null;
 
   const { data: team, isPending, isError, error, refetch, isFetching } = useTeam(teamId);
   const {
@@ -277,6 +343,31 @@ export function TeamOverviewPage() {
 
   return (
     <div className="space-y-10">
+      {activeNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="border-primary/25 bg-accent/60 text-accent-foreground flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
+        >
+          <span>{activeNotice}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 shrink-0"
+            aria-label={t('common.dismiss')}
+            onClick={() => {
+              void navigate(
+                { pathname: location.pathname, search: location.search },
+                { replace: true, state: null },
+              );
+            }}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2.5">
           <h1 className="text-foreground text-3xl font-semibold tracking-tight">

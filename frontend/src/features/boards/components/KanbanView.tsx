@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   type Announcements,
   closestCorners,
@@ -201,6 +201,7 @@ interface KanbanViewProps {
   onSelectTask: (taskId: string) => void;
   onMoveTask: (move: KanbanMoveDescriptor) => void;
   onQuickCreate: (statusId: string, title: string, onSuccess: () => void) => void;
+  onDraggingChange?: (isDragging: boolean) => void;
 }
 
 function isDroppedBelowMidpoint(event: DragOverEvent | DragEndEvent): boolean {
@@ -225,10 +226,17 @@ export function KanbanView({
   onSelectTask,
   onMoveTask,
   onQuickCreate,
+  onDraggingChange,
 }: KanbanViewProps) {
   const { t } = useTranslation();
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [dragTasks, setDragTasks] = useState<TaskSummary[] | null>(null);
+
+  useEffect(() => {
+    return () => {
+      onDraggingChange?.(false);
+    };
+  }, [onDraggingChange]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -319,6 +327,7 @@ export function KanbanView({
     }
     setActiveTaskId(String(event.active.id));
     setDragTasks(tasks);
+    onDraggingChange?.(true);
   }
 
   function handleDragOver(event: DragOverEvent) {
@@ -375,6 +384,7 @@ export function KanbanView({
     const previewTasks = dragTasks ?? tasks;
     setActiveTaskId(null);
     setDragTasks(null);
+    onDraggingChange?.(false);
 
     if (hasFilters) {
       return;
@@ -430,6 +440,7 @@ export function KanbanView({
   function handleDragCancel() {
     setActiveTaskId(null);
     setDragTasks(null);
+    onDraggingChange?.(false);
   }
 
   return (

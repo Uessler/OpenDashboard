@@ -24,6 +24,7 @@ import {
   type TaskSummary,
 } from '../support/boards';
 import { deleteMessagesTo, invitePathFrom, waitForMessageTo } from '../support/mailpit';
+import { RT_RX } from '../support/realtime';
 
 // Fase 2: quadros, status, etiquetas e tarefas (docs/03-plano-de-implementacao.md, "E2E [L]").
 
@@ -278,31 +279,50 @@ test.describe('quadros e tarefas (fase 2)', () => {
     await a.context.close();
   });
 
-  test('painel da tarefa: 409 de versão mostra aviso e recarrega a tarefa', async ({ browser }) => {
+  // Cobre o ConflictDialog (valor tentado + Recarregar), não a faixa de atualização externa
+  // (essa fica em realtime.spec.ts). Para não depender da corrida com o SSE, o rascunho começa
+  // ANTES do save da outra sessão: a versão-base do rascunho fica presa na lida pelo painel, e o
+  // save dá 409 qualquer que seja o momento em que o evento chega (a faixa pode ou não aparecer
+  // antes; aqui não importa).
+  test('painel da tarefa: 409 de versão abre o diálogo de conflito e Recarregar traz a versão salva', async ({ browser }) => {
     const { a, team, board } = await setup(browser, 'conflict');
     const task = await createTaskApi(a.page, board.id, { title: 'E2E original' });
 
     // Abre pelo link compartilhável ?task=<id>.
     await a.page.goto(`/teams/${team.id}/boards/${board.id}?task=${task.id}`);
-    const panel = a.page.getByRole('dialog');
+    const panel = a.page.getByRole('dialog').filter({ has: a.page.getByRole('textbox', { name: /^(título|title)$/i }) });
     const titleField = panel.getByRole('textbox', { name: /^(título|title)$/i });
     await expect(titleField).toHaveValue('E2E original');
 
-    // Outra sessão salva antes (a versão que o painel leu fica desatualizada).
+    // Rascunho primeiro (fill não tira o foco, então ainda não salva).
+    await titleField.fill('E2E minha edição');
+
+    // Outra sessão salva antes, sobre a versão que o rascunho leu.
     await expectJson(
       await apiWrite(a.page, 'PATCH', `/api/tasks/${task.id}`, { title: 'E2E salvo por outra pessoa', version: task.version }),
       200,
     );
 
     const conflict = a.page.waitForResponse((r) => r.url().endsWith(`/api/tasks/${task.id}`) && r.request().method() === 'PATCH');
-    await titleField.fill('E2E minha edição');
     await titleField.press('Enter');
     const response = await conflict;
     expect(response.status()).toBe(409);
-    expect(((await response.json()) as { code: string }).code).toBe('task.version_conflict');
+    expect(((await response.json()) as { code: string; version?: number }).code).toBe('task.version_conflict');
+    expect(JSON.parse(response.request().postData() ?? '{}')).toMatchObject({ title: 'E2E minha edição', version: task.version });
 
-    await expect(a.page.getByRole('alert').filter({ hasText: /alterad|conflit|changed|conflict/i }).first()).toBeVisible();
+    const dialog = a.page
+      .getByRole('alertdialog', { name: RT_RX.conflictTitle })
+      .or(a.page.getByRole('dialog', { name: RT_RX.conflictTitle }));
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('E2E minha edição');
+
+    await dialog.getByRole('button', { name: RT_RX.reload }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(titleField).toHaveValue('E2E salvo por outra pessoa');
+    // Nada foi sobrescrito no servidor.
+    expect((await expectJson<{ title: string }>(await a.page.request.get(`/api/tasks/${task.id}`), 200)).title).toBe(
+      'E2E salvo por outra pessoa',
+    );
     await a.context.close();
   });
 

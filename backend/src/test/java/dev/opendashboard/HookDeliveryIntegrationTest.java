@@ -328,7 +328,7 @@ class HookDeliveryIntegrationTest extends PostgresIntegrationTest {
 
         var replayId = UuidV7.generate();
         var replay = new TaskChanged(replayId, task.id(), fixture.board(), owner.value(), saved.updatedAt(),
-                original.changes(), null, original.snapshot(), original.changedFields());
+                original.changes(), null, original.snapshot(), original.changedFields(), original.parentId(), original.version());
         String constraint = "reject_delivery_" + replayId.toString().replace("-", "");
         database.sql("ALTER TABLE notification_deliveries ADD CONSTRAINT " + constraint
                 + " CHECK (event_id <> '" + replayId + "')").update();

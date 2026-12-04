@@ -1,21 +1,20 @@
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { History, MessageSquare, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TeamRole } from '@/features/teams/api/teamsApi';
 import { ConfirmActionDialog } from '@/features/teams/components/ConfirmActionDialog';
-import { ApiError, translateApiError } from '@/shared/api/problemDetail';
+import { isVersionConflictError, translateApiError } from '@/shared/api/problemDetail';
 import { formatDateTime } from '@/shared/lib/formatDate';
 import { formatRelativeTime } from '@/shared/lib/formatRelativeTime';
 import { getInitials } from '@/shared/lib/initials';
 import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
+import { ConflictDialog } from '@/shared/ui/conflict-dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Textarea } from '@/shared/ui/textarea';
 import {
   type Comment,
-  taskCommentsQueryKey,
   useCreateComment,
   useDeleteComment,
   useTaskComments,
@@ -44,7 +43,6 @@ export function TaskActivitySection({
   myRole,
 }: TaskActivitySectionProps) {
   const { t, i18n } = useTranslation();
-  const queryClient = useQueryClient();
   const baseId = useId();
   const [activeTab, setActiveTab] = useState<ActivityTab>('comments');
   const commentsTabRef = useRef<HTMLButtonElement | null>(null);
@@ -56,6 +54,11 @@ export function TaskActivitySection({
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
+  const [commentConflict, setCommentConflict] = useState<{
+    attemptedValue: string;
+    message: string;
+  } | null>(null);
+  const [isReloadingConflict, setIsReloadingConflict] = useState(false);
   const [pendingDeleteComment, setPendingDeleteComment] = useState<Comment | null>(null);
   const [deleteCommentError, setDeleteCommentError] = useState<string | null>(null);
 
@@ -135,14 +138,13 @@ export function TaskActivitySection({
         },
         onError: (err) => {
           const translated = translateApiError(err, t);
-          setEditError(translated.message);
-          if (
-            (err instanceof ApiError && err.status === 409) ||
-            translated.code === 'comment.version_conflict'
-          ) {
-            void queryClient.invalidateQueries({
-              queryKey: taskCommentsQueryKey(taskId),
+          if (isVersionConflictError(err)) {
+            setCommentConflict({
+              attemptedValue: trimmed,
+              message: translated.message,
             });
+          } else {
+            setEditError(translated.message);
           }
         },
       },
@@ -530,6 +532,26 @@ export function TaskActivitySection({
               setDeleteCommentError(translateApiError(err, t).message);
             },
           });
+        }}
+      />
+
+      <ConflictDialog
+        open={Boolean(commentConflict)}
+        attemptedValue={commentConflict?.attemptedValue ?? ''}
+        description={commentConflict?.message}
+        isReloading={isReloadingConflict}
+        onCancel={() => setCommentConflict(null)}
+        onReload={() => {
+          void (async () => {
+            setIsReloadingConflict(true);
+            try {
+              await commentsQuery.refetch();
+              setCommentConflict(null);
+              cancelEditing();
+            } finally {
+              setIsReloadingConflict(false);
+            }
+          })();
         }}
       />
     </section>

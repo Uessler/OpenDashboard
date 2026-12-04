@@ -37,8 +37,8 @@ class TaskCascadePublisher implements BoardTaskChanges {
     @Override
     public void removingBoard(UserId actor, UUID boardId) {
         Instant now = Instant.now();
-        for (UUID taskId : tasks.findTaskIds(boardId)) {
-            events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), now));
+        for (var task : tasks.findTaskRelations(boardId)) {
+            events.publishEvent(new TaskDeleted(task.id(), boardId, actor.value(), now, task.parentId()));
         }
     }
 
@@ -57,7 +57,8 @@ class TaskCascadePublisher implements BoardTaskChanges {
             var change = new Change("labelIds", removal.oldLabelIds(), remaining);
             var snapshot = snapshots.capture(removal.identity(), scope, actor);
             events.publishEvent(new TaskChanged(UuidV7.generate(), removal.taskId(), boardId, actor.value(),
-                    removal.updatedAt(), List.of(change), null, snapshot, List.of(recorded)));
+                    removal.updatedAt(), List.of(change), null, snapshot, List.of(recorded), removal.parentId(),
+                    removal.version()));
         }
     }
 }

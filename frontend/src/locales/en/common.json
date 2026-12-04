@@ -221,6 +221,14 @@
       "notFoundDescription": "This board does not exist or you do not have access to it.",
       "backToTeam": "Back to team"
     },
+    "realtime": {
+      "live": "Live",
+      "reconnecting": "Reconnecting…",
+      "liveStatusLabel": "Realtime connection: Live",
+      "reconnectingStatusLabel": "Realtime connection: Reconnecting…",
+      "boardDeletedNotice": "This board was deleted by another team member.",
+      "boardUnavailableNotice": "You no longer have access to this board."
+    },
     "filters": {
       "searchPlaceholder": "Search by title or description...",
       "searchLabel": "Search tasks",
@@ -370,8 +378,8 @@
     "drawer": {
       "loading": "Loading task...",
       "notFound": "This task was not found or was deleted.",
-      "conflictTitle": "Edit conflict",
-      "conflictReload": "Reload task",
+      "externalUpdateBanner": "This task was changed by someone else.",
+      "externalUpdateReload": "Reload",
       "saved": "Saved",
       "deleteButton": "Delete task",
       "deleteDialogTitle": "Delete task",
@@ -502,13 +510,25 @@
     "deleteDialogTitle": "Delete notification",
     "deleteDialogDescription": "Are you sure you want to delete this notification? No future emails will be sent by it.",
     "deleteConfirm": "Delete notification",
-    "conflictTitle": "Notification out of date",
-    "conflictReload": "Reload list",
     "validation": {
       "targetStatusRequired": "Select a target status.",
       "recipientsRequired": "Select at least one recipient.",
       "recipientsMax": "Select at most {{max}} recipients."
     }
+  },
+  "conflict": {
+    "dialog": {
+      "title": "Someone else saved before you",
+      "description": "Your changes were not saved to avoid overwriting the latest version.",
+      "attemptedValueLabel": "What you tried to save",
+      "copyButton": "Copy",
+      "copied": "Copied!",
+      "copyFailed": "Could not copy automatically. The text has been selected for manual copy.",
+      "reloadButton": "Reload"
+    },
+    "fieldValue": "{{field}}: {{value}}",
+    "statusValue": "{{name}} ({{category}})",
+    "hookToggleValue": "{{summary}} — {{state}}"
   },
   "errors": {
     "unknown": "Something went wrong. Please try again.",

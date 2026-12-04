@@ -228,6 +228,84 @@
         "tags" : [ "board-controller" ]
       }
     },
+    "/api/boards/{boardId}/events" : {
+      "get" : {
+        "description" : "Each SSE message contains `event: <type>` and `data: <JSON>`.\n\n| Event | JSON data |\n| --- | --- |\n| `ready` | `{}` |\n| `task.created`, `task.deleted` | `{taskId, parentId?, actorId}` |\n| `task.updated`, `task.moved` | `{taskId, parentId?, actorId, version}` |\n| `task.comments_changed`, `task.attachments_changed` | `{taskId, actorId}` |\n| `board.updated`, `board.deleted` | `{boardId, actorId}` |\n\nAll IDs are UUIDs. `parentId` is present for subtasks. `version` is the committed task version.\nThe server sends a `: ping` comment every 25 seconds by default. A stream lasts at most 30 minutes.\nThe eleventh subscription for a user closes their oldest stream. Leaving the team closes streams for\nthat team. Deleting the board sends `board.deleted` and closes its streams. Reconnect and refetch to\nresynchronize after a disconnect. The server does not replay events or use Last-Event-ID.\n",
+        "operationId" : "subscribeBoardEvents",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/event-stream" : {
+                "example" : "event: ready\ndata: {}\n\n: ping\n\n",
+                "schema" : {
+                  "anyOf" : [ {
+                    "$ref" : "#/components/schemas/BoardEventType"
+                  }, {
+                    "$ref" : "#/components/schemas/TaskEventData"
+                  }, {
+                    "$ref" : "#/components/schemas/TaskActivityEventData"
+                  }, {
+                    "$ref" : "#/components/schemas/BoardEventData"
+                  } ],
+                  "description" : "SSE frames. The referenced types describe the event names and JSON data."
+                }
+              }
+            },
+            "description" : "A stream of board change notices",
+            "headers" : {
+              "Cache-Control" : {
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "no-cache" ]
+                },
+                "style" : "simple"
+              },
+              "X-Accel-Buffering" : {
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "no" ]
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "Authentication required"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description" : "Resource not found"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Subscribe to committed board changes",
+        "tags" : [ "board-events-controller" ]
+      }
+    },
     "/api/boards/{boardId}/labels" : {
       "get" : {
         "operationId" : "listLabels",
@@ -2482,6 +2560,24 @@
           }
         }
       },
+      "BoardEventData" : {
+        "required" : [ "actorId", "boardId" ],
+        "type" : "object",
+        "properties" : {
+          "actorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "BoardEventType" : {
+        "type" : "string",
+        "enum" : [ "ready", "task.created", "task.updated", "task.moved", "task.deleted", "task.comments_changed", "task.attachments_changed", "board.updated", "board.deleted" ]
+      },
       "BoardPatchRequest" : {
         "required" : [ "version" ],
         "type" : "object",
@@ -3181,6 +3277,20 @@
           }
         }
       },
+      "TaskActivityEventData" : {
+        "required" : [ "actorId", "taskId" ],
+        "type" : "object",
+        "properties" : {
+          "actorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "TaskAssignee" : {
         "required" : [ "avatarUrl", "id", "name" ],
         "type" : "object",
@@ -3250,6 +3360,28 @@
             "maxLength" : 200,
             "minLength" : 0,
             "type" : "string"
+          }
+        }
+      },
+      "TaskEventData" : {
+        "required" : [ "actorId", "taskId" ],
+        "type" : "object",
+        "properties" : {
+          "actorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

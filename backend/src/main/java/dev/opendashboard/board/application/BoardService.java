@@ -1,7 +1,9 @@
 package dev.opendashboard.board.application;
 
 import dev.opendashboard.board.BoardAccess;
+import dev.opendashboard.board.BoardDeleted;
 import dev.opendashboard.board.BoardTaskChanges;
+import dev.opendashboard.board.BoardUpdated;
 import dev.opendashboard.board.Label;
 import dev.opendashboard.board.StatusCategory;
 import dev.opendashboard.board.application.port.in.BoardUseCases;
@@ -15,6 +17,7 @@ import dev.opendashboard.shared.FieldPatch;
 import dev.opendashboard.shared.FractionalIndex;
 import dev.opendashboard.shared.UuidV7;
 import dev.opendashboard.team.TeamAccessPolicy;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -44,14 +47,16 @@ class BoardService implements BoardUseCases, BoardAccess {
     private final UserDirectory users;
     private final MessageSource messages;
     private final BoardTaskChanges taskChanges;
+    private final ApplicationEventPublisher events;
 
     BoardService(BoardRepository boards, TeamAccessPolicy teams, UserDirectory users, MessageSource messages,
-            BoardTaskChanges taskChanges) {
+            BoardTaskChanges taskChanges, ApplicationEventPublisher events) {
         this.boards = boards;
         this.teams = teams;
         this.users = users;
         this.messages = messages;
         this.taskChanges = taskChanges;
+        this.events = events;
     }
 
     @Override
@@ -104,7 +109,9 @@ class BoardService implements BoardUseCases, BoardAccess {
         }
         var updated = new Board(existing.id(), existing.teamId(), updatedName, updatedDescription,
                 existing.version(), existing.createdAt(), Instant.now().truncatedTo(ChronoUnit.MICROS));
-        return view(boards.updateBoard(updated));
+        var saved = boards.updateBoard(updated);
+        boardUpdated(actor, boardId, saved.teamId());
+        return view(saved);
     }
 
     @Override
@@ -114,6 +121,8 @@ class BoardService implements BoardUseCases, BoardAccess {
         if (!scope.role().canManageTeam()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "auth.forbidden", "Access denied.");
         }
+        // Queue the terminal notice before the task deletion notices from the same transaction.
+        events.publishEvent(new BoardDeleted(boardId, scope.teamId(), actor.value(), Instant.now()));
         taskChanges.removingBoard(actor, boardId);
         boards.deleteBoard(boardId);
     }
@@ -121,7 +130,7 @@ class BoardService implements BoardUseCases, BoardAccess {
     @Override
     @Transactional
     public BoardStatus createStatus(UserId actor, UUID boardId, String name, StatusCategory category) {
-        lockBoard(actor, boardId);
+        var scope = lockBoard(actor, boardId);
         var existing = boards.listStatuses(boardId);
         String position = FractionalIndex.between(existing.isEmpty() ? null : existing.getLast().position(), null);
         if (position.length() > FractionalIndex.MAX_LENGTH) {
@@ -131,24 +140,31 @@ class BoardService implements BoardUseCases, BoardAccess {
         }
         var status = new BoardStatus(UuidV7.generate(), boardId, name.strip(), category, position, 0);
         boards.addStatus(status);
+        boardUpdated(actor, boardId, scope.teamId());
         return status;
     }
 
     @Override
     @Transactional
     public BoardStatus updateStatus(UserId actor, UUID statusId, String name, StatusCategory category, long version) {
-        lockBoard(actor, boards.findBoardIdByStatus(statusId).orElseThrow(BoardService::notFound));
+        var boardId = boards.findBoardIdByStatus(statusId).orElseThrow(BoardService::notFound);
+        var scope = lockBoard(actor, boardId);
         var existing = boards.findStatus(statusId).orElseThrow(BoardService::notFound);
         checkVersion(version, existing.version());
-        return boards.updateStatus(new BoardStatus(statusId, existing.boardId(),
-                name == null ? existing.name() : name.strip(), category == null ? existing.category() : category,
-                existing.position(), existing.version()));
+        var updated = new BoardStatus(statusId, boardId, name == null ? existing.name() : name.strip(),
+                category == null ? existing.category() : category, existing.position(), existing.version());
+        if (updated.equals(existing)) {
+            return existing;
+        }
+        var saved = boards.updateStatus(updated);
+        boardUpdated(actor, boardId, scope.teamId());
+        return saved;
     }
 
     @Override
     @Transactional
     public List<BoardStatus> reorderStatuses(UserId actor, UUID boardId, List<UUID> statusIds) {
-        lockBoard(actor, boardId);
+        var scope = lockBoard(actor, boardId);
         var current = boards.listStatuses(boardId);
         Map<UUID, BoardStatus> byId = current.stream()
                 .collect(Collectors.toMap(BoardStatus::id, Function.identity()));
@@ -164,6 +180,7 @@ class BoardService implements BoardUseCases, BoardAccess {
             return current;
         }
         boards.updateStatusPositions(withPositions(desired, FractionalIndex.evenlySpaced(desired.size())));
+        boardUpdated(actor, boardId, scope.teamId());
         return boards.listStatuses(boardId);
     }
 
@@ -171,7 +188,7 @@ class BoardService implements BoardUseCases, BoardAccess {
     @Transactional
     public void deleteStatus(UserId actor, UUID statusId) {
         var boardId = boards.findBoardIdByStatus(statusId).orElseThrow(BoardService::notFound);
-        lockBoard(actor, boardId);
+        var scope = lockBoard(actor, boardId);
         boards.findStatus(statusId).orElseThrow(BoardService::notFound);
         if (boards.statusContainsTasks(statusId)) {
             throw new ApiException(HttpStatus.CONFLICT, "status.not_empty", "Move the tasks before deleting this status.");
@@ -180,6 +197,7 @@ class BoardService implements BoardUseCases, BoardAccess {
             throw new ApiException(HttpStatus.CONFLICT, "board.last_status", "A board must have a status.");
         }
         boards.deleteStatus(statusId);
+        boardUpdated(actor, boardId, scope.teamId());
     }
 
     @Override
@@ -192,10 +210,11 @@ class BoardService implements BoardUseCases, BoardAccess {
     @Override
     @Transactional
     public Label createLabel(UserId actor, UUID boardId, String name, String color) {
-        lockBoard(actor, boardId);
+        var scope = lockBoard(actor, boardId);
         var label = new Label(UuidV7.generate(), name.strip(), color);
         requireUniqueName(boardId, label);
         boards.addLabel(boardId, label);
+        boardUpdated(actor, boardId, scope.teamId());
         return label;
     }
 
@@ -203,12 +222,15 @@ class BoardService implements BoardUseCases, BoardAccess {
     @Transactional
     public Label updateLabel(UserId actor, UUID labelId, String name, String color) {
         var boardId = boards.findBoardIdByLabel(labelId).orElseThrow(BoardService::notFound);
-        lockBoard(actor, boardId);
+        var scope = lockBoard(actor, boardId);
         var existing = boards.findLabel(labelId).orElseThrow(BoardService::notFound);
         var label = new Label(labelId, name == null ? existing.name() : name.strip(),
                 color == null ? existing.color() : color);
         requireUniqueName(boardId, label);
         boards.updateLabel(label);
+        if (!label.equals(existing)) {
+            boardUpdated(actor, boardId, scope.teamId());
+        }
         return label;
     }
 
@@ -220,6 +242,7 @@ class BoardService implements BoardUseCases, BoardAccess {
         boards.findLabel(labelId).orElseThrow(BoardService::notFound);
         taskChanges.removingLabel(actor, boardId, scope, labelId, boards.listLabels(boardId));
         boards.deleteLabel(labelId);
+        boardUpdated(actor, boardId, scope.teamId());
     }
 
     @Override
@@ -257,6 +280,10 @@ class BoardService implements BoardUseCases, BoardAccess {
     @Transactional(propagation = Propagation.MANDATORY)
     public long nextTaskNumber(UUID boardId) {
         return boards.nextTaskNumber(boardId);
+    }
+
+    private void boardUpdated(UserId actor, UUID boardId, UUID teamId) {
+        events.publishEvent(new BoardUpdated(boardId, teamId, actor.value(), Instant.now()));
     }
 
     private Board board(UUID boardId) {

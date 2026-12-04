@@ -14,13 +14,18 @@ import { PRIORITY_VALUES } from '@/features/boards/lib/priorityMeta';
 import { TaskHooksSection } from '@/features/hooks/components/TaskHooksSection';
 import type { Member, TeamRole } from '@/features/teams/api/teamsApi';
 import { ConfirmActionDialog } from '@/features/teams/components/ConfirmActionDialog';
-import { ApiError, translateApiError } from '@/shared/api/problemDetail';
+import {
+  ApiError,
+  isVersionConflictError,
+  translateApiError,
+} from '@/shared/api/problemDetail';
 import { formatShortDate } from '@/shared/lib/formatDate';
 import { getInitials } from '@/shared/lib/initials';
 import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { ConflictDialog } from '@/shared/ui/conflict-dialog';
 import { Input } from '@/shared/ui/input';
 import { Label as FormLabel } from '@/shared/ui/label';
 import {
@@ -44,7 +49,6 @@ import {
   type Task,
   type TaskPatchRequest,
   type TaskPriority,
-  taskQueryKey,
   useDeleteTask,
   useMoveTask,
   useTask,
@@ -80,9 +84,8 @@ function TaskEditorBody({
   statuses,
   labels,
   members,
-  conflictMessage,
+  hasConflictOpen,
   onConflict,
-  onDismissConflict,
   onReload,
   onDeleted,
   onSelectTask,
@@ -96,9 +99,8 @@ function TaskEditorBody({
   statuses: Status[];
   labels: Label[];
   members: Member[];
-  conflictMessage: string | null;
-  onConflict: (message: string) => void;
-  onDismissConflict: () => void;
+  hasConflictOpen: boolean;
+  onConflict: (attemptedValue: string, message: string) => void;
   onReload: () => void;
   onDeleted: () => void;
   onSelectTask: (taskId: string) => void;
@@ -114,7 +116,11 @@ function TaskEditorBody({
   const deleteTask = useDeleteTask(boardId, teamId);
 
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [titleBaseVersion, setTitleBaseVersion] = useState<number | null>(null);
   const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
+  const [descriptionBaseVersion, setDescriptionBaseVersion] = useState<number | null>(
+    null,
+  );
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -124,28 +130,42 @@ function TaskEditorBody({
 
   const currentStatus = statuses.find((s) => s.id === task.statusId);
   const overdue = isDueDateOverdue(task.dueDate, currentStatus?.category);
-  const hasUnsavedDescription = (description.trim() || null) !== task.description;
+  const hasUnsavedTitle = titleDraft !== null && titleDraft.trim() !== task.title;
+  const hasUnsavedDescription =
+    descriptionDraft !== null && (descriptionDraft.trim() || null) !== task.description;
+  const hasExternalUpdate =
+    (hasUnsavedTitle && titleBaseVersion !== null && task.version !== titleBaseVersion) ||
+    (hasUnsavedDescription &&
+      descriptionBaseVersion !== null &&
+      task.version !== descriptionBaseVersion);
   const activeLabelIds = task.labels.map((label) => label.id);
+
+  function bumpOwnDraftVersions(fromVersion: number, toVersion: number) {
+    setTitleBaseVersion((prev) => (prev === fromVersion ? toVersion : prev));
+    setDescriptionBaseVersion((prev) => (prev === fromVersion ? toVersion : prev));
+  }
 
   function patchField(
     patch: Omit<TaskPatchRequest, 'version'>,
-    onCommitted?: () => void,
+    attemptedValue: string,
+    options?: {
+      version?: number;
+      onCommitted?: () => void;
+    },
   ) {
-    onDismissConflict();
+    const versionToSend = options?.version ?? task.version;
     setMutationError(null);
     updateTask.mutate(
-      { ...patch, version: task.version },
+      { ...patch, version: versionToSend },
       {
-        onSuccess: () => {
-          onCommitted?.();
+        onSuccess: (updated) => {
+          bumpOwnDraftVersions(versionToSend, updated.version);
+          options?.onCommitted?.();
         },
         onError: (err) => {
           const translated = translateApiError(err, t);
-          if (
-            (err instanceof ApiError && err.status === 409) ||
-            translated.code === 'task.version_conflict'
-          ) {
-            onConflict(translated.message);
+          if (isVersionConflictError(err)) {
+            onConflict(attemptedValue, translated.message);
           } else {
             setMutationError(translated.message);
           }
@@ -155,15 +175,26 @@ function TaskEditorBody({
   }
 
   function handleTitleCommit() {
+    if (hasConflictOpen) {
+      return;
+    }
     const trimmed = title.trim();
     if (!trimmed) {
       setTitleDraft(null);
+      setTitleBaseVersion(null);
       return;
     }
     if (trimmed !== task.title) {
-      patchField({ title: trimmed }, () => setTitleDraft(null));
+      patchField({ title: trimmed }, trimmed, {
+        version: titleBaseVersion ?? task.version,
+        onCommitted: () => {
+          setTitleDraft(null);
+          setTitleBaseVersion(null);
+        },
+      });
     } else {
       setTitleDraft(null);
+      setTitleBaseVersion(null);
     }
   }
 
@@ -171,7 +202,7 @@ function TaskEditorBody({
     if (nextStatusId === task.statusId) {
       return;
     }
-    onDismissConflict();
+    const previousVersion = task.version;
     setMutationError(null);
     moveTask.mutate(
       {
@@ -181,6 +212,9 @@ function TaskEditorBody({
         parentId: task.parentId,
       },
       {
+        onSuccess: (updated) => {
+          bumpOwnDraftVersions(previousVersion, updated.version);
+        },
         onError: (err) => {
           setMutationError(translateApiError(err, t).message);
         },
@@ -192,44 +226,35 @@ function TaskEditorBody({
     const nextLabelIds = activeLabelIds.includes(labelId)
       ? activeLabelIds.filter((id) => id !== labelId)
       : [...activeLabelIds, labelId];
-    patchField({ labelIds: nextLabelIds });
+    const nextLabelNames = labels
+      .filter((label) => nextLabelIds.includes(label.id))
+      .map((label) => label.name);
+    const attemptedValue = t('conflict.fieldValue', {
+      field: t('tasks.fields.labels'),
+      value: nextLabelNames.length > 0 ? nextLabelNames.join(', ') : t('common.none'),
+    });
+    patchField({ labelIds: nextLabelIds }, attemptedValue);
   }
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto px-6 py-5">
       <div className="space-y-6">
-        {conflictMessage && (
+        {hasExternalUpdate && (
           <div
-            role="alert"
-            className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1">
-                <p className="font-semibold">{t('tasks.drawer.conflictTitle')}</p>
-                <p className="text-xs leading-relaxed text-amber-900">
-                  {conflictMessage}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 text-amber-900 hover:bg-amber-100"
-                onClick={onDismissConflict}
-                aria-label={t('common.dismiss')}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            </div>
+            <span className="font-medium">{t('tasks.drawer.externalUpdateBanner')}</span>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="bg-card border-amber-300 hover:bg-amber-100"
+              className="bg-card h-7 border-amber-300 text-xs hover:bg-amber-100"
               onClick={onReload}
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('tasks.drawer.conflictReload')}</span>
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              <span>{t('tasks.drawer.externalUpdateReload')}</span>
             </Button>
           </div>
         )}
@@ -250,6 +275,9 @@ function TaskEditorBody({
             id={titleId}
             value={title}
             onChange={(event) => {
+              if (titleDraft === null) {
+                setTitleBaseVersion(task.version);
+              }
               setTitleDraft(event.target.value);
             }}
             onBlur={handleTitleCommit}
@@ -290,7 +318,15 @@ function TaskEditorBody({
             <FormLabel>{t('tasks.fields.priority')}</FormLabel>
             <Select
               value={task.priority}
-              onValueChange={(value) => patchField({ priority: value as TaskPriority })}
+              onValueChange={(value) =>
+                patchField(
+                  { priority: value as TaskPriority },
+                  t('conflict.fieldValue', {
+                    field: t('tasks.fields.priority'),
+                    value: t(`tasks.priorities.${value}`),
+                  }),
+                )
+              }
               disabled={updateTask.isPending}
             >
               <SelectTrigger aria-label={t('tasks.fields.priority')}>
@@ -310,11 +346,19 @@ function TaskEditorBody({
             <FormLabel>{t('tasks.fields.assignee')}</FormLabel>
             <Select
               value={task.assignee?.id ?? UNASSIGNED_SENTINEL}
-              onValueChange={(value) =>
-                patchField({
-                  assigneeId: value === UNASSIGNED_SENTINEL ? null : value,
-                })
-              }
+              onValueChange={(value) => {
+                const isUnassigned = value === UNASSIGNED_SENTINEL;
+                const memberName = isUnassigned
+                  ? t('tasks.fields.unassigned')
+                  : (members.find((m) => m.userId === value)?.name ?? value);
+                patchField(
+                  { assigneeId: isUnassigned ? null : value },
+                  t('conflict.fieldValue', {
+                    field: t('tasks.fields.assignee'),
+                    value: memberName,
+                  }),
+                );
+              }}
               disabled={updateTask.isPending}
             >
               <SelectTrigger aria-label={t('tasks.fields.assignee')}>
@@ -347,7 +391,16 @@ function TaskEditorBody({
                 id={dueDateId}
                 type="date"
                 value={task.dueDate ?? ''}
-                onChange={(event) => patchField({ dueDate: event.target.value || null })}
+                onChange={(event) => {
+                  const nextDue = event.target.value || null;
+                  patchField(
+                    { dueDate: nextDue },
+                    t('conflict.fieldValue', {
+                      field: t('tasks.fields.dueDate'),
+                      value: nextDue ?? t('common.none'),
+                    }),
+                  );
+                }}
                 disabled={updateTask.isPending}
                 className={cn(overdue && 'border-red-300 text-red-700')}
               />
@@ -359,7 +412,15 @@ function TaskEditorBody({
                   className="text-muted-foreground hover:text-foreground h-9 w-9 shrink-0"
                   aria-label={t('common.clear')}
                   disabled={updateTask.isPending}
-                  onClick={() => patchField({ dueDate: null })}
+                  onClick={() =>
+                    patchField(
+                      { dueDate: null },
+                      t('conflict.fieldValue', {
+                        field: t('tasks.fields.dueDate'),
+                        value: t('common.none'),
+                      }),
+                    )
+                  }
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -413,6 +474,9 @@ function TaskEditorBody({
             maxLength={MAX_DESCRIPTION_LENGTH}
             value={description}
             onChange={(event) => {
+              if (descriptionDraft === null) {
+                setDescriptionBaseVersion(task.version);
+              }
               setDescriptionDraft(event.target.value);
             }}
             placeholder={t('tasks.fields.descriptionPlaceholder')}
@@ -426,6 +490,7 @@ function TaskEditorBody({
                 size="sm"
                 onClick={() => {
                   setDescriptionDraft(null);
+                  setDescriptionBaseVersion(null);
                 }}
                 disabled={updateTask.isPending}
               >
@@ -434,11 +499,20 @@ function TaskEditorBody({
               <Button
                 type="button"
                 size="sm"
-                onClick={() =>
-                  patchField({ description: description.trim() || null }, () =>
-                    setDescriptionDraft(null),
-                  )
-                }
+                onClick={() => {
+                  const trimmed = description.trim();
+                  patchField(
+                    { description: trimmed || null },
+                    trimmed || t('common.none'),
+                    {
+                      version: descriptionBaseVersion ?? task.version,
+                      onCommitted: () => {
+                        setDescriptionDraft(null);
+                        setDescriptionBaseVersion(null);
+                      },
+                    },
+                  );
+                }}
                 disabled={updateTask.isPending}
               >
                 {updateTask.isPending ? t('common.saving') : t('common.save')}
@@ -605,121 +679,136 @@ export function TaskDetailDrawer({
 
   const [conflictState, setConflictState] = useState<{
     taskId: string;
+    attemptedValue: string;
     message: string;
   } | null>(null);
   const [syncToken, setSyncToken] = useState(0);
+  const [isReloadingConflict, setIsReloadingConflict] = useState(false);
 
-  const activeConflictMessage =
-    conflictState && conflictState.taskId === taskId ? conflictState.message : null;
+  const activeConflict =
+    conflictState && conflictState.taskId === taskId ? conflictState : null;
 
   const canDelete = Boolean(
     task &&
     (currentUser?.id === task.creatorId || myRole === 'OWNER' || myRole === 'ADMIN'),
   );
 
-  function handleConflict(message: string) {
+  function handleConflict(attemptedValue: string, message: string) {
     if (!taskId) {
       return;
     }
-    setConflictState({ taskId, message });
-    setSyncToken((prev) => prev + 1);
-    void queryClient.invalidateQueries({ queryKey: taskQueryKey(taskId) });
-    void queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) });
+    setConflictState({ taskId, attemptedValue, message });
   }
 
-  function handleReload() {
-    setConflictState(null);
-    setSyncToken((prev) => prev + 1);
-    void refetch();
+  async function handleReload() {
+    setIsReloadingConflict(true);
+    try {
+      await refetch();
+      void queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) });
+      setConflictState(null);
+      setSyncToken((prev) => prev + 1);
+    } finally {
+      setIsReloadingConflict(false);
+    }
   }
 
   return (
-    <Sheet
-      open={Boolean(taskId)}
-      onOpenChange={(open) => {
-        if (!open) {
-          setConflictState(null);
-          onClose();
-        }
-      }}
-    >
-      <SheetContent closeLabel={t('common.close')}>
-        <SheetHeader>
-          {task?.parent && (
-            <button
-              type="button"
-              onClick={() => onSelectTask(task.parent!.id)}
-              aria-label={t('tasks.drawer.parentLinkLabel', {
-                number: task.parent.number,
-                title: task.parent.title,
-              })}
-              className="text-muted-foreground hover:text-primary focus-visible:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 self-start rounded-sm text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="shrink-0 font-mono tabular-nums">
-                #{task.parent.number}
-              </span>
-              <span className="truncate">{task.parent.title}</span>
-            </button>
-          )}
-          <SheetTitle className="text-muted-foreground font-mono text-sm font-medium">
-            {task ? `#${task.number}` : t('tasks.drawer.loading')}
-          </SheetTitle>
-          <SheetDescription className="sr-only">
-            {task ? task.title : t('tasks.drawer.loading')}
-          </SheetDescription>
-        </SheetHeader>
+    <>
+      <Sheet
+        open={Boolean(taskId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConflictState(null);
+            onClose();
+          }
+        }}
+      >
+        <SheetContent closeLabel={t('common.close')}>
+          <SheetHeader>
+            {task?.parent && (
+              <button
+                type="button"
+                onClick={() => onSelectTask(task.parent!.id)}
+                aria-label={t('tasks.drawer.parentLinkLabel', {
+                  number: task.parent.number,
+                  title: task.parent.title,
+                })}
+                className="text-muted-foreground hover:text-primary focus-visible:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 self-start rounded-sm text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="shrink-0 font-mono tabular-nums">
+                  #{task.parent.number}
+                </span>
+                <span className="truncate">{task.parent.title}</span>
+              </button>
+            )}
+            <SheetTitle className="text-muted-foreground font-mono text-sm font-medium">
+              {task ? `#${task.number}` : t('tasks.drawer.loading')}
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              {task ? task.title : t('tasks.drawer.loading')}
+            </SheetDescription>
+          </SheetHeader>
 
-        {isPending ? (
-          <div className="space-y-4 p-6">
-            <Skeleton className="h-10 w-full" />
-            <div className="grid grid-cols-2 gap-4">
+          {isPending ? (
+            <div className="space-y-4 p-6">
               <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
+              <div className="grid grid-cols-2 gap-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+              <Skeleton className="h-28 w-full" />
             </div>
-            <Skeleton className="h-28 w-full" />
-          </div>
-        ) : isError || !task ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="text-muted-foreground text-sm" role="alert">
-              {error instanceof ApiError && error.status === 404
-                ? t('tasks.drawer.notFound')
-                : translateApiError(error, t).message}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-            >
-              {t('common.retry')}
-            </Button>
-          </div>
-        ) : (
-          <TaskEditorBody
-            key={`${task.id}:${syncToken}`}
-            task={task}
-            boardId={boardId}
-            teamId={teamId}
-            currentUserId={currentUser?.id}
-            myRole={myRole}
-            canDelete={canDelete}
-            statuses={statuses}
-            labels={labels}
-            members={members}
-            conflictMessage={activeConflictMessage}
-            onConflict={handleConflict}
-            onDismissConflict={() => setConflictState(null)}
-            onReload={handleReload}
-            onDeleted={() => {
-              setConflictState(null);
-              onClose();
-            }}
-            onSelectTask={onSelectTask}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
+          ) : isError || !task ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+              <p className="text-muted-foreground text-sm" role="alert">
+                {error instanceof ApiError && error.status === 404
+                  ? t('tasks.drawer.notFound')
+                  : translateApiError(error, t).message}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : (
+            <TaskEditorBody
+              key={`${task.id}:${syncToken}`}
+              task={task}
+              boardId={boardId}
+              teamId={teamId}
+              currentUserId={currentUser?.id}
+              myRole={myRole}
+              canDelete={canDelete}
+              statuses={statuses}
+              labels={labels}
+              members={members}
+              hasConflictOpen={Boolean(activeConflict)}
+              onConflict={handleConflict}
+              onReload={() => void handleReload()}
+              onDeleted={() => {
+                setConflictState(null);
+                onClose();
+              }}
+              onSelectTask={onSelectTask}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <ConflictDialog
+        open={Boolean(activeConflict)}
+        attemptedValue={activeConflict?.attemptedValue ?? ''}
+        description={activeConflict?.message}
+        isReloading={isReloadingConflict}
+        onCancel={() => setConflictState(null)}
+        onReload={() => void handleReload()}
+      />
+    </>
   );
 }

@@ -1,21 +1,20 @@
 import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Mail, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Bell, Mail, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Status } from '@/features/boards/api/boardsApi';
 import type { Member } from '@/features/teams/api/teamsApi';
 import { ConfirmActionDialog } from '@/features/teams/components/ConfirmActionDialog';
-import { ApiError, translateApiError } from '@/shared/api/problemDetail';
+import { isVersionConflictError, translateApiError } from '@/shared/api/problemDetail';
 import { getInitials } from '@/shared/lib/initials';
 import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { ConflictDialog } from '@/shared/ui/conflict-dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
 import {
   type Hook,
   MAX_HOOKS_PER_TASK,
-  taskHooksQueryKey,
   useCreateHook,
   useDeleteHook,
   useTaskHooks,
@@ -43,16 +42,8 @@ export function TaskHooksSection({
   currentUserId,
 }: TaskHooksSectionProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
 
-  const {
-    data: hooks,
-    isPending,
-    isError,
-    error,
-    refetch,
-    isFetching,
-  } = useTaskHooks(taskId);
+  const { data: hooks, isPending, isError, error, refetch } = useTaskHooks(taskId);
   const createHook = useCreateHook(taskId);
   const editHook = useUpdateHook(taskId);
   const toggleHook = useUpdateHook(taskId);
@@ -68,7 +59,11 @@ export function TaskHooksSection({
 
   const [togglingHookId, setTogglingHookId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [conflictMessage, setConflictMessage] = useState<string | null>(null);
+  const [hookConflict, setHookConflict] = useState<{
+    attemptedValue: string;
+    message: string;
+  } | null>(null);
+  const [isReloadingConflict, setIsReloadingConflict] = useState(false);
 
   const [pendingDelete, setPendingDelete] = useState<Hook | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -77,16 +72,21 @@ export function TaskHooksSection({
   const list = hooks ?? [];
   const limitReached = list.length >= MAX_HOOKS_PER_TASK;
 
-  function handleHookConflict(message: string) {
-    setConflictMessage(message);
-    setEditingHookId(null);
-    setEditDraft(null);
-    setEditError(null);
-    void queryClient.invalidateQueries({ queryKey: taskHooksQueryKey(taskId) });
+  function formatTriggerSummary(
+    trigger: Hook['trigger'],
+    targetStatusId: string | null,
+  ): string {
+    if (trigger === 'STATUS_CHANGED_TO') {
+      const statusName = targetStatusId
+        ? (statusById.get(targetStatusId)?.name ?? t('common.none'))
+        : t('common.none');
+      return t('hooks.summary.statusChangedTo', { status: statusName });
+    }
+    return t('hooks.summary.anyChange');
   }
 
   function handleOpenCreate() {
-    setConflictMessage(null);
+    setHookConflict(null);
     setActionError(null);
     setCreateError(null);
     setEditingHookId(null);
@@ -115,7 +115,7 @@ export function TaskHooksSection({
   }
 
   function handleStartEdit(hook: Hook) {
-    setConflictMessage(null);
+    setHookConflict(null);
     setActionError(null);
     setCreateDraft(null);
     setEditError(null);
@@ -148,6 +148,17 @@ export function TaskHooksSection({
       return;
     }
     setEditError(null);
+    const recipientNames = members
+      .filter((member) => editDraft.recipientIds.includes(member.userId))
+      .map((member) => member.name);
+    const attemptedValue = [
+      formatTriggerSummary(editDraft.trigger, editDraft.targetStatusId),
+      t('conflict.fieldValue', {
+        field: t('hooks.recipientsLabel'),
+        value: recipientNames.join(', '),
+      }),
+    ].join('\n');
+
     editHook.mutate(
       {
         hookId: hook.id,
@@ -165,11 +176,11 @@ export function TaskHooksSection({
         },
         onError: (err) => {
           const translated = translateApiError(err, t);
-          if (
-            (err instanceof ApiError && err.status === 409) ||
-            translated.code === 'hook.version_conflict'
-          ) {
-            handleHookConflict(translated.message);
+          if (isVersionConflictError(err)) {
+            setHookConflict({
+              attemptedValue,
+              message: translated.message,
+            });
           } else {
             setEditError(translated.message);
           }
@@ -179,25 +190,31 @@ export function TaskHooksSection({
   }
 
   function handleToggleActive(hook: Hook) {
-    setConflictMessage(null);
+    setHookConflict(null);
     setActionError(null);
     setTogglingHookId(hook.id);
+    const nextActive = !hook.active;
+    const attemptedValue = t('conflict.hookToggleValue', {
+      summary: formatTriggerSummary(hook.trigger, hook.targetStatusId),
+      state: nextActive ? t('hooks.statusActive') : t('hooks.statusPaused'),
+    });
+
     toggleHook.mutate(
       {
         hookId: hook.id,
         body: {
-          active: !hook.active,
+          active: nextActive,
           version: hook.version,
         },
       },
       {
         onError: (err) => {
           const translated = translateApiError(err, t);
-          if (
-            (err instanceof ApiError && err.status === 409) ||
-            translated.code === 'hook.version_conflict'
-          ) {
-            handleHookConflict(translated.message);
+          if (isVersionConflictError(err)) {
+            setHookConflict({
+              attemptedValue,
+              message: translated.message,
+            });
           } else {
             setActionError(translated.message);
           }
@@ -239,44 +256,6 @@ export function TaskHooksSection({
       </div>
 
       <p className="text-muted-foreground text-xs">{t('hooks.creatorOnlyNote')}</p>
-
-      {conflictMessage && (
-        <div
-          role="alert"
-          className="space-y-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-0.5">
-              <p className="font-semibold">{t('hooks.conflictTitle')}</p>
-              <p className="leading-relaxed text-amber-900">{conflictMessage}</p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6 text-amber-900 hover:bg-amber-100"
-              aria-label={t('common.dismiss')}
-              onClick={() => setConflictMessage(null)}
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="bg-card h-7 border-amber-300 text-xs hover:bg-amber-100"
-            disabled={isFetching}
-            onClick={() => {
-              setConflictMessage(null);
-              void refetch();
-            }}
-          >
-            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-            <span>{t('hooks.conflictReload')}</span>
-          </Button>
-        </div>
-      )}
 
       {actionError && (
         <div
@@ -560,6 +539,26 @@ export function TaskHooksSection({
               setDeleteError(translateApiError(err, t).message);
             },
           });
+        }}
+      />
+
+      <ConflictDialog
+        open={Boolean(hookConflict)}
+        attemptedValue={hookConflict?.attemptedValue ?? ''}
+        description={hookConflict?.message}
+        isReloading={isReloadingConflict}
+        onCancel={() => setHookConflict(null)}
+        onReload={() => {
+          void (async () => {
+            setIsReloadingConflict(true);
+            try {
+              await refetch();
+              setHookConflict(null);
+              handleCancelEdit();
+            } finally {
+              setIsReloadingConflict(false);
+            }
+          })();
         }}
       />
     </section>

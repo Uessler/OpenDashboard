@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Columns3, List, Plus, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useBoardTasks, useCreateTask, useMoveTask } from '@/features/tasks/api/tasksApi';
 import { CreateTaskDialog } from '@/features/tasks/components/CreateTaskDialog';
 import { TaskDetailDrawer } from '@/features/tasks/components/TaskDetailDrawer';
@@ -15,6 +15,7 @@ import { useBoard } from '../api/boardsApi';
 import { BoardFilterBar } from '../components/BoardFilterBar';
 import { BoardListView } from '../components/BoardListView';
 import { KanbanView } from '../components/KanbanView';
+import { useBoardEvents } from '../hooks/useBoardEvents';
 import {
   type BoardFilterState,
   type BoardViewMode,
@@ -26,9 +27,11 @@ import {
 
 export function BoardPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { teamId, boardId } = useParams<{ teamId: string; boardId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
+  const [isDraggingCard, setIsDraggingCard] = useState(false);
 
   const { view, filters, taskId } = parseBoardSearchParams(searchParams);
 
@@ -57,6 +60,29 @@ export function BoardPage() {
 
   const createTask = useCreateTask(resolvedBoardId, resolvedTeamId);
   const moveTask = useMoveTask(resolvedBoardId, statusIds);
+
+  const handleBoardDeleted = useCallback(() => {
+    void navigate(resolvedTeamId ? `/teams/${resolvedTeamId}` : '/', {
+      replace: true,
+      state: { noticeKey: 'boardDeleted' },
+    });
+  }, [navigate, resolvedTeamId]);
+
+  const handleBoardUnavailable = useCallback(() => {
+    void navigate(resolvedTeamId ? `/teams/${resolvedTeamId}` : '/', {
+      replace: true,
+      state: { noticeKey: 'boardUnavailable' },
+    });
+  }, [navigate, resolvedTeamId]);
+
+  const realtimeStatus = useBoardEvents({
+    boardId: board && (!teamId || board.teamId === teamId) ? board.id : undefined,
+    teamId: resolvedTeamId,
+    activeTaskId: taskId,
+    isDragging: isDraggingCard || moveTask.isPending,
+    onBoardDeleted: handleBoardDeleted,
+    onBoardUnavailable: handleBoardUnavailable,
+  });
 
   function handleViewChange(nextView: BoardViewMode) {
     setSearchParams((prev) => updateBoardSearchParams(prev, { view: nextView }), {
@@ -149,9 +175,43 @@ export function BoardPage() {
     <div className="space-y-5">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1">
-          <h1 className="text-foreground truncate text-2xl font-semibold tracking-tight">
-            {board.name}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-foreground truncate text-2xl font-semibold tracking-tight">
+              {board.name}
+            </h1>
+            {(realtimeStatus === 'live' || realtimeStatus === 'reconnecting') && (
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                  realtimeStatus === 'live'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-800',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    realtimeStatus === 'live'
+                      ? 'bg-emerald-500'
+                      : 'animate-pulse bg-amber-500',
+                  )}
+                />
+                <span aria-hidden="true">
+                  {realtimeStatus === 'live'
+                    ? t('boards.realtime.live')
+                    : t('boards.realtime.reconnecting')}
+                </span>
+                <span className="sr-only">
+                  {realtimeStatus === 'live'
+                    ? t('boards.realtime.liveStatusLabel')
+                    : t('boards.realtime.reconnectingStatusLabel')}
+                </span>
+              </span>
+            )}
+          </div>
           {board.description && (
             <p className="text-muted-foreground line-clamp-2 max-w-2xl text-sm">
               {board.description}
@@ -270,6 +330,7 @@ export function BoardPage() {
             moveTask.reset();
             moveTask.mutate(move);
           }}
+          onDraggingChange={setIsDraggingCard}
           onQuickCreate={(statusId, title, onSuccess) => {
             createTask.mutate(
               { title, statusId, priority: 'MEDIUM' },

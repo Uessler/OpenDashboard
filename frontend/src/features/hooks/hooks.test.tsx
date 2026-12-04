@@ -436,15 +436,16 @@ describe('Phase 4: notification hooks in create modal and task drawer', () => {
     expect(carlaName).toHaveClass('line-through');
     expect(within(dialog).getByText('(não está mais na equipe)')).toBeInTheDocument();
 
-    // First toggle hits 409 -> shows conflict banner AND reloads fresh state (paused, version 2)
+    // First toggle hits 409 -> opens ConflictDialog, and Reload fetches fresh state (paused, version 2)
     await user.click(
       within(dialog).getByRole('switch', {
         name: 'Ativar ou pausar notificação: Quando movida para Concluído',
       }),
     );
     expect(
-      await within(dialog).findByText('Notificação desatualizada'),
+      await screen.findByText('Outra pessoa salvou antes de você'),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Recarregar' }));
     await waitFor(() => {
       expect(within(dialog).getByText('Pausada')).toBeInTheDocument();
     });

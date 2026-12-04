@@ -22,7 +22,11 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTeam } from '@/features/teams/api/teamsApi';
 import { ConfirmActionDialog } from '@/features/teams/components/ConfirmActionDialog';
-import { ApiError, translateApiError } from '@/shared/api/problemDetail';
+import {
+  ApiError,
+  isVersionConflictError,
+  translateApiError,
+} from '@/shared/api/problemDetail';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import {
@@ -32,6 +36,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/ui/card';
+import { ConflictDialog } from '@/shared/ui/conflict-dialog';
 import { Input } from '@/shared/ui/input';
 import { Label as FormLabel } from '@/shared/ui/label';
 import {
@@ -337,7 +342,17 @@ function LabelRow({
   );
 }
 
-function GeneralSettingsCard({ board, teamId }: { board: Board; teamId: string }) {
+function GeneralSettingsCard({
+  board,
+  teamId,
+  isReloading,
+  onReloadBoard,
+}: {
+  board: Board;
+  teamId: string;
+  isReloading: boolean;
+  onReloadBoard: () => Promise<void>;
+}) {
   const { t } = useTranslation();
   const nameId = useId();
   const descId = useId();
@@ -346,10 +361,17 @@ function GeneralSettingsCard({ board, teamId }: { board: Board; teamId: string }
   const [name, setName] = useState(board.name);
   const [description, setDescription] = useState(board.description ?? '');
   const [saved, setSaved] = useState(false);
+  const [conflict, setConflict] = useState<{
+    attemptedValue: string;
+    message: string;
+  } | null>(null);
 
   const isDirty =
     name.trim() !== board.name || (description.trim() || null) !== board.description;
-  const apiError = updateBoard.error ? translateApiError(updateBoard.error, t) : null;
+  const apiError =
+    updateBoard.error && !isVersionConflictError(updateBoard.error)
+      ? translateApiError(updateBoard.error, t)
+      : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -357,88 +379,121 @@ function GeneralSettingsCard({ board, teamId }: { board: Board; teamId: string }
     if (!trimmed) {
       return;
     }
+    const trimmedDescription = description.trim();
+    const attemptedValue = trimmedDescription
+      ? `${trimmed}\n${trimmedDescription}`
+      : trimmed;
     setSaved(false);
+    setConflict(null);
     updateBoard.mutate(
       {
         boardId: board.id,
         body: {
           name: trimmed,
-          description: description.trim() || null,
+          description: trimmedDescription || null,
           version: board.version,
         },
       },
       {
         onSuccess: () => setSaved(true),
+        onError: (err) => {
+          if (isVersionConflictError(err)) {
+            setConflict({
+              attemptedValue,
+              message: translateApiError(err, t).message,
+            });
+          }
+        },
       },
     );
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-4">
-        <CardTitle>{t('boards.settings.general.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {apiError && (
-          <div
-            role="alert"
-            className="border-destructive/25 bg-destructive/5 text-destructive rounded-lg border px-3.5 py-2.5 text-sm"
-          >
-            {apiError.message}
-          </div>
-        )}
-        {saved && !apiError && (
-          <div
-            role="status"
-            className="border-primary/20 bg-accent/60 text-accent-foreground rounded-lg border px-3.5 py-2.5 text-sm"
-          >
-            {t('boards.settings.general.saved')}
-          </div>
-        )}
+    <>
+      <Card>
+        <CardHeader className="pb-4">
+          <CardTitle>{t('boards.settings.general.title')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {apiError && (
+            <div
+              role="alert"
+              className="border-destructive/25 bg-destructive/5 text-destructive rounded-lg border px-3.5 py-2.5 text-sm"
+            >
+              {apiError.message}
+            </div>
+          )}
+          {saved && !apiError && (
+            <div
+              role="status"
+              className="border-primary/20 bg-accent/60 text-accent-foreground rounded-lg border px-3.5 py-2.5 text-sm"
+            >
+              {t('boards.settings.general.saved')}
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div className="space-y-1.5">
-            <FormLabel htmlFor={nameId}>
-              {t('boards.settings.general.nameLabel')}
-            </FormLabel>
-            <Input
-              id={nameId}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setSaved(false);
-              }}
-              maxLength={120}
-              disabled={updateBoard.isPending}
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="space-y-1.5">
+              <FormLabel htmlFor={nameId}>
+                {t('boards.settings.general.nameLabel')}
+              </FormLabel>
+              <Input
+                id={nameId}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setSaved(false);
+                }}
+                maxLength={120}
+                disabled={updateBoard.isPending}
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <FormLabel htmlFor={descId}>
-              {t('boards.settings.general.descriptionLabel')}
-            </FormLabel>
-            <Textarea
-              id={descId}
-              rows={3}
-              value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
-                setSaved(false);
-              }}
-              maxLength={2000}
-              disabled={updateBoard.isPending}
-            />
-          </div>
+            <div className="space-y-1.5">
+              <FormLabel htmlFor={descId}>
+                {t('boards.settings.general.descriptionLabel')}
+              </FormLabel>
+              <Textarea
+                id={descId}
+                rows={3}
+                value={description}
+                onChange={(event) => {
+                  setDescription(event.target.value);
+                  setSaved(false);
+                }}
+                maxLength={2000}
+                disabled={updateBoard.isPending}
+              />
+            </div>
 
-          <Button
-            type="submit"
-            disabled={updateBoard.isPending || !isDirty || !name.trim()}
-          >
-            {updateBoard.isPending ? t('common.saving') : t('common.save')}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+            <Button
+              type="submit"
+              disabled={updateBoard.isPending || !isDirty || !name.trim()}
+            >
+              {updateBoard.isPending ? t('common.saving') : t('common.save')}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <ConflictDialog
+        open={Boolean(conflict)}
+        attemptedValue={conflict?.attemptedValue ?? ''}
+        description={conflict?.message}
+        isReloading={isReloading}
+        onCancel={() => {
+          setConflict(null);
+          updateBoard.reset();
+        }}
+        onReload={() => {
+          void (async () => {
+            updateBoard.reset();
+            await onReloadBoard();
+            setConflict(null);
+          })();
+        }}
+      />
+    </>
   );
 }
 
@@ -476,6 +531,14 @@ export function BoardSettingsPage() {
   const [newStatusName, setNewStatusName] = useState('');
   const [newStatusCategory, setNewStatusCategory] = useState<StatusCategory>('TODO');
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusConflict, setStatusConflict] = useState<{
+    attemptedValue: string;
+    message: string;
+  } | null>(null);
+  const [boardResetToken, setBoardResetToken] = useState(0);
+  const [statusResetToken, setStatusResetToken] = useState(0);
+  const [isReloadingBoardConflict, setIsReloadingBoardConflict] = useState(false);
+  const [isReloadingStatusConflict, setIsReloadingStatusConflict] = useState(false);
   const [statusToDelete, setStatusToDelete] = useState<Status | null>(null);
   const [deleteStatusError, setDeleteStatusError] = useState<string | null>(null);
 
@@ -666,9 +729,19 @@ export function BoardSettingsPage() {
       </header>
 
       <GeneralSettingsCard
-        key={`${board.id}:${board.version}`}
+        key={`${board.id}:${boardResetToken}`}
         board={board}
         teamId={resolvedTeamId}
+        isReloading={isReloadingBoardConflict}
+        onReloadBoard={async () => {
+          setIsReloadingBoardConflict(true);
+          try {
+            await refetch();
+            setBoardResetToken((prev) => prev + 1);
+          } finally {
+            setIsReloadingBoardConflict(false);
+          }
+        }}
       />
 
       {/* Statuses section */}
@@ -705,7 +778,7 @@ export function BoardSettingsPage() {
               <div className="space-y-2">
                 {board.statuses.map((status, index) => (
                   <SortableStatusRow
-                    key={`${status.id}:${status.version}`}
+                    key={`${status.id}:${statusResetToken}`}
                     status={status}
                     canMoveUp={index > 0}
                     canMoveDown={index < board.statuses.length - 1}
@@ -734,14 +807,27 @@ export function BoardSettingsPage() {
                     }}
                     onSave={(name, category) => {
                       setStatusError(null);
+                      const attemptedValue = t('conflict.statusValue', {
+                        name,
+                        category: t(`boards.settings.statuses.categories.${category}`),
+                      });
                       updateStatus.mutate(
                         {
                           statusId: status.id,
                           body: { name, category, version: status.version },
                         },
                         {
-                          onError: (err) =>
-                            setStatusError(translateApiError(err, t).message),
+                          onError: (err) => {
+                            const translated = translateApiError(err, t);
+                            if (isVersionConflictError(err)) {
+                              setStatusConflict({
+                                attemptedValue,
+                                message: translated.message,
+                              });
+                            } else {
+                              setStatusError(translated.message);
+                            }
+                          },
                         },
                       );
                     }}
@@ -945,6 +1031,26 @@ export function BoardSettingsPage() {
             onSuccess: () => setStatusToDelete(null),
             onError: (err) => setDeleteStatusError(translateApiError(err, t).message),
           });
+        }}
+      />
+
+      <ConflictDialog
+        open={Boolean(statusConflict)}
+        attemptedValue={statusConflict?.attemptedValue ?? ''}
+        description={statusConflict?.message}
+        isReloading={isReloadingStatusConflict}
+        onCancel={() => setStatusConflict(null)}
+        onReload={() => {
+          void (async () => {
+            setIsReloadingStatusConflict(true);
+            try {
+              await refetch();
+              setStatusConflict(null);
+              setStatusResetToken((prev) => prev + 1);
+            } finally {
+              setIsReloadingStatusConflict(false);
+            }
+          })();
         }}
       />
 

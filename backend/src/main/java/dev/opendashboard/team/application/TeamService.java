@@ -4,11 +4,13 @@ import dev.opendashboard.identity.UserDirectory;
 import dev.opendashboard.identity.UserDirectory.Profile;
 import dev.opendashboard.identity.UserId;
 import dev.opendashboard.shared.UuidV7;
+import dev.opendashboard.team.MemberRemoved;
 import dev.opendashboard.team.TeamRole;
 import dev.opendashboard.team.application.port.in.TeamUseCases;
 import dev.opendashboard.team.domain.Team;
 import dev.opendashboard.team.domain.TeamMember;
 import dev.opendashboard.team.domain.port.out.TeamRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,11 +26,14 @@ class TeamService implements TeamUseCases {
     private final TeamRepository teams;
     private final MembershipAccessPolicy access;
     private final UserDirectory users;
+    private final ApplicationEventPublisher events;
 
-    TeamService(TeamRepository teams, MembershipAccessPolicy access, UserDirectory users) {
+    TeamService(TeamRepository teams, MembershipAccessPolicy access, UserDirectory users,
+            ApplicationEventPublisher events) {
         this.teams = teams;
         this.access = access;
         this.users = users;
+        this.events = events;
     }
 
     @Override
@@ -98,6 +103,7 @@ class TeamService implements TeamUseCases {
         }
         requireAnotherOwner(member);
         teams.removeMember(member);
+        events.publishEvent(new MemberRemoved(teamId, userId, actor.value(), Instant.now()));
     }
 
     private void requireAnotherOwner(TeamMember member) {

@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import { apiWrite, expectJson } from './api';
 import { devLogin, uniqueUser, type TestUser } from './auth';
 import { invitePathFrom, waitForMessageTo } from './mailpit';
@@ -14,10 +14,15 @@ export interface Actor {
  * Cria um usuário novo pelo dev-login. Os e-mails usados vão para `usedEmails`,
  * para o `afterAll` do spec apagar as mensagens do Mailpit.
  */
-export async function newActor(browser: Browser, label: string, usedEmails: string[]): Promise<Actor> {
+export async function newActor(
+  browser: Browser,
+  label: string,
+  usedEmails: string[],
+  contextOptions: BrowserContextOptions = {},
+): Promise<Actor> {
   const user = uniqueUser(label);
   usedEmails.push(user.email);
-  const context = await browser.newContext();
+  const context = await browser.newContext(contextOptions);
   const page = await context.newPage();
   await devLogin(page, user);
   return { user, context, page };
