@@ -1,10 +1,17 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Check, Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import {
+  CURRENT_USER_QUERY_KEY,
+  type CurrentUser,
+  useUpdateLocale,
+} from '@/features/auth/api/authApi';
 import {
   normalizeLanguage,
   SUPPORTED_LANGUAGES,
   type SupportedLanguage,
 } from '@/locales/i18n';
+import { translateApiError } from '@/shared/api/problemDetail';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -14,12 +21,32 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 
-export function LanguageSwitcher() {
+interface LanguageSwitcherProps {
+  onError?: (message: string) => void;
+}
+
+export function LanguageSwitcher({ onError }: LanguageSwitcherProps) {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const updateLocale = useUpdateLocale();
   const currentLanguage = normalizeLanguage(i18n.resolvedLanguage ?? i18n.language);
 
   function handleSelect(language: SupportedLanguage) {
+    const previousLanguage = currentLanguage;
     void i18n.changeLanguage(language);
+
+    const currentUser = queryClient.getQueryData<CurrentUser>(CURRENT_USER_QUERY_KEY);
+    if (currentUser) {
+      updateLocale.mutate(
+        { locale: language },
+        {
+          onError: (error) => {
+            void i18n.changeLanguage(previousLanguage);
+            onError?.(translateApiError(error, t).message);
+          },
+        },
+      );
+    }
   }
 
   return (
@@ -30,6 +57,7 @@ export function LanguageSwitcher() {
           size="sm"
           className="text-muted-foreground hover:text-foreground h-8 gap-1.5 px-2.5"
           aria-label={t('language.label')}
+          disabled={updateLocale.isPending}
         >
           <Globe className="h-4 w-4" aria-hidden="true" />
           <span className="text-xs font-medium">

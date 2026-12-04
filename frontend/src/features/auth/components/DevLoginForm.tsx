@@ -11,7 +11,7 @@ const MAX_EMAIL_LENGTH = 254;
 const MAX_NAME_LENGTH = 200;
 
 interface DevLoginFormProps {
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function DevLoginForm({ onSuccess }: DevLoginFormProps) {
@@ -62,7 +62,7 @@ export function DevLoginForm({ onSuccess }: DevLoginFormProps) {
       { email: trimmedEmail, name: trimmedName },
       {
         onSuccess: () => {
-          onSuccess();
+          onSuccess?.();
         },
       },
     );

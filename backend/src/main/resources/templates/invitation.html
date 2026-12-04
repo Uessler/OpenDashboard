@@ -1,0 +1,13 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.toLanguageTag()}">
+<head>
+    <meta charset="utf-8">
+    <title th:text="#{mail.invitation.subject}"></title>
+</head>
+<body>
+    <h1 th:text="#{mail.invitation.subject}"></h1>
+    <p th:text="#{mail.invitation.body(${inviterName}, ${teamName})}"></p>
+    <p><a th:href="${invitationLink}" th:text="#{mail.invitation.accept}"></a></p>
+    <p th:text="#{mail.invitation.expiry}"></p>
+</body>
+</html>

@@ -72,7 +72,9 @@ test.describe('autenticação (fase 0)', () => {
     await page.getByRole('button', { name: DEV_SUBMIT }).click();
 
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(user.name);
+    // Na fase 1, "/" redireciona para a última equipe ou para /teams/new; o nome
+    // continua visível no menu do usuário (topo do app shell).
+    await expect(page.getByText(user.name, { exact: false }).first()).toBeVisible();
 
     const logoutResponse = page.waitForResponse(
       (r) => new URL(r.url()).pathname === '/logout' && r.request().method() === 'POST',

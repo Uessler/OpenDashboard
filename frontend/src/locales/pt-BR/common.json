@@ -5,19 +5,29 @@
   },
   "common": {
     "retry": "Tentar novamente",
-    "dismiss": "Fechar aviso"
+    "dismiss": "Fechar aviso",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "save": "Salvar",
+    "saving": "Salvando...",
+    "close": "Fechar",
+    "loading": "Carregando..."
   },
   "nav": {
     "home": "Início",
     "teams": "Equipes",
+    "members": "Membros",
     "boards": "Quadros",
     "openMenu": "Abrir menu de navegação",
     "closeMenu": "Fechar menu de navegação",
     "primaryLabel": "Navegação principal"
   },
   "sidebar": {
-    "teamsPlaceholder": "Suas equipes aparecerão aqui em breve.",
-    "boardsPlaceholder": "Selecione uma equipe para ver os quadros."
+    "selectTeam": "Selecionar equipe",
+    "switchTeam": "Trocar de equipe",
+    "createTeam": "Nova equipe",
+    "noTeams": "Nenhuma equipe ainda",
+    "boardsPlaceholder": "Os quadros desta equipe aparecerão aqui em breve."
   },
   "language": {
     "label": "Idioma",
@@ -57,20 +67,108 @@
     "loadingSession": "Verificando sua sessão...",
     "sessionErrorTitle": "Não foi possível carregar sua sessão"
   },
-  "home": {
-    "greeting": "Olá, {{name}}",
-    "subtitle": "Seu espaço de trabalho está pronto. Em breve você poderá gerenciar equipes, quadros e tarefas por aqui.",
-    "accountCard": {
-      "title": "Sessão ativa",
-      "emailLabel": "E-mail",
-      "localeLabel": "Idioma preferido"
+  "teams": {
+    "roles": {
+      "OWNER": "Dono",
+      "ADMIN": "Admin",
+      "MEMBER": "Membro"
     },
-    "upcomingCard": {
-      "title": "Próximos passos",
-      "teamsTitle": "Equipes e convites",
-      "teamsDescription": "Crie equipes, convide colegas por e-mail e defina permissões.",
-      "boardsTitle": "Quadros kanban e lista",
-      "boardsDescription": "Organize entregas por status com atualização em tempo real."
+    "create": {
+      "firstTeamTitle": "Olá, {{name}}",
+      "firstTeamSubtitle": "Crie sua primeira equipe para começar a organizar membros, quadros e tarefas.",
+      "title": "Criar nova equipe",
+      "subtitle": "Defina um nome para a equipe. Você começará como dono e poderá convidar outras pessoas em seguida.",
+      "nameLabel": "Nome da equipe",
+      "namePlaceholder": "Ex.: Produto, Engenharia",
+      "submit": "Criar equipe",
+      "submitting": "Criando...",
+      "validationNameRequired": "Informe o nome da equipe.",
+      "validationNameMaxLength": "O nome da equipe deve ter no máximo {{max}} caracteres."
+    },
+    "overview": {
+      "memberCount_one": "{{count}} membro",
+      "memberCount_other": "{{count}} membros",
+      "yourRole": "Seu papel",
+      "manageMembers": "Gerenciar membros",
+      "viewMembers": "Ver membros",
+      "renameTitle": "Nome da equipe",
+      "renamePlaceholder": "Nome da equipe",
+      "renameSuccess": "Nome da equipe atualizado.",
+      "boardsSectionTitle": "Quadros",
+      "boardsSectionDescription": "A criação e visualização de quadros kanban e em lista entra na próxima fase.",
+      "membersSectionTitle": "Membros e convites",
+      "membersSectionDescription": "Veja quem participa da equipe, gerencie papéis e envie convites por e-mail.",
+      "notFoundTitle": "Equipe não encontrada",
+      "notFoundDescription": "Esta equipe não existe ou você não tem acesso a ela.",
+      "backToTeams": "Voltar para minhas equipes"
+    },
+    "members": {
+      "title": "Membros",
+      "subtitle": "Gerencie quem tem acesso à equipe {{teamName}} e seus papéis.",
+      "table": {
+        "member": "Membro",
+        "role": "Papel",
+        "joinedAt": "Entrou em",
+        "actions": "Ações",
+        "youBadge": "Você"
+      },
+      "roleSelectLabel": "Alterar papel de {{name}}",
+      "removeButton": "Remover",
+      "leaveButton": "Sair da equipe",
+      "removeDialog": {
+        "title": "Remover membro",
+        "description": "Tem certeza de que deseja remover {{name}} da equipe {{teamName}}? Essa pessoa perderá acesso imediatamente.",
+        "confirm": "Remover membro"
+      },
+      "leaveDialog": {
+        "title": "Sair da equipe",
+        "description": "Tem certeza de que deseja sair de {{teamName}}? Você precisará de um novo convite para voltar.",
+        "confirm": "Sair da equipe"
+      },
+      "invite": {
+        "title": "Convidar pessoa",
+        "description": "Enviamos um convite por e-mail válido por 7 dias.",
+        "emailLabel": "E-mail",
+        "emailPlaceholder": "colega@empresa.com",
+        "roleLabel": "Papel",
+        "submit": "Enviar convite",
+        "submitting": "Enviando...",
+        "success": "Convite enviado para {{email}}.",
+        "validationEmailRequired": "Informe um endereço de e-mail válido."
+      },
+      "invitations": {
+        "title": "Convites pendentes",
+        "empty": "Nenhum convite pendente no momento.",
+        "email": "E-mail",
+        "role": "Papel",
+        "expiresAt": "Expira em",
+        "actions": "Ações",
+        "revokeButton": "Revogar",
+        "revokeDialog": {
+          "title": "Revogar convite",
+          "description": "O link enviado para {{email}} deixará de funcionar imediatamente.",
+          "confirm": "Revogar convite"
+        }
+      }
+    },
+    "invite": {
+      "loading": "Carregando convite...",
+      "title": "Convite para equipe",
+      "subtitle": "{{invitedBy}} convidou você para participar de {{teamName}}.",
+      "teamLabel": "Equipe",
+      "roleLabel": "Papel",
+      "emailLabel": "Convidado como",
+      "expiresLabel": "Válido até",
+      "acceptButton": "Aceitar convite",
+      "accepting": "Aceitando...",
+      "loginPrompt": "Entre com a conta Google de {{email}} para aceitar este convite.",
+      "loginButton": "Entrar para aceitar",
+      "wrongEmailWarning": "Você entrou como {{currentEmail}}, mas este convite foi enviado para {{inviteEmail}}.",
+      "goneTitle": "Convite indisponível",
+      "goneDescription": "Este convite expirou, já foi aceito ou foi revogado.",
+      "notFoundTitle": "Convite não encontrado",
+      "notFoundDescription": "Verifique se o link do convite está completo ou peça um novo convite.",
+      "goHome": "Ir para o início"
     }
   },
   "errors": {
@@ -82,11 +180,43 @@
       "403": "Você não tem permissão para executar esta ação.",
       "404": "O recurso solicitado não foi encontrado.",
       "409": "Este registro foi alterado por outra pessoa. Recarregue para ver a versão mais recente.",
+      "410": "Este recurso não está mais disponível.",
       "422": "Não foi possível processar os dados enviados.",
       "429": "Muitas tentativas em sequência. Aguarde um instante e tente novamente.",
       "500": "Erro interno no servidor. Tente novamente em instantes.",
       "502": "O servidor está temporariamente indisponível.",
       "503": "Serviço temporariamente indisponível."
+    },
+    "codes": {
+      "auth": {
+        "csrf_invalid": "Sessão de segurança expirada ou inválida. Recarregue a página e tente novamente.",
+        "forbidden": "Você não tem permissão para executar esta ação.",
+        "unauthenticated": "Sua sessão expirou. Faça login novamente."
+      },
+      "internal": {
+        "error": "Erro interno no servidor. Tente novamente em instantes."
+      },
+      "request": {
+        "failed": "Não foi possível processar a requisição. Tente novamente.",
+        "invalid": "Os dados enviados são inválidos. Revise e tente novamente.",
+        "method_not_allowed": "Operação não suportada para este recurso.",
+        "not_acceptable": "Formato de resposta não suportado.",
+        "unsupported_media_type": "Formato de conteúdo não suportado.",
+        "validation_failed": "Alguns dados informados são inválidos. Revise os campos e tente novamente."
+      },
+      "resource": {
+        "not_found": "O recurso solicitado não foi encontrado.",
+        "version_conflict": "Este registro foi alterado por outra pessoa. Recarregue para ver a versão mais recente."
+      },
+      "team": {
+        "last_owner": "A equipe precisa manter pelo menos um dono. Promova outro membro antes de alterar ou sair.",
+        "already_member": "Esta pessoa já faz parte da equipe."
+      },
+      "invitation": {
+        "email_mismatch": "Este convite foi enviado para outro endereço de e-mail. Entre com a conta correta para aceitar.",
+        "gone": "Este convite expirou, já foi utilizado ou foi revogado.",
+        "rate_limited": "Limite diário de convites desta equipe atingido. Tente novamente mais tarde."
+      }
     },
     "validation": {
       "NotBlank": "Este campo é obrigatório.",

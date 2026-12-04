@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DevAuthenticationTest extends PostgresIntegrationTest {
 
     private static final String LOGIN_JSON = """
-            {"email":"Ada@example.test","name":"Ada Lovelace"}
+            {"email":" Ada@example.test ","name":"Ada Lovelace"}
             """;
 
     @LocalServerPort
@@ -101,13 +101,31 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
         var first = googleLogin.login(new LoginWithGoogle.GoogleProfile(
                 "12345", "first@example.test", "First", null, "pt-BR"));
         var latest = googleLogin.login(new LoginWithGoogle.GoogleProfile(
-                "12345", "latest@example.test", "Latest", "https://example.test/avatar", "en"));
+                "12345", " Latest@EXAMPLE.test ", "Latest", "https://example.test/avatar", "en"));
 
         assertThat(latest.id()).isEqualTo(first.id());
         assertThat(latest.email()).isEqualTo("latest@example.test");
         assertThat(latest.name()).isEqualTo("Latest");
         assertThat(latest.avatarUrl()).isEqualTo("https://example.test/avatar");
         assertThat(latest.locale()).isEqualTo("pt-BR");
+    }
+
+    @Test
+    void persistsOnlySupportedLocaleChanges() throws Exception {
+        get("/api/me");
+        assertThat(post("/api/dev/login", LOGIN_JSON, true).statusCode()).isEqualTo(200);
+        get("/api/me");
+
+        var invalid = write("PATCH", "/api/me", "{\"locale\":\"fr\"}", true);
+        assertThat(invalid.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(invalid.body()).path("code").asText()).isEqualTo("request.validation_failed");
+
+        var updated = write("PATCH", "/api/me", "{\"locale\":\"en\"}", true);
+        assertThat(updated.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(updated.body()).path("locale").asText()).isEqualTo("en");
+        assertThat(json.readTree(get("/api/me").body()).path("locale").asText()).isEqualTo("en");
+
+        assertThat(write("PATCH", "/api/me", "{\"locale\":\"pt-BR\"}", true).statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -118,6 +136,11 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
         assertThat(document.at("/paths/~1api~1me/get/operationId").asText()).isEqualTo("getCurrentUser");
         assertThat(document.at("/paths/~1api~1dev~1login/post/operationId").asText()).isEqualTo("devLogin");
         assertThat(document.at("/paths/~1logout/post/operationId").asText()).isEqualTo("logout");
+        assertThat(document.at("/paths/~1api~1me/patch/operationId").asText()).isEqualTo("updateCurrentUserLocale");
+        assertThat(document.at("/paths/~1api~1teams/post/security/0/session").isArray()).isTrue();
+        assertThat(document.at("/paths/~1api~1teams/post/security/0/csrf").isArray()).isTrue();
+        assertThat(document.at("/paths/~1api~1invitations~1{token}~1accept/post/security/0/csrf").isArray()).isTrue();
+        assertThat(document.at("/components/schemas/ApiProblem/properties/code/type").asText()).isEqualTo("string");
         assertThat(document.at("/components/securitySchemes/csrf/type").asText()).isEqualTo("apiKey");
         assertThat(document.at("/components/securitySchemes/csrf/in").asText()).isEqualTo("header");
         assertThat(document.at("/components/securitySchemes/csrf/name").asText()).isEqualTo("X-XSRF-TOKEN");
@@ -156,8 +179,12 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
     }
 
     private HttpResponse<String> post(String path, String body, boolean withCsrf) throws Exception {
+        return write("POST", path, body, withCsrf);
+    }
+
+    private HttpResponse<String> write(String method, String path, String body, boolean withCsrf) throws Exception {
         var request = request(path).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body));
+                .method(method, HttpRequest.BodyPublishers.ofString(body));
         if (withCsrf) {
             request.header("X-XSRF-TOKEN", cookie("XSRF-TOKEN").getValue());
         }

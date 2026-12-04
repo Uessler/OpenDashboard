@@ -3,10 +3,12 @@ spring:
     import: optional:file:../.env[.properties],optional:file:./.env[.properties]
   application:
     name: OpenDashboard
+  messages:
+    fallback-to-system-locale: false
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/opendashboard}
-    username: ${DB_USER:opendashboard}
-    password: ${DB_PASSWORD:opendashboard}
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
   flyway:
     enabled: true
   jpa:
@@ -19,6 +21,17 @@ spring:
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1025}
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  modulith:
+    events:
+      republish-outstanding-events-on-restart: true
+      staleness:
+        published: 5m
+        processing: 5m
+        resubmitted: 5m
   mvc:
     problemdetails:
       enabled: true
@@ -34,7 +47,18 @@ server:
 springdoc:
   paths-to-match: /api/**
   api-docs:
+    enabled: false
     version: OPENAPI_3_0
   override-with-generic-response: false
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "(dev | test) & !prod & !production"
+
+springdoc:
+  api-docs:
+    enabled: true

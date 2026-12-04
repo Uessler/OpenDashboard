@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -25,6 +26,8 @@ class UserEntity {
     private String name;
     private String avatarUrl;
     private String locale;
+    private Instant createdAt;
+    private Instant updatedAt;
 
     @Version
     private long version;
@@ -34,5 +37,12 @@ class UserEntity {
 
     User toDomain() {
         return new User(id, provider, subject, email, name, avatarUrl, locale);
+    }
+
+    void updateLocale(String locale) {
+        if (!this.locale.equals(locale)) {
+            this.locale = locale;
+            this.updatedAt = Instant.now();
+        }
     }
 }

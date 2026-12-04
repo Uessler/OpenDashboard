@@ -1,0 +1,85 @@
+package dev.opendashboard.notification.application;
+
+import dev.opendashboard.notification.domain.port.out.NotificationSender;
+import dev.opendashboard.notification.domain.port.out.NotificationSender.Email;
+import dev.opendashboard.team.InvitationCreated;
+import dev.opendashboard.team.InvitationDelivery;
+import dev.opendashboard.team.InvitationDelivery.Details;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.MessageSource;
+import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+
+import java.util.Locale;
+import java.util.Map;
+
+@Component
+class InvitationEmailListener {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(InvitationEmailListener.class);
+
+    private final InvitationDelivery invitations;
+    private final NotificationSender notifications;
+    private final SpringTemplateEngine templates;
+    private final MessageSource messages;
+    private final String baseUrl;
+    private final int maxAttempts;
+
+    InvitationEmailListener(InvitationDelivery invitations, NotificationSender notifications,
+            SpringTemplateEngine templates, MessageSource messages,
+            @Value("${APP_BASE_URL:http://localhost:5173}") String baseUrl,
+            @Value("${INVITATION_MAX_EMAIL_ATTEMPTS:5}") int maxAttempts) {
+        if (maxAttempts < 1) {
+            throw new IllegalStateException("INVITATION_MAX_EMAIL_ATTEMPTS must be at least 1.");
+        }
+        this.invitations = invitations;
+        this.notifications = notifications;
+        this.templates = templates;
+        this.messages = messages;
+        this.baseUrl = baseUrl;
+        this.maxAttempts = maxAttempts;
+    }
+
+    @ApplicationModuleListener
+    public void onInvitationCreated(InvitationCreated event) {
+        invitations.findPendingInvitation(event.invitationId()).ifPresent(invitation -> deliver(event, invitation));
+    }
+
+    private void deliver(InvitationCreated event, Details invitation) {
+        var attempt = invitations.reserveEmailAttempt(event.invitationId(), maxAttempts);
+        if (attempt.isEmpty()) {
+            LOGGER.warn("No email attempt available for invitation {}: inactive or delivery limit reached.",
+                    event.invitationId());
+            return;
+        }
+        try {
+            notifications.send(renderEmail(event, invitation));
+        } catch (RuntimeException failure) {
+            String message = "Invitation %s email delivery failed on attempt %d (%s)."
+                    .formatted(event.invitationId(), attempt.get(), failure.getClass().getSimpleName());
+            // Transport errors can contain message contents. Keep only the failure type in the outbox error log.
+            if (attempt.get() >= maxAttempts) {
+                LOGGER.error("{} Delivery abandoned.", message);
+                return;
+            }
+            throw new IllegalStateException(message);
+        }
+    }
+
+    private Email renderEmail(InvitationCreated event, Details invitation) {
+        var locale = Locale.forLanguageTag(event.inviterLocale());
+        String link = UriComponentsBuilder.fromUriString(baseUrl).pathSegment("invite", invitation.token()).toUriString();
+        var context = new Context(locale, Map.of(
+                "teamName", invitation.teamName(),
+                "inviterName", invitation.inviterName(),
+                "invitationLink", link));
+        var subject = messages.getMessage("mail.invitation.subject", null, locale);
+        var html = templates.process("invitation", context);
+        return new Email(invitation.email(), subject, html);
+    }
+}

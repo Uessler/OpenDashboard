@@ -22,6 +22,7 @@ export function isApiProblem(value: unknown): value is ApiProblem {
   }
   const candidate = value as Record<string, unknown>;
   return (
+    typeof candidate.code === 'string' ||
     typeof candidate.status === 'number' ||
     typeof candidate.title === 'string' ||
     typeof candidate.detail === 'string' ||
@@ -30,12 +31,23 @@ export function isApiProblem(value: unknown): value is ApiProblem {
   );
 }
 
+export function getApiProblemCode(problem?: ApiProblem): string | null {
+  if (!problem || typeof problem.code !== 'string') {
+    return null;
+  }
+  const trimmed = problem.code.trim();
+  return trimmed || null;
+}
+
 export interface TranslatedApiError {
   message: string;
+  code: string | null;
   fieldErrors: Record<string, string>;
 }
 
-const KNOWN_HTTP_STATUSES = new Set([400, 401, 403, 404, 409, 422, 429, 500, 502, 503]);
+const KNOWN_HTTP_STATUSES = new Set([
+  400, 401, 403, 404, 409, 410, 422, 429, 500, 502, 503,
+]);
 
 export function translateApiProblem(
   problem: ApiProblem,
@@ -57,17 +69,25 @@ export function translateApiProblem(
     }
   }
 
+  const code = getApiProblemCode(problem);
+  if (code) {
+    const translatedCode = t(`errors.codes.${code}`, { defaultValue: '' });
+    if (translatedCode) {
+      return { message: translatedCode, code, fieldErrors };
+    }
+  }
+
   const status = problem.status ?? fallbackStatus;
   if (typeof status === 'number' && KNOWN_HTTP_STATUSES.has(status)) {
     const statusKey = `errors.http.${status}`;
     const translatedStatus = t(statusKey, { defaultValue: '' });
     if (translatedStatus) {
-      return { message: translatedStatus, fieldErrors };
+      return { message: translatedStatus, code, fieldErrors };
     }
   }
 
   const message = problem.detail || problem.title || t('errors.unknown');
-  return { message, fieldErrors };
+  return { message, code, fieldErrors };
 }
 
 export function translateApiError(error: unknown, t: TFunction): TranslatedApiError {
@@ -80,10 +100,11 @@ export function translateApiError(error: unknown, t: TFunction): TranslatedApiEr
         message: t(`errors.http.${error.status}`, {
           defaultValue: t('errors.unknown'),
         }),
+        code: null,
         fieldErrors: {},
       };
     }
-    return { message: t('errors.unknown'), fieldErrors: {} };
+    return { message: t('errors.unknown'), code: null, fieldErrors: {} };
   }
 
   if (isApiProblem(error)) {
@@ -91,8 +112,8 @@ export function translateApiError(error: unknown, t: TFunction): TranslatedApiEr
   }
 
   if (error instanceof TypeError) {
-    return { message: t('errors.network'), fieldErrors: {} };
+    return { message: t('errors.network'), code: null, fieldErrors: {} };
   }
 
-  return { message: t('errors.unknown'), fieldErrors: {} };
+  return { message: t('errors.unknown'), code: null, fieldErrors: {} };
 }

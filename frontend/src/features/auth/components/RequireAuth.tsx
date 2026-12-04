@@ -1,14 +1,45 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { normalizeLanguage } from '@/locales/i18n';
 import { ApiError, translateApiError } from '@/shared/api/problemDetail';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { useCurrentUser } from '../api/authApi';
+import { savePostLoginRedirect } from '../lib/redirectStorage';
 
 export function RequireAuth() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   const { data: user, isPending, isError, error, refetch, isFetching } = useCurrentUser();
+  const lastSyncedUserLocaleRef = useRef<string | null>(null);
+
+  const shouldRedirectToLogin =
+    !isPending &&
+    ((isError && error instanceof ApiError && error.status === 401) ||
+      (!isError && !user));
+
+  useEffect(() => {
+    if (shouldRedirectToLogin && location.pathname !== '/') {
+      savePostLoginRedirect(`${location.pathname}${location.search}`);
+    }
+  }, [location.pathname, location.search, shouldRedirectToLogin]);
+
+  useEffect(() => {
+    if (!user?.locale) {
+      return;
+    }
+    const targetLocale = normalizeLanguage(user.locale);
+    const syncKey = `${user.id}:${targetLocale}`;
+    if (lastSyncedUserLocaleRef.current === syncKey) {
+      return;
+    }
+    lastSyncedUserLocaleRef.current = syncKey;
+    const activeLocale = normalizeLanguage(i18n.resolvedLanguage ?? i18n.language);
+    if (activeLocale !== targetLocale) {
+      void i18n.changeLanguage(targetLocale);
+    }
+  }, [i18n, user?.id, user?.locale]);
 
   if (isPending) {
     return (
@@ -26,6 +57,9 @@ export function RequireAuth() {
 
   if (isError) {
     if (error instanceof ApiError && error.status === 401) {
+      if (location.pathname !== '/') {
+        savePostLoginRedirect(`${location.pathname}${location.search}`);
+      }
       return <Navigate to="/login" replace state={{ from: location }} />;
     }
 

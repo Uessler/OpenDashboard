@@ -1,6 +1,7 @@
 package dev.opendashboard.identity.adapter.in.web;
 
 import dev.opendashboard.identity.application.port.in.LoginForDevelopment;
+import dev.opendashboard.shared.EmailAddress;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -69,5 +70,11 @@ class DevLoginController {
 
     record DevLoginRequest(@NotBlank @Email @Size(max = 254) String email,
                            @NotBlank @Size(max = 200) String name) {
+
+        DevLoginRequest {
+            if (email != null) {
+                email = EmailAddress.normalize(email);
+            }
+        }
     }
 }

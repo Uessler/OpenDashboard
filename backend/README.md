@@ -14,11 +14,14 @@ O backend escuta na porta 8080. O navegador usa a origem da SPA e o proxy do fro
 
 O Flyway aplica as migrations na inicialização. As contas Google são identificadas pelo `sub` do Google e as contas de desenvolvimento pelo e-mail normalizado, cada uma dentro do próprio provedor. Um login posterior atualiza nome, e-mail e foto do Google, preservando a identidade e o idioma já gravados.
 
+O perfil `dev` fornece valores locais para `DB_URL`, `DB_USER` e `DB_PASSWORD`. Informe as três variáveis ao executar fora de `dev` e `test`. O OpenAPI por HTTP fica disponível em `/v3/api-docs` nos perfis `dev` e `test`.
+
 ## Contrato da Fase 0
 
 | Método e URL | Entrada | Resposta |
 | --- | --- | --- |
 | `GET /api/me` | Cookie de sessão, quando autenticado | `200` e `{id, email, name, avatarUrl, locale}` ou `401` em ProblemDetail. O campo `avatarUrl` aceita `null`. |
+| `PATCH /api/me` | Cookie de sessão, cabeçalho CSRF e `{locale}` com `pt-BR` ou `en` | `200` com o perfil atualizado. |
 | `POST /api/dev/login` | `{email, name}` em JSON e cabeçalho CSRF | `200` com o mesmo objeto de `/api/me` e cookie de sessão HttpOnly. `400` para validação, `403` para CSRF inválido. Disponível nos perfis `dev` e `test`. |
 | `GET /oauth2/authorization/google` | Navegação no navegador | Redireciona para o Google quando as credenciais estão configuradas. |
 | `GET /login/oauth2/code/google` | Parâmetros do retorno OAuth | Grava a sessão e redireciona para `/` em caso de sucesso, ou para `/login?error` em caso de falha. |
@@ -26,7 +29,15 @@ O Flyway aplica as migrations na inicialização. As contas Google são identifi
 
 Faça `GET /api/me` antes do dev-login para receber o cookie `XSRF-TOKEN`, inclusive se a resposta for `401`. Envie o valor do cookie em `X-XSRF-TOKEN` no dev-login e no logout. Autenticação e logout renovam o ciclo do token. Faça outro `GET /api/me` para obter o token antes da próxima operação de escrita.
 
-Erros retornam `application/problem+json`. Erros de validação de campos incluem `errors` com itens `{field, code, message}`.
+Erros retornam `application/problem+json` com um `code` estável. Erros de validação de campos incluem `errors` com itens `{field, code, message}`.
+
+## Equipes e convites
+
+O contrato das rotas `/api/teams` e `/api/invitations` está em `src/main/resources/openapi.json`. Os convites têm validade de sete dias e o limite é de 50 criações por equipe em uma janela móvel de 24 horas. O Mailpit captura os e-mails em desenvolvimento. Configure `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` e `APP_BASE_URL` conforme o ambiente. Os links nos e-mails têm a forma `${APP_BASE_URL}/invite/{token}`.
+
+Em produção, configure `INVITATION_TOKEN_SECRET` com pelo menos 32 bytes aleatórios codificados em Base64, por exemplo com `openssl rand -base64 32`. Use a mesma chave em todas as instâncias. O banco armazena o hash do token, e o consumidor do evento usa a chave para gerar o mesmo link durante o reenvio. A rotação preserva os links já enviados. Se houver entregas pendentes feitas com a chave antiga, crie novos convites para elas. Em `dev` e `test`, omitir a variável ou deixá-la vazia usa uma chave fixa de desenvolvimento.
+
+O limite padrão é de cinco tentativas de envio por convite, incluindo a primeira. Para ajustá-lo, configure `INVITATION_MAX_EMAIL_ATTEMPTS`.
 
 ## Testes e OpenAPI
 
@@ -35,4 +46,4 @@ Erros retornam `application/problem+json`. Erros de validação de campos inclue
 ./gradlew generateOpenApiDocs
 ```
 
-Os testes de integração e a geração do contrato usam PostgreSQL 17 via Testcontainers e precisam do Docker em execução. A segunda tarefa exporta `/v3/api-docs` no perfil de teste para `src/main/resources/openapi.json`, que o frontend usa para gerar os tipos.
+Os testes de integração e a geração do contrato usam PostgreSQL 17 via Testcontainers e precisam do Docker em execução. Os testes de equipes também usam um contêiner Mailpit para verificar a entrega SMTP. A segunda tarefa exporta `/v3/api-docs` no perfil de teste para `src/main/resources/openapi.json`, que o frontend usa para gerar os tipos.

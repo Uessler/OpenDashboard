@@ -1,0 +1,8 @@
+spring:
+  config:
+    activate:
+      on-profile: "!prod & !production"
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/opendashboard}
+    username: ${DB_USER:opendashboard}
+    password: ${DB_PASSWORD:opendashboard}

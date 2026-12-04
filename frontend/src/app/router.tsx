@@ -3,11 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { CURRENT_USER_QUERY_KEY } from '@/features/auth/api/authApi';
 import { RequireAuth } from '@/features/auth/components/RequireAuth';
+import { savePostLoginRedirect } from '@/features/auth/lib/redirectStorage';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { AppShell } from './AppShell';
 
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
-const HomePage = lazy(() => import('@/features/home/pages/HomePage'));
+const RootRedirectPage = lazy(() => import('@/features/teams/pages/RootRedirectPage'));
+const CreateTeamPage = lazy(() => import('@/features/teams/pages/CreateTeamPage'));
+const TeamOverviewPage = lazy(() => import('@/features/teams/pages/TeamOverviewPage'));
+const TeamMembersPage = lazy(() => import('@/features/teams/pages/TeamMembersPage'));
+const InvitePage = lazy(() => import('@/features/teams/pages/InvitePage'));
 
 function RouteFallback() {
   return (
@@ -27,8 +32,11 @@ function UnauthorizedBridge() {
 
   useEffect(() => {
     return setUnauthorizedHandler(() => {
-      queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
       if (location.pathname !== '/login') {
+        queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+        if (location.pathname !== '/') {
+          savePostLoginRedirect(`${location.pathname}${location.search}`);
+        }
         void navigate('/login', { replace: true, state: { from: location } });
       }
     });
@@ -48,8 +56,12 @@ export function AppRoutes({ showDevLogin }: AppRoutesProps) {
         <Route element={<UnauthorizedBridge />}>
           <Route path="/login" element={<LoginPage showDevLogin={showDevLogin} />} />
           <Route element={<RequireAuth />}>
+            <Route path="/invite/:token" element={<InvitePage />} />
             <Route element={<AppShell />}>
-              <Route index element={<HomePage />} />
+              <Route index element={<RootRedirectPage />} />
+              <Route path="/teams/new" element={<CreateTeamPage />} />
+              <Route path="/teams/:teamId" element={<TeamOverviewPage />} />
+              <Route path="/teams/:teamId/members" element={<TeamMembersPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

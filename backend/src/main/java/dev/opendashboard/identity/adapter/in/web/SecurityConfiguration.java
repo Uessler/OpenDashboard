@@ -1,5 +1,6 @@
 package dev.opendashboard.identity.adapter.in.web;
 
+import dev.opendashboard.shared.ApiException;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,7 +12,6 @@ import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
@@ -23,11 +23,11 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.net.URI;
 
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults;
 
@@ -60,19 +60,22 @@ class SecurityConfiguration {
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
                 .authorizeHttpRequests(auth -> {
                     if (environment.acceptsProfiles(Profiles.of(DevLoginController.PROFILE))) {
-                        auth.requestMatchers(HttpMethod.POST, "/api/dev/login").permitAll();
+                        auth.requestMatchers(HttpMethod.GET, "/v3/api-docs").permitAll();
                     }
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/dev/login").permitAll()
                             .requestMatchers("/oauth2/authorization/google", "/login/oauth2/code/google",
-                                    "/v3/api-docs", "/actuator/health").permitAll()
+                                    "/actuator/health").permitAll()
                             .requestMatchers(api).authenticated()
                             .anyRequest().denyAll();
                 })
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, failure) -> writeProblem(json, request,
-                                response, HttpStatus.UNAUTHORIZED, "Authentication is required."))
+                                response, HttpStatus.UNAUTHORIZED, "auth.unauthenticated", "Authentication is required."))
                         .accessDeniedHandler((request, response, failure) -> writeProblem(json, request,
-                                response, HttpStatus.FORBIDDEN, "Access denied.")))
+                                response, HttpStatus.FORBIDDEN,
+                                failure instanceof CsrfException ? "auth.csrf_invalid" : "auth.forbidden",
+                                "Access denied.")))
                 .logout(logout -> logout
                         .logoutRequestMatcher(withDefaults().matcher(HttpMethod.POST, "/logout"))
                         .logoutSuccessHandler((request, response, authentication) ->
@@ -99,9 +102,9 @@ class SecurityConfiguration {
     }
 
     private static void writeProblem(JsonMapper json, HttpServletRequest request, HttpServletResponse response,
-            HttpStatus status, String detail) throws IOException {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setInstance(URI.create(request.getRequestURI()));
+            HttpStatus status, String code, String detail) throws IOException {
+        var problem = ApiException.problem(status, code, detail);
+        problem.setInstance(ApiException.requestInstance(request.getRequestURI()));
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         json.writeValue(response.getOutputStream(), problem);

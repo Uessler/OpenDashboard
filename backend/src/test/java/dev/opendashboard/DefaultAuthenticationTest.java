@@ -1,5 +1,6 @@
 package dev.opendashboard;
 
+import dev.opendashboard.identity.application.port.in.LoginWithGoogle;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,6 +27,20 @@ class DefaultAuthenticationTest extends PostgresIntegrationTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private LoginWithGoogle googleLogin;
+
+    @Test
+    void resolvesGooglePrincipalToTheInternalUser() throws Exception {
+        var user = googleLogin.login(new LoginWithGoogle.GoogleProfile(
+                "google-me", " Subject@Example.test ", "Subject", null, "en"));
+
+        mvc.perform(get("/api/me").with(oidcLogin().idToken(token -> token.subject("google-me"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(user.id().toString()))
+                .andExpect(jsonPath("$.email").value("subject@example.test"));
+    }
 
     @Test
     void unauthenticatedMeReturnsJsonAndBootstrapsCsrf() throws Exception {

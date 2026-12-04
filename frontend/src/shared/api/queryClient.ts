@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from './problemDetail';
 
-const NON_RETRYABLE_STATUSES = new Set([400, 401, 403, 404, 409, 422]);
+const NON_RETRYABLE_STATUSES = new Set([400, 401, 403, 404, 409, 410, 422, 429]);
 
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({

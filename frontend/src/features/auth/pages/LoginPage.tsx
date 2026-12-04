@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Location, Navigate, useLocation, useNavigate } from 'react-router';
+import { type Location, useLocation, useNavigate } from 'react-router';
 import { BrandMark } from '@/app/BrandMark';
 import { LanguageSwitcher } from '@/app/LanguageSwitcher';
 import { Button } from '@/shared/ui/button';
@@ -7,6 +8,7 @@ import { Card, CardContent } from '@/shared/ui/card';
 import { Separator } from '@/shared/ui/separator';
 import { useCurrentUser } from '../api/authApi';
 import { DevLoginForm } from '../components/DevLoginForm';
+import { clearPostLoginRedirect, peekPostLoginRedirect } from '../lib/redirectStorage';
 
 interface LoginPageProps {
   showDevLogin?: boolean;
@@ -42,12 +44,21 @@ export function LoginPage({ showDevLogin = import.meta.env.DEV }: LoginPageProps
   const { data: user } = useCurrentUser();
 
   const redirectState = location.state as { from?: Location } | null;
-  const redirectTarget = redirectState?.from?.pathname
+  const stateTarget = redirectState?.from?.pathname
     ? `${redirectState.from.pathname}${redirectState.from.search ?? ''}`
-    : '/';
+    : null;
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    const target = peekPostLoginRedirect() ?? stateTarget ?? '/';
+    clearPostLoginRedirect();
+    void navigate(target, { replace: true });
+  }, [navigate, stateTarget, user]);
 
   if (user) {
-    return <Navigate to={redirectTarget} replace />;
+    return null;
   }
 
   return (
@@ -94,11 +105,7 @@ export function LoginPage({ showDevLogin = import.meta.env.DEV }: LoginPageProps
                     <Separator className="flex-1" />
                   </div>
 
-                  <DevLoginForm
-                    onSuccess={() => {
-                      void navigate(redirectTarget, { replace: true });
-                    }}
-                  />
+                  <DevLoginForm />
                 </>
               )}
             </CardContent>

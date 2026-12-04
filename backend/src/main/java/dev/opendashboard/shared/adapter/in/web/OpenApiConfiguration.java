@@ -14,13 +14,18 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
+import java.util.Set;
 
 @Configuration(proxyBeanMethods = false)
 class OpenApiConfiguration {
+
+    private static final Set<PathItem.HttpMethod> SAFE_METHODS = Set.of(
+            PathItem.HttpMethod.GET, PathItem.HttpMethod.HEAD, PathItem.HttpMethod.OPTIONS, PathItem.HttpMethod.TRACE);
 
     @Bean
     OpenAPI openApi() {
@@ -32,13 +37,29 @@ class OpenApiConfiguration {
                         .description("Send the value of the XSRF-TOKEN cookie with this request."))
                 .addResponses("BadRequest", problem("Invalid request"))
                 .addResponses("Forbidden", problem("Access denied or invalid CSRF token"))
-                .addResponses("Unauthorized", problem("Authentication required"));
+                .addResponses("Unauthorized", problem("Authentication required"))
+                .addResponses("NotFound", problem("Resource not found"))
+                .addResponses("Conflict", problem("Conflict with the current state"))
+                .addResponses("Gone", problem("Invitation no longer available"))
+                .addResponses("TooManyRequests", problem("Invitation rate limit reached"));
 
         ModelConverters.getInstance().readAll(ApiProblem.class).forEach(components::addSchemas);
         return new OpenAPI().info(new Info().title("OpenDashboard API").version("0.1.0"))
                 .servers(List.of(new Server().url("/")))
                 .components(components)
                 .path("/logout", logoutPath());
+    }
+
+    @Bean
+    OpenApiCustomizer requireCsrfForSessionWrites() {
+        return document -> document.getPaths().forEach((path, item) ->
+                item.readOperationsMap().forEach((method, operation) -> {
+                    if (!SAFE_METHODS.contains(method) && operation.getSecurity() != null) {
+                        operation.getSecurity().stream()
+                                .filter(requirement -> requirement.containsKey("session"))
+                                .forEach(requirement -> requirement.addList("csrf"));
+                    }
+                }));
     }
 
     private static PathItem logoutPath() {

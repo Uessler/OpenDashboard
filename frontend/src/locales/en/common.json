@@ -5,19 +5,29 @@
   },
   "common": {
     "retry": "Try again",
-    "dismiss": "Dismiss alert"
+    "dismiss": "Dismiss alert",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "saving": "Saving...",
+    "close": "Close",
+    "loading": "Loading..."
   },
   "nav": {
     "home": "Home",
     "teams": "Teams",
+    "members": "Members",
     "boards": "Boards",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
     "primaryLabel": "Primary navigation"
   },
   "sidebar": {
-    "teamsPlaceholder": "Your teams will appear here soon.",
-    "boardsPlaceholder": "Select a team to view its boards."
+    "selectTeam": "Select a team",
+    "switchTeam": "Switch team",
+    "createTeam": "New team",
+    "noTeams": "No teams yet",
+    "boardsPlaceholder": "Boards for this team will appear here soon."
   },
   "language": {
     "label": "Language",
@@ -57,20 +67,108 @@
     "loadingSession": "Checking your session...",
     "sessionErrorTitle": "Unable to load your session"
   },
-  "home": {
-    "greeting": "Hello, {{name}}",
-    "subtitle": "Your workspace is ready. Soon you will be able to manage teams, boards, and tasks right here.",
-    "accountCard": {
-      "title": "Active session",
-      "emailLabel": "Email",
-      "localeLabel": "Preferred language"
+  "teams": {
+    "roles": {
+      "OWNER": "Owner",
+      "ADMIN": "Admin",
+      "MEMBER": "Member"
     },
-    "upcomingCard": {
-      "title": "Coming up next",
-      "teamsTitle": "Teams & invitations",
-      "teamsDescription": "Create teams, invite teammates by email, and manage roles.",
-      "boardsTitle": "Kanban & list boards",
-      "boardsDescription": "Track work across statuses with real-time updates."
+    "create": {
+      "firstTeamTitle": "Hello, {{name}}",
+      "firstTeamSubtitle": "Create your first team to start organizing members, boards, and tasks.",
+      "title": "Create a new team",
+      "subtitle": "Choose a name for your team. You will start as owner and can invite teammates next.",
+      "nameLabel": "Team name",
+      "namePlaceholder": "e.g. Product, Engineering",
+      "submit": "Create team",
+      "submitting": "Creating...",
+      "validationNameRequired": "Please enter a team name.",
+      "validationNameMaxLength": "Team name must be at most {{max}} characters."
+    },
+    "overview": {
+      "memberCount_one": "{{count}} member",
+      "memberCount_other": "{{count}} members",
+      "yourRole": "Your role",
+      "manageMembers": "Manage members",
+      "viewMembers": "View members",
+      "renameTitle": "Team name",
+      "renamePlaceholder": "Team name",
+      "renameSuccess": "Team name updated.",
+      "boardsSectionTitle": "Boards",
+      "boardsSectionDescription": "Kanban and list boards are coming in the next phase.",
+      "membersSectionTitle": "Members & invitations",
+      "membersSectionDescription": "View team members, manage roles, and send email invitations.",
+      "notFoundTitle": "Team not found",
+      "notFoundDescription": "This team does not exist or you do not have access to it.",
+      "backToTeams": "Back to my teams"
+    },
+    "members": {
+      "title": "Members",
+      "subtitle": "Manage who has access to {{teamName}} and their roles.",
+      "table": {
+        "member": "Member",
+        "role": "Role",
+        "joinedAt": "Joined",
+        "actions": "Actions",
+        "youBadge": "You"
+      },
+      "roleSelectLabel": "Change role for {{name}}",
+      "removeButton": "Remove",
+      "leaveButton": "Leave team",
+      "removeDialog": {
+        "title": "Remove member",
+        "description": "Are you sure you want to remove {{name}} from {{teamName}}? They will lose access immediately.",
+        "confirm": "Remove member"
+      },
+      "leaveDialog": {
+        "title": "Leave team",
+        "description": "Are you sure you want to leave {{teamName}}? You will need a new invitation to rejoin.",
+        "confirm": "Leave team"
+      },
+      "invite": {
+        "title": "Invite teammate",
+        "description": "We will send an email invitation valid for 7 days.",
+        "emailLabel": "Email",
+        "emailPlaceholder": "teammate@company.com",
+        "roleLabel": "Role",
+        "submit": "Send invitation",
+        "submitting": "Sending...",
+        "success": "Invitation sent to {{email}}.",
+        "validationEmailRequired": "Please enter a valid email address."
+      },
+      "invitations": {
+        "title": "Pending invitations",
+        "empty": "No pending invitations right now.",
+        "email": "Email",
+        "role": "Role",
+        "expiresAt": "Expires",
+        "actions": "Actions",
+        "revokeButton": "Revoke",
+        "revokeDialog": {
+          "title": "Revoke invitation",
+          "description": "The invitation link sent to {{email}} will stop working immediately.",
+          "confirm": "Revoke invitation"
+        }
+      }
+    },
+    "invite": {
+      "loading": "Loading invitation...",
+      "title": "Team invitation",
+      "subtitle": "{{invitedBy}} invited you to join {{teamName}}.",
+      "teamLabel": "Team",
+      "roleLabel": "Role",
+      "emailLabel": "Invited as",
+      "expiresLabel": "Expires on",
+      "acceptButton": "Accept invitation",
+      "accepting": "Accepting...",
+      "loginPrompt": "Sign in with the Google account for {{email}} to accept this invitation.",
+      "loginButton": "Sign in to accept",
+      "wrongEmailWarning": "You are signed in as {{currentEmail}}, but this invitation was sent to {{inviteEmail}}.",
+      "goneTitle": "Invitation unavailable",
+      "goneDescription": "This invitation has expired, already been accepted, or been revoked.",
+      "notFoundTitle": "Invitation not found",
+      "notFoundDescription": "Check that the invitation link is complete or ask for a new one.",
+      "goHome": "Go to home"
     }
   },
   "errors": {
@@ -82,11 +180,43 @@
       "403": "You do not have permission to perform this action.",
       "404": "The requested resource could not be found.",
       "409": "This record was updated by someone else. Reload to see the latest version.",
+      "410": "This resource is no longer available.",
       "422": "The submitted data could not be processed.",
       "429": "Too many requests. Please wait a moment and try again.",
       "500": "Internal server error. Please try again shortly.",
       "502": "The server is temporarily unavailable.",
       "503": "Service temporarily unavailable."
+    },
+    "codes": {
+      "auth": {
+        "csrf_invalid": "Your security session has expired or is invalid. Reload the page and try again.",
+        "forbidden": "You do not have permission to perform this action.",
+        "unauthenticated": "Your session has expired. Please sign in again."
+      },
+      "internal": {
+        "error": "Internal server error. Please try again shortly."
+      },
+      "request": {
+        "failed": "Could not process the request. Please try again.",
+        "invalid": "The provided request data is invalid. Review and try again.",
+        "method_not_allowed": "This operation is not supported for this resource.",
+        "not_acceptable": "Requested response format is not supported.",
+        "unsupported_media_type": "Submitted content format is not supported.",
+        "validation_failed": "Some provided fields are invalid. Review the form and try again."
+      },
+      "resource": {
+        "not_found": "The requested resource could not be found.",
+        "version_conflict": "This record was updated by someone else. Reload to see the latest version."
+      },
+      "team": {
+        "last_owner": "A team must keep at least one owner. Promote another member before changing roles or leaving.",
+        "already_member": "This person is already a member of the team."
+      },
+      "invitation": {
+        "email_mismatch": "This invitation was sent to a different email address. Sign in with the matching account to accept.",
+        "gone": "This invitation has expired, already been used, or been revoked.",
+        "rate_limited": "This team reached its daily invitation limit. Try again later."
+      }
     },
     "validation": {
       "NotBlank": "This field is required.",

@@ -94,6 +94,51 @@ Critérios: seção 2.
 - Revisão, com foco no isolamento entre equipes e nas permissões por papel.
 - E2E: "A convida B → B aceita → B vê a equipe".
 
+### Fase 1: contrato e regras (definido pelo coordenador)
+
+**Pendências da Fase 0 que entram primeiro [C]:**
+- E-mail normalizado (trim + minúsculas) no login e nos convites.
+- Um resolver único do usuário atual, que funcione para `OidcUser` e para o dev-login, e que todo controller use (`CurrentUser` → `UserId`).
+- `/v3/api-docs` aberto só nos perfis `dev` e `test`.
+- As credenciais padrão do banco saem do `application.yml` e vão para o `application-dev.yml`. Em produção, se faltar alguma variável, a aplicação não sobe.
+- Um teste com os perfis `dev,prod`, em que o dev-login responde 404.
+- Migration `V2`, que adiciona `created_at` e `updated_at` em `users`.
+- `PATCH /api/me {locale}` (`pt-BR` | `en`), para o front gravar o idioma escolhido.
+
+**Endpoints** (todos exigem login; o DTO da equipe já traz `myRole`):
+
+| Método e rota | Quem pode | Resposta |
+|---|---|---|
+| `POST /api/teams {name}` | qualquer usuário (vira OWNER) | 201 `Team {id, name, myRole, memberCount, createdAt}` |
+| `GET /api/teams` | — | `Team[]` das equipes de que o usuário participa |
+| `GET /api/teams/{id}` | membro | `Team` |
+| `PATCH /api/teams/{id} {name}` | OWNER, ADMIN | `Team` |
+| `GET /api/teams/{id}/members` | membro | `Member[] {userId, name, email, avatarUrl, role, joinedAt}` |
+| `PATCH /api/teams/{id}/members/{userId} {role}` | OWNER | `Member` |
+| `DELETE /api/teams/{id}/members/{userId}` | OWNER e ADMIN removem MEMBER. OWNER remove qualquer um. Qualquer membro pode sair (é a própria saída) | 204 |
+| `POST /api/teams/{id}/invitations {email, role}` | OWNER, ADMIN (ADMIN não convida como OWNER) | 201 `Invitation {id, email, role, status, expiresAt, invitedBy}` |
+| `GET /api/teams/{id}/invitations` | OWNER, ADMIN | convites pendentes |
+| `DELETE /api/teams/{id}/invitations/{invitationId}` | OWNER, ADMIN | 204 (revoga) |
+| `GET /api/invitations/{token}` | qualquer usuário logado | `InvitationPreview {teamName, invitedByName, email, role, status, expiresAt}` |
+| `POST /api/invitations/{token}/accept` | o usuário logado cujo e-mail é o do convite | `Team` |
+
+**Regras:**
+- A equipe sempre mantém pelo menos 1 OWNER. Rebaixar ou remover o último OWNER responde 409 com `code: "team.last_owner"`.
+- Quem não é membro recebe **404** em qualquer rota da equipe. Membro sem permissão recebe **403**.
+- Convite: o token tem 32 bytes em base64url e é derivado por HMAC a partir do id do convite (ADR 0006). O banco guarda **só o hash**. Expira em 7 dias. Convidar de novo o mesmo e-mail substitui o convite pendente. Convidar alguém que já é membro responde 409 `team.already_member`.
+- Aceitar com outro e-mail responde 403 `invitation.email_mismatch`. Convite expirado ou revogado responde 410 `invitation.gone`.
+- Limite de 50 convites por equipe a cada 24 h. Acima disso, responde 429 `invitation.rate_limited`.
+- O módulo `team` publica o evento `InvitationCreated`, e o módulo `notification` envia o e-mail pelo `NotificationSender`:
+  - template Thymeleaf em pt-BR e en (o idioma é o de quem convidou);
+  - link `${APP_BASE_URL}/invite/{token}`.
+- Toda resposta de erro tem `code` estável no ApiProblem. O front traduz pelo `code`.
+
+**Front:**
+- Rotas: `/teams/new`, `/teams/:teamId` (início da equipe), `/teams/:teamId/members` e `/invite/:token`.
+- A equipe ativa fica na URL. A rota `/` redireciona para a última equipe usada (guardada no localStorage) ou, se não houver nenhuma, para `/teams/new`.
+- Login a partir de `/invite/:token`: antes de ir para o login, o front guarda o caminho no sessionStorage. Depois do login, volta para ele.
+- O idioma escolhido é gravado com `PATCH /api/me`.
+
 ## Fase 2: Quadros, status e tarefas (núcleo)
 Critérios: seções 3 a 6 (sem subtarefas, comentários, anexos nem histórico).
 

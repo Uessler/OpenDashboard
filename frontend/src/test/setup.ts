@@ -6,5 +6,7 @@ import { resetUnauthorizedHandler } from '@/shared/api/client';
 afterEach(() => {
   cleanup();
   resetUnauthorizedHandler();
+  sessionStorage.clear();
+  localStorage.clear();
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 });

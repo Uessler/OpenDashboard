@@ -9,6 +9,7 @@ describe('translateApiError', () => {
 
   it('translates HTTP ApiProblem status and validation field errors in pt-BR', () => {
     const error = new ApiError(400, {
+      code: 'validation.failed',
       status: 400,
       title: 'Bad Request',
       errors: [
@@ -29,6 +30,7 @@ describe('translateApiError', () => {
     await i18n.changeLanguage('en');
 
     const error = new ApiError(403, {
+      code: 'access.denied',
       status: 403,
       title: 'Forbidden',
       errors: [{ field: 'role', code: 'UnknownRule', message: 'Role cannot be changed' }],
@@ -39,10 +41,50 @@ describe('translateApiError', () => {
     expect(translated.fieldErrors.role).toBe('Role cannot be changed');
   });
 
+  it('translates Phase 1 and core backend ApiProblem codes in pt-BR and en', async () => {
+    const codes = [
+      { code: 'auth.csrf_invalid', status: 403 },
+      { code: 'auth.forbidden', status: 403 },
+      { code: 'auth.unauthenticated', status: 401 },
+      { code: 'internal.error', status: 500 },
+      { code: 'request.validation_failed', status: 400 },
+      { code: 'resource.not_found', status: 404 },
+      { code: 'resource.version_conflict', status: 409 },
+      { code: 'team.last_owner', status: 409 },
+      { code: 'team.already_member', status: 409 },
+      { code: 'invitation.email_mismatch', status: 403 },
+      { code: 'invitation.gone', status: 410 },
+      { code: 'invitation.rate_limited', status: 429 },
+    ];
+
+    for (const locale of ['pt-BR', 'en'] as const) {
+      await i18n.changeLanguage(locale);
+      for (const item of codes) {
+        const error = new ApiError(item.status, {
+          code: item.code,
+          status: item.status,
+        });
+        const translated = translateApiError(error, i18n.t);
+        expect(translated.code).toBe(item.code);
+        expect(translated.message).toBe(i18n.t(`errors.codes.${item.code}`));
+        expect(translated.message).not.toContain(item.code);
+      }
+
+      const csrfError = translateApiError(
+        new ApiError(403, { code: 'auth.csrf_invalid', status: 403 }),
+        i18n.t,
+      );
+      expect(csrfError.message).not.toBe(i18n.t('errors.http.403'));
+    }
+  });
+
   it('translates 409 conflict and network errors', async () => {
     await i18n.changeLanguage('en');
 
-    const conflict = translateApiError(new ApiError(409, { status: 409 }), i18n.t);
+    const conflict = translateApiError(
+      new ApiError(409, { code: 'conflict.version', status: 409 }),
+      i18n.t,
+    );
     expect(conflict.message).toContain('updated by someone else');
 
     const network = translateApiError(new TypeError('Failed to fetch'), i18n.t);
