@@ -185,7 +185,7 @@ export function TaskAttachmentsSection({
             </>
           )}
         </p>
-        <p className="text-muted-foreground/80 text-[11px]">
+        <p className="text-muted-foreground text-[11px]">
           {t('tasks.attachments.maxSizeHint')}
         </p>
       </div>

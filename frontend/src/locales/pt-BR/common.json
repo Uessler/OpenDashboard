@@ -27,18 +27,31 @@
     "boards": "Quadros",
     "openMenu": "Abrir menu de navegação",
     "closeMenu": "Fechar menu de navegação",
-    "primaryLabel": "Navegação principal"
+    "primaryLabel": "Navegação principal",
+    "sidebarLabel": "Barra lateral",
+    "mobileMenuLabel": "Menu de navegação",
+    "skipToContent": "Pular para o conteúdo"
   },
   "sidebar": {
     "selectTeam": "Selecionar equipe",
     "switchTeam": "Trocar de equipe",
+    "switchTeamSuffix": ", trocar de equipe",
     "createTeam": "Nova equipe",
     "noTeams": "Nenhuma equipe ainda",
+    "teamsError": "Não foi possível carregar as equipes.",
     "createBoard": "Novo quadro",
-    "noBoards": "Nenhum quadro nesta equipe."
+    "noBoards": "Nenhum quadro nesta equipe.",
+    "boardsError": "Não foi possível carregar os quadros."
+  },
+  "notFound": {
+    "badge": "Erro 404",
+    "title": "Página não encontrada",
+    "description": "O endereço que você tentou acessar não existe ou foi movido.",
+    "backHome": "Voltar para o início"
   },
   "language": {
     "label": "Idioma",
+    "buttonLabel": "{{code}}, idioma",
     "pt-BR": "Português (Brasil)",
     "en": "English",
     "short": {
@@ -68,6 +81,7 @@
     },
     "menu": {
       "accountLabel": "Conta",
+      "accountSuffix": ", conta",
       "logout": "Sair",
       "loggingOut": "Saindo...",
       "avatarAlt": "Foto de perfil de {{name}}"
@@ -362,6 +376,8 @@
       "titlePlaceholder": "O que precisa ser feito?",
       "description": "Descrição",
       "descriptionPlaceholder": "Detalhes, contexto ou critérios em markdown...",
+      "descriptionEmpty": "Clique para adicionar uma descrição em markdown...",
+      "editDescriptionLabel": "Editar descrição",
       "status": "Status",
       "priority": "Prioridade",
       "assignee": "Responsável",
@@ -396,7 +412,8 @@
       "comments_other": "{{count}} comentários",
       "attachments_one": "{{count}} anexo",
       "attachments_other": "{{count}} anexos",
-      "subtaskOf": "Subtarefa de #{{number}}"
+      "subtaskOf": "Subtarefa de #{{number}}",
+      "subtaskBadge": "↳ #{{number}}"
     },
     "subtasks": {
       "title": "Subtarefas",
@@ -408,7 +425,6 @@
       "addButton": "Adicionar",
       "toggleDoneLabel": "Marcar subtarefa #{{number}} {{title}} como concluída",
       "toggleTodoLabel": "Reabrir subtarefa #{{number}} {{title}}",
-      "openLabel": "Abrir subtarefa #{{number}} {{title}}",
       "noDoneStatusHint": "Adicione um status concluído nas configurações do quadro para marcar subtarefas.",
       "noTodoStatusHint": "Adicione um status a fazer nas configurações do quadro para reabrir subtarefas."
     },
@@ -515,6 +531,15 @@
       "recipientsRequired": "Selecione pelo menos um destinatário.",
       "recipientsMax": "Selecione no máximo {{max}} destinatários."
     }
+  },
+  "markdown": {
+    "writeTab": "Escrever",
+    "previewTab": "Visualizar",
+    "editorTabsLabel": "Modo de edição",
+    "emptyPreview": "Nada para visualizar ainda.",
+    "imageFallback": "Imagem externa",
+    "taskChecked": "Item concluído",
+    "taskUnchecked": "Item pendente"
   },
   "conflict": {
     "dialog": {

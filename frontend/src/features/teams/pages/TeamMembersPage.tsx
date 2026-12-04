@@ -71,10 +71,14 @@ export function TeamMembersPage() {
     refetch: refetchMembers,
   } = useTeamMembers(team?.id);
 
-  const { data: invitations, isPending: isInvitationsPending } = useTeamInvitations(
-    team?.id,
-    Boolean(canManageInvitations),
-  );
+  const {
+    data: invitations,
+    isPending: isInvitationsPending,
+    isError: isInvitationsError,
+    error: invitationsError,
+    refetch: refetchInvitations,
+    isFetching: isRefetchingInvitations,
+  } = useTeamInvitations(team?.id, Boolean(canManageInvitations));
 
   const resolvedTeamId = team?.id ?? teamId ?? '';
   const createInvitation = useCreateInvitation(resolvedTeamId);
@@ -215,14 +219,14 @@ export function TeamMembersPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2">
+      <div className="space-y-2">
         <h1 className="text-foreground text-3xl font-semibold tracking-tight">
           {t('teams.members.title')}
         </h1>
         <p className="text-muted-foreground text-sm leading-relaxed">
           {t('teams.members.subtitle', { teamName: team.name })}
         </p>
-      </header>
+      </div>
 
       {canManageInvitations && (
         <InviteMemberForm
@@ -250,7 +254,7 @@ export function TeamMembersPage() {
         />
       )}
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader className="pb-3">
           <CardTitle>{t('teams.members.title')}</CardTitle>
         </CardHeader>
@@ -409,13 +413,31 @@ export function TeamMembersPage() {
       </Card>
 
       {canManageInvitations && (
-        <Card>
+        <Card className="overflow-hidden">
           <CardHeader className="pb-3">
             <CardTitle>{t('teams.members.invitations.title')}</CardTitle>
           </CardHeader>
           <CardContent>
             {isInvitationsPending ? (
               <Skeleton className="h-16 w-full" />
+            ) : isInvitationsError ? (
+              <div
+                className="flex flex-col items-center gap-3 py-6 text-center"
+                role="alert"
+              >
+                <p className="text-muted-foreground text-sm">
+                  {translateApiError(invitationsError, t).message}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isRefetchingInvitations}
+                  onClick={() => void refetchInvitations()}
+                >
+                  {t('common.retry')}
+                </Button>
+              </div>
             ) : pendingInvitations.length === 0 ? (
               <p className="text-muted-foreground py-4 text-sm">
                 {t('teams.members.invitations.empty')}

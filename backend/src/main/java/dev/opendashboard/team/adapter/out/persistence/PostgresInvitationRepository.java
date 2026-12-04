@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,21 +74,31 @@ class PostgresInvitationRepository implements InvitationRepository {
     }
 
     @Override
-    public void revokePendingForEmail(UUID teamId, String email) {
+    public void revokePendingForEmail(UUID teamId, String email, Instant at) {
         entities.createQuery("""
-                update versioned InvitationEntity set status = :revoked
+                update versioned InvitationEntity set status = :revoked, revokedAt = :at
                 where teamId = :teamId and email = :email and status = :pending
                 """)
                 .setParameter("teamId", teamId)
                 .setParameter("email", email)
                 .setParameter("pending", InvitationStatus.PENDING)
                 .setParameter("revoked", InvitationStatus.REVOKED)
+                .setParameter("at", at)
                 .executeUpdate();
     }
 
     @Override
-    public void changeStatus(Invitation invitation, InvitationStatus status) {
-        entities.find(InvitationEntity.class, invitation.id()).changeStatus(status);
+    public void changeStatus(Invitation invitation, InvitationStatus status, Instant at) {
+        entities.find(InvitationEntity.class, invitation.id()).changeStatus(status, at);
+    }
+
+    @Override
+    public void deleteExpiredAndRevokedBefore(Instant cutoff) {
+        database.sql("""
+                DELETE FROM invitations
+                WHERE (status = 'PENDING' AND expires_at < :cutoff)
+                   OR (status = 'REVOKED' AND revoked_at < :cutoff)
+                """).param("cutoff", cutoff.atOffset(ZoneOffset.UTC)).update();
     }
 
     @Override

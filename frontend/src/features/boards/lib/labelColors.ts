@@ -20,44 +20,44 @@ interface LabelColorStyle {
 
 const LABEL_COLOR_MAP: Record<LabelColorKey, LabelColorStyle> = {
   gray: {
-    pill: 'border-zinc-200 bg-zinc-100 text-zinc-700',
-    dot: 'bg-zinc-500',
+    pill: 'border-zinc-200 bg-zinc-100 text-zinc-800',
+    dot: 'bg-zinc-600',
   },
   red: {
-    pill: 'border-red-200 bg-red-50 text-red-700',
-    dot: 'bg-red-500',
+    pill: 'border-red-200 bg-red-50 text-red-800',
+    dot: 'bg-red-600',
   },
   orange: {
-    pill: 'border-orange-200 bg-orange-50 text-orange-700',
-    dot: 'bg-orange-500',
+    pill: 'border-orange-200 bg-orange-50 text-orange-800',
+    dot: 'bg-orange-600',
   },
   yellow: {
     pill: 'border-amber-200 bg-amber-50 text-amber-800',
-    dot: 'bg-amber-500',
+    dot: 'bg-amber-600',
   },
   green: {
-    pill: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    dot: 'bg-emerald-500',
+    pill: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    dot: 'bg-emerald-600',
   },
   teal: {
-    pill: 'border-teal-200 bg-teal-50 text-teal-700',
-    dot: 'bg-teal-500',
+    pill: 'border-teal-200 bg-teal-50 text-teal-800',
+    dot: 'bg-teal-600',
   },
   blue: {
-    pill: 'border-sky-200 bg-sky-50 text-sky-700',
-    dot: 'bg-sky-500',
+    pill: 'border-sky-200 bg-sky-50 text-sky-800',
+    dot: 'bg-sky-600',
   },
   indigo: {
-    pill: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-    dot: 'bg-indigo-500',
+    pill: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+    dot: 'bg-indigo-600',
   },
   purple: {
-    pill: 'border-purple-200 bg-purple-50 text-purple-700',
-    dot: 'bg-purple-500',
+    pill: 'border-purple-200 bg-purple-50 text-purple-800',
+    dot: 'bg-purple-600',
   },
   pink: {
-    pill: 'border-pink-200 bg-pink-50 text-pink-700',
-    dot: 'bg-pink-500',
+    pill: 'border-pink-200 bg-pink-50 text-pink-800',
+    dot: 'bg-pink-600',
   },
 };
 

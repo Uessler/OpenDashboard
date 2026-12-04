@@ -27,18 +27,31 @@
     "boards": "Boards",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
-    "primaryLabel": "Primary navigation"
+    "primaryLabel": "Primary navigation",
+    "sidebarLabel": "Sidebar",
+    "mobileMenuLabel": "Navigation menu",
+    "skipToContent": "Skip to content"
   },
   "sidebar": {
     "selectTeam": "Select a team",
     "switchTeam": "Switch team",
+    "switchTeamSuffix": ", switch team",
     "createTeam": "New team",
     "noTeams": "No teams yet",
+    "teamsError": "Could not load teams.",
     "createBoard": "New board",
-    "noBoards": "No boards in this team."
+    "noBoards": "No boards in this team.",
+    "boardsError": "Could not load boards."
+  },
+  "notFound": {
+    "badge": "Error 404",
+    "title": "Page not found",
+    "description": "The address you tried to visit does not exist or has moved.",
+    "backHome": "Back to home"
   },
   "language": {
     "label": "Language",
+    "buttonLabel": "{{code}}, language",
     "pt-BR": "Português (Brasil)",
     "en": "English",
     "short": {
@@ -68,6 +81,7 @@
     },
     "menu": {
       "accountLabel": "Account",
+      "accountSuffix": ", account",
       "logout": "Sign out",
       "loggingOut": "Signing out...",
       "avatarAlt": "Profile picture of {{name}}"
@@ -362,6 +376,8 @@
       "titlePlaceholder": "What needs to get done?",
       "description": "Description",
       "descriptionPlaceholder": "Details, context, or criteria in markdown...",
+      "descriptionEmpty": "Click to add a markdown description...",
+      "editDescriptionLabel": "Edit description",
       "status": "Status",
       "priority": "Priority",
       "assignee": "Assignee",
@@ -396,7 +412,8 @@
       "comments_other": "{{count}} comments",
       "attachments_one": "{{count}} attachment",
       "attachments_other": "{{count}} attachments",
-      "subtaskOf": "Subtask of #{{number}}"
+      "subtaskOf": "Subtask of #{{number}}",
+      "subtaskBadge": "↳ #{{number}}"
     },
     "subtasks": {
       "title": "Subtasks",
@@ -408,7 +425,6 @@
       "addButton": "Add",
       "toggleDoneLabel": "Mark subtask #{{number}} {{title}} as done",
       "toggleTodoLabel": "Reopen subtask #{{number}} {{title}}",
-      "openLabel": "Open subtask #{{number}} {{title}}",
       "noDoneStatusHint": "Add a done status in board settings to complete subtasks.",
       "noTodoStatusHint": "Add a to-do status in board settings to reopen subtasks."
     },
@@ -515,6 +531,15 @@
       "recipientsRequired": "Select at least one recipient.",
       "recipientsMax": "Select at most {{max}} recipients."
     }
+  },
+  "markdown": {
+    "writeTab": "Write",
+    "previewTab": "Preview",
+    "editorTabsLabel": "Editor mode",
+    "emptyPreview": "Nothing to preview yet.",
+    "imageFallback": "External image",
+    "taskChecked": "Completed item",
+    "taskUnchecked": "Pending item"
   },
   "conflict": {
     "dialog": {

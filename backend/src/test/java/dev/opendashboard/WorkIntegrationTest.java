@@ -413,6 +413,11 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         assertThat(ids(body(owner.get(path + "/tasks?q=alpha%25"), 200))).containsExactly(goodProgress);
         assertThat(result.get(0).has("description")).isFalse();
         assertThat(result.get(0).has("creatorId")).isTrue();
+
+        String punctuation = id(createTask(owner, path, Map.of("title", "Pair_One!")));
+        createTask(owner, path, Map.of("title", "PairXOne!"));
+        createTask(owner, path, Map.of("title", "Pair_One"));
+        assertThat(ids(body(owner.get(path + "/tasks?q=pair_one%21"), 200))).containsExactly(punctuation);
     }
 
     @Test

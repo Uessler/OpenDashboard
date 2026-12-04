@@ -368,7 +368,7 @@ export function TeamOverviewPage() {
         </div>
       )}
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2.5">
           <h1 className="text-foreground text-3xl font-semibold tracking-tight">
             {team.name}
@@ -403,7 +403,7 @@ export function TeamOverviewPage() {
             <span>{t('boards.list.createButton')}</span>
           </Button>
         </div>
-      </header>
+      </div>
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
@@ -472,7 +472,7 @@ export function TeamOverviewPage() {
                 <div className="flex items-start justify-between gap-2 p-5">
                   <Link
                     to={`/teams/${team.id}/boards/${board.id}`}
-                    className="min-w-0 flex-1 space-y-3 focus-visible:outline-none"
+                    className="focus-visible:ring-ring min-w-0 flex-1 space-y-3 rounded-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     <div className="flex items-center gap-2.5">
                       <div className="bg-accent text-accent-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">

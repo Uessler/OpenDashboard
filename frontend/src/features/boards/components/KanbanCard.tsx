@@ -48,7 +48,7 @@ export function KanbanCardContent({
           {dragHandleProps && (
             <button
               type="button"
-              className="text-muted-foreground/60 hover:bg-muted hover:text-foreground focus-visible:ring-ring -ml-1 cursor-grab rounded p-0.5 transition-colors focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring -ml-1 cursor-grab rounded p-0.5 transition-colors focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing"
               aria-label={t('boards.kanban.moveTaskHandle', {
                 number: task.number,
                 title: task.title,
@@ -66,7 +66,9 @@ export function KanbanCardContent({
               className="text-muted-foreground font-mono text-[11px] tabular-nums"
               title={t('tasks.counters.subtaskOf', { number: task.parentNumber })}
             >
-              <span aria-hidden="true">↳ #{task.parentNumber}</span>
+              <span aria-hidden="true">
+                {t('tasks.counters.subtaskBadge', { number: task.parentNumber })}
+              </span>
               <span className="sr-only">
                 {t('tasks.counters.subtaskOf', { number: task.parentNumber })}
               </span>

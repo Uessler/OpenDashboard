@@ -3,6 +3,8 @@ spring:
     import: optional:file:../.env[.properties],optional:file:./.env[.properties]
   application:
     name: OpenDashboard
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   jackson:
     datatype:
       enum:
@@ -25,7 +27,11 @@ spring:
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
     properties:
+      "[mail.smtp.starttls.enable]": ${SMTP_STARTTLS:false}
+      "[mail.smtp.starttls.required]": ${SMTP_STARTTLS:false}
       "[mail.smtp.connectiontimeout]": 5000
       "[mail.smtp.timeout]": 5000
       "[mail.smtp.writetimeout]": 5000
@@ -41,11 +47,38 @@ spring:
       max-file-size: 25MB
       max-request-size: 26MB
       resolve-lazily: true
+  web:
+    locale: en
+    locale-resolver: accept-header
   mvc:
     problemdetails:
       enabled: true
 
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+  health:
+    mail:
+      enabled: false
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+
 server:
+  shutdown: graceful
   tomcat:
     # Discard rejected bodies so the client can receive the 413 response.
     max-swallow-size: -1
@@ -74,3 +107,24 @@ spring:
 springdoc:
   api-docs:
     enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "prod | production"
+
+logging:
+  structured:
+    format:
+      console: ecs
+    json:
+      exclude:
+        - error.message
+        - error.stack_trace
+  level:
+    # PostgreSQL diagnostics can include parameter values or entire rows.
+    org.hibernate.orm.jdbc.error: "off"
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "off"
+    org.hibernate.orm.connections.pooling: warn
+    org.apache.coyote.http11.Http11Processor: warn

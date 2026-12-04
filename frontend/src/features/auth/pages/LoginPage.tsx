@@ -63,11 +63,22 @@ export function LoginPage({ showDevLogin = import.meta.env.DEV }: LoginPageProps
 
   return (
     <div className="bg-background flex min-h-screen flex-col">
-      <header className="flex h-14 items-center justify-end px-6">
+      <a
+        href="#main-content"
+        className="focus:bg-primary focus:text-primary-foreground focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-2 focus:outline-none"
+      >
+        {t('nav.skipToContent')}
+      </a>
+
+      <header className="flex h-14 items-center justify-end px-4 sm:px-6">
         <LanguageSwitcher />
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-6 pb-16">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-1 items-center justify-center px-4 pb-16 focus:outline-none sm:px-6"
+      >
         <div className="w-full max-w-[25rem] space-y-8">
           <div className="flex flex-col items-center space-y-3 text-center">
             <BrandMark className="h-10 w-10" />

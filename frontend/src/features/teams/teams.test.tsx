@@ -139,14 +139,16 @@ describe('Phase 1: teams, members, and invitations', () => {
     ).toBeInTheDocument();
 
     // Switch to Produto via sidebar switcher
-    await user.click(screen.getByRole('button', { name: 'Trocar de equipe' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Engenharia, trocar de equipe' }),
+    );
     await user.click(await screen.findByRole('menuitem', { name: 'Produto' }));
 
     expect(await screen.findByRole('heading', { name: 'Produto' })).toBeInTheDocument();
     expect(getLastTeamId()).toBe(TEAM_ALPHA.id);
 
     // Open switcher and go to New team
-    await user.click(screen.getByRole('button', { name: 'Trocar de equipe' }));
+    await user.click(screen.getByRole('button', { name: 'Produto, trocar de equipe' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Nova equipe' }));
 
     expect(

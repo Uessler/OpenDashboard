@@ -24,6 +24,7 @@ import type { TaskSummary } from '@/features/tasks/api/tasksApi';
 import { translateApiError } from '@/shared/api/problemDetail';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
+import { Card, CardContent } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import type { Status, StatusCategory } from '../api/boardsApi';
 import {
@@ -84,7 +85,7 @@ function KanbanColumn({
       aria-label={t('boards.kanban.columnRegion', { status: status.name })}
       data-status-id={status.id}
       className={cn(
-        'border-border/80 bg-muted/45 flex w-[19.5rem] shrink-0 flex-col rounded-xl border transition-colors',
+        'border-border/80 bg-muted/45 flex w-[min(19.5rem,calc(100vw-3rem))] shrink-0 flex-col rounded-xl border transition-colors sm:w-[19.5rem]',
         isOver && 'border-primary/45 bg-accent/25',
       )}
     >
@@ -115,7 +116,7 @@ function KanbanColumn({
           strategy={verticalListSortingStrategy}
         >
           {tasks.length === 0 ? (
-            <div className="border-border/80 text-muted-foreground/80 flex flex-1 items-center justify-center rounded-lg border border-dashed px-3 py-6 text-center text-xs">
+            <div className="border-border/80 text-muted-foreground flex flex-1 items-center justify-center rounded-lg border border-dashed px-3 py-6 text-center text-xs">
               {t('boards.kanban.emptyColumn')}
             </div>
           ) : (
@@ -484,44 +485,64 @@ export function KanbanView({
         </div>
       )}
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCorners}
-        accessibility={{
-          screenReaderInstructions: {
-            draggable: t('boards.kanban.dnd.instructions'),
-          },
-          announcements,
-        }}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDragEnd={handleDragEnd}
-        onDragCancel={handleDragCancel}
-      >
-        <div className="flex items-start gap-4 overflow-x-auto pb-4">
-          {statuses.map((status) => (
-            <KanbanColumn
-              key={status.id}
-              status={status}
-              tasks={columns[status.id] ?? []}
-              dragDisabled={hasFilters}
-              isCreatingTask={isCreatingTask}
-              onSelectTask={onSelectTask}
-              onQuickCreate={onQuickCreate}
-            />
-          ))}
-        </div>
+      {hasFilters && tasks.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <div className="space-y-1">
+              <h2 className="text-foreground text-base font-semibold">
+                {t('boards.filters.emptyResultTitle')}
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                {t('boards.filters.emptyResultDescription')}
+              </p>
+            </div>
+            {onClearFilters && (
+              <Button type="button" variant="outline" size="sm" onClick={onClearFilters}>
+                {t('boards.filters.clearAll')}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          accessibility={{
+            screenReaderInstructions: {
+              draggable: t('boards.kanban.dnd.instructions'),
+            },
+            announcements,
+          }}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
+        >
+          <div className="flex w-full items-start gap-4 overflow-x-auto pb-4">
+            {statuses.map((status) => (
+              <KanbanColumn
+                key={status.id}
+                status={status}
+                tasks={columns[status.id] ?? []}
+                dragDisabled={hasFilters}
+                isCreatingTask={isCreatingTask}
+                onSelectTask={onSelectTask}
+                onQuickCreate={onQuickCreate}
+              />
+            ))}
+          </div>
 
-        <DragOverlay>
-          {activeTask ? (
-            <KanbanCardContent
-              task={activeTask}
-              statusCategory={activeTaskStatus?.category}
-              isOverlay
-            />
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+          <DragOverlay>
+            {activeTask ? (
+              <KanbanCardContent
+                task={activeTask}
+                statusCategory={activeTaskStatus?.category}
+                isOverlay
+              />
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+      )}
     </div>
   );
 }

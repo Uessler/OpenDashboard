@@ -7,6 +7,7 @@ import dev.opendashboard.team.InvitationDelivery;
 import dev.opendashboard.team.InvitationDelivery.Details;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -20,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 @Component
 class InvitationEmailListener {
@@ -50,7 +52,15 @@ class InvitationEmailListener {
 
     @ApplicationModuleListener
     public void onInvitationCreated(InvitationCreated event) {
-        invitations.findPendingInvitation(event.invitationId()).ifPresent(invitation -> deliver(event, invitation));
+        var eventId = Objects.requireNonNullElse(event.eventId(), event.invitationId());
+        try (var ignored = MDC.putCloseable("eventId", eventId.toString())) {
+            try {
+                invitations.findPendingInvitation(event.invitationId()).ifPresent(invitation -> deliver(event, invitation));
+            } catch (RuntimeException failure) {
+                LOGGER.warn("Invitation delivery did not complete ({})", failure.getClass().getSimpleName());
+                throw new IllegalStateException("Invitation delivery did not complete.");
+            }
+        }
     }
 
     private void deliver(InvitationCreated event, Details invitation) {
@@ -70,7 +80,8 @@ class InvitationEmailListener {
                 LOGGER.error("{} Delivery abandoned.", message);
                 return;
             }
-            throw new IllegalStateException(message);
+            LOGGER.warn("{}", message);
+            throw new IllegalStateException("Invitation email attempt failed.");
         }
     }
 

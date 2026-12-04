@@ -2,9 +2,12 @@ package dev.opendashboard;
 
 import dev.opendashboard.identity.application.port.in.LoginWithGoogle;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,13 +20,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET="})
+        properties = {"GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=", "SMTP_USERNAME=",
+                "SMTP_PASSWORD=ignored-without-username", "SMTP_STARTTLS=false"})
 class DevAuthenticationTest extends PostgresIntegrationTest {
 
     private static final String LOGIN_JSON = """
@@ -39,8 +44,20 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
     @Autowired
     private LoginWithGoogle googleLogin;
 
+    @Autowired
+    private JavaMailSenderImpl mail;
+
     private final CookieManager cookies = new CookieManager();
     private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
+
+    @Test
+    void keepsPlainSmtpAvailableWithoutAUsernameOrStartTls() {
+        assertThat(mail.getUsername()).isNull();
+        assertThat(mail.getPassword()).isNull();
+        assertThat(mail.getJavaMailProperties().getProperty("mail.smtp.auth")).isEqualTo("false");
+        assertThat(mail.getJavaMailProperties().getProperty("mail.smtp.starttls.enable")).isEqualTo("false");
+        assertThat(mail.getJavaMailProperties().getProperty("mail.smtp.starttls.required")).isEqualTo("false");
+    }
 
     @Test
     void persistsLoginAcrossRequestsAndInvalidatesItOnLogout() throws Exception {
@@ -64,6 +81,26 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
         assertThat(post("/logout", "", false).statusCode()).isEqualTo(403);
         assertThat(post("/logout", "", true).statusCode()).isEqualTo(204);
         assertThat(get("/api/me").statusCode()).isEqualTo(401);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en,", "pt-BR,pt-BR"})
+    void persistsTheExplicitLanguageOrTheEnglishDefault(String expected, String acceptLanguage) throws Exception {
+        get("/api/me");
+        var payload = json.writeValueAsString(Map.of(
+                "email", "locale-" + expected + "@example.test", "name", "Locale test"));
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/dev/login"))
+                .header("Content-Type", "application/json")
+                .header("X-XSRF-TOKEN", cookie("XSRF-TOKEN").getValue())
+                .POST(HttpRequest.BodyPublishers.ofString(payload));
+        if (acceptLanguage != null) {
+            request.header("Accept-Language", acceptLanguage);
+        }
+
+        var login = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(login.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(login.body()).path("locale").asString()).isEqualTo(expected);
+        assertThat(json.readTree(get("/api/me").body()).path("locale").asString()).isEqualTo(expected);
     }
 
     @Test

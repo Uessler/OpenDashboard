@@ -56,7 +56,9 @@ export function LanguageSwitcher({ onError }: LanguageSwitcherProps) {
           variant="ghost"
           size="sm"
           className="text-muted-foreground hover:text-foreground h-8 gap-1.5 px-2.5"
-          aria-label={t('language.label')}
+          aria-label={t('language.buttonLabel', {
+            code: t(`language.short.${currentLanguage}`),
+          })}
           disabled={updateLocale.isPending}
         >
           <Globe className="h-4 w-4" aria-hidden="true" />

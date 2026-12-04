@@ -233,7 +233,7 @@ describe('OpenDashboard auth and shell flows', () => {
       await screen.findByRole('heading', { name: 'Olá, Grace Hopper' }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Conta' }));
+    await user.click(screen.getByRole('button', { name: 'Grace Hopper, conta' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sair' }));
 
     expect(
@@ -327,7 +327,7 @@ describe('OpenDashboard auth and shell flows', () => {
     ).toBeInTheDocument();
 
     // Switch language to English -> persists via PATCH /api/me
-    await user.click(screen.getByRole('button', { name: 'Idioma' }));
+    await user.click(screen.getByRole('button', { name: 'PT, idioma' }));
     await user.click(await screen.findByRole('menuitem', { name: 'English' }));
 
     await waitFor(() => {
@@ -338,7 +338,7 @@ describe('OpenDashboard auth and shell flows', () => {
     });
 
     // Open user menu and trigger failing logout
-    await user.click(screen.getByRole('button', { name: 'Account' }));
+    await user.click(screen.getByRole('button', { name: 'Grace Hopper, account' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -417,7 +417,7 @@ describe('OpenDashboard auth and shell flows', () => {
       await screen.findByRole('heading', { name: 'Olá, Grace Hopper' }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Idioma' }));
+    await user.click(screen.getByRole('button', { name: 'PT, idioma' }));
     await user.click(await screen.findByRole('menuitem', { name: 'English' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -426,5 +426,69 @@ describe('OpenDashboard auth and shell flows', () => {
     expect(
       screen.getByRole('heading', { name: 'Olá, Grace Hopper' }),
     ).toBeInTheDocument();
+  });
+
+  it('renders a translated 404 page with a link to home for unknown routes', async () => {
+    const user = userEvent.setup();
+    renderApp(['/this/route/does-not-exist']);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Página não encontrada' }),
+    ).toBeInTheDocument();
+    const homeLink = screen.getByRole('link', { name: 'Voltar para o início' });
+    expect(homeLink).toHaveAttribute('href', '/');
+
+    // Language switch translates 404 page dynamically
+    await user.click(screen.getByRole('button', { name: 'PT, idioma' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'English' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Page not found' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
+  it('provides skip-to-content link, landmarks, and accessible mobile navigation drawer', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { url } = getRequestInfo(input, init);
+      if (url.endsWith('/api/me')) {
+        return new Response(JSON.stringify(MOCK_USER), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/teams')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    renderApp(['/teams/new']);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Olá, Grace Hopper' }),
+    ).toBeInTheDocument();
+
+    const skipLink = screen.getByRole('link', { name: 'Pular para o conteúdo' });
+    expect(skipLink).toHaveAttribute('href', '#main-content');
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+
+    // Open mobile navigation drawer -> dialog with Escape support
+    await user.click(screen.getByRole('button', { name: 'Abrir menu de navegação' }));
+    expect(screen.getByRole('dialog', { name: 'Menu de navegação' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', { name: 'Menu de navegação' }),
+    ).not.toBeInTheDocument();
   });
 });

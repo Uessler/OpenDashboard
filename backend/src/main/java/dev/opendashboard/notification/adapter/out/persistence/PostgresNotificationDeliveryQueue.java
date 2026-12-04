@@ -66,4 +66,12 @@ class PostgresNotificationDeliveryQueue implements NotificationDeliveryQueue {
                 """).param("status", state.name()).param("attempts", attempts)
                 .param("next", nextAttemptAt.atOffset(ZoneOffset.UTC)).param("id", deliveryId).update();
     }
+
+    @Override
+    public void deleteCompletedBefore(Instant cutoff) {
+        database.sql("""
+                DELETE FROM notification_deliveries
+                WHERE status IN ('SENT', 'SKIPPED', 'FAILED') AND next_attempt_at < :cutoff
+                """).param("cutoff", cutoff.atOffset(ZoneOffset.UTC)).update();
+    }
 }

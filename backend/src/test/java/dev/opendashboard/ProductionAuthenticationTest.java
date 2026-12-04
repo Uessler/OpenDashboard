@@ -16,7 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ActiveProfiles({"dev", "prod"})
-@SpringBootTest(properties = {"GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET="})
+@SpringBootTest(properties = {
+        "GOOGLE_CLIENT_ID=test-client", "GOOGLE_CLIENT_SECRET=test-secret",
+        "APP_BASE_URL=https://app.example.test", "MAIL_FROM=notifications@example.test"
+})
 @AutoConfigureMockMvc
 class ProductionAuthenticationTest extends PostgresIntegrationTest {
 

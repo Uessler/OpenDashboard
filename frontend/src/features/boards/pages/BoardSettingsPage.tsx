@@ -82,7 +82,11 @@ function ColorPalettePicker({
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="radiogroup">
+    <div
+      className="flex flex-wrap items-center gap-1.5"
+      role="radiogroup"
+      aria-label={t('boards.settings.labels.colorLabel')}
+    >
       {LABEL_COLOR_KEYS.map((colorKey) => {
         const style = getLabelColorStyle(colorKey);
         const selected = value === colorKey;
@@ -180,7 +184,7 @@ function SortableStatusRow({
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select
           value={category}
           onValueChange={(value) => setCategory(value as StatusCategory)}
@@ -322,7 +326,7 @@ function LabelRow({
           className="h-9 flex-1"
           disabled={isSaving}
         />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -708,7 +712,7 @@ export function BoardSettingsPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-3">
+      <div className="space-y-3">
         <Button
           asChild
           variant="ghost"
@@ -726,7 +730,7 @@ export function BoardSettingsPage() {
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">{board.name}</p>
         </div>
-      </header>
+      </div>
 
       <GeneralSettingsCard
         key={`${board.id}:${boardResetToken}`}

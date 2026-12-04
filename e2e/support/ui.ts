@@ -10,7 +10,8 @@ const RX = {
   createTeam: /^(criar equipe|criar|create team|create)$/i,
   inviteEmail: /^(e-mail|email)$/i,
   inviteSubmit: /^(enviar convite|send invitation)$/i,
-  switchTeam: /^(trocar de equipe|switch team)$/i,
+  // "{equipe}, trocar de equipe": o nome começa pelo texto visível (WCAG 2.5.3).
+  switchTeam: /, (trocar de equipe|switch team)$/i,
   accept: /^(aceitar( convite)?|accept( invitation)?)$/i,
   devEmail: /^(e-mail|email)$/i,
   devName: /^(nome|name)$/i,

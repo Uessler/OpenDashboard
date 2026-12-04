@@ -465,6 +465,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     ).not.toBeInTheDocument();
 
     // Toggling a label preserves an unsaved description draft (no remount on version bump)
+    await user.click(screen.getByRole('button', { name: 'Editar descrição' }));
     const descInput = screen.getByLabelText('Descrição') as HTMLTextAreaElement;
     await user.type(descInput, ' Rascunho local');
     await user.click(screen.getByRole('checkbox', { name: 'Bug' }));

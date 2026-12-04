@@ -28,11 +28,47 @@ import { PriorityBadge } from './PriorityBadge';
 type SortField = 'title' | 'status' | 'priority' | 'assignee' | 'dueDate' | 'updatedAt';
 type SortDirection = 'asc' | 'desc';
 
+interface SortColumnButtonProps {
+  field: SortField;
+  label: string;
+  activeField: SortField | null;
+  sortDir: SortDirection;
+  onSort: (field: SortField) => void;
+}
+
+function SortColumnButton({
+  field,
+  label,
+  activeField,
+  sortDir,
+  onSort,
+}: SortColumnButtonProps) {
+  const { t } = useTranslation();
+  const isActive = activeField === field;
+  const Icon = !isActive ? ArrowUpDown : sortDir === 'asc' ? ArrowUp : ArrowDown;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSort(field)}
+      aria-label={t('boards.listView.sortBy', { column: label })}
+      className={cn(
+        'hover:text-foreground focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-xs font-medium tracking-wide uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none',
+        isActive ? 'text-foreground' : 'text-muted-foreground',
+      )}
+    >
+      <span>{label}</span>
+      <Icon className="h-3 w-3" aria-hidden="true" />
+    </button>
+  );
+}
+
 interface BoardListViewProps {
   statuses: Status[];
   tasks: TaskSummary[];
   hasFilters: boolean;
   onClearFilters: () => void;
+  onCreateTask?: () => void;
   onSelectTask: (taskId: string) => void;
 }
 
@@ -41,6 +77,7 @@ export function BoardListView({
   tasks,
   hasFilters,
   onClearFilters,
+  onCreateTask,
   onSelectTask,
 }: BoardListViewProps) {
   const { t, i18n } = useTranslation();
@@ -98,26 +135,6 @@ export function BoardListView({
     });
   }, [sortDir, sortField, statusMap, tasks]);
 
-  function renderSortButton(field: SortField, label: string) {
-    const isActive = sortField === field;
-    const Icon = !isActive ? ArrowUpDown : sortDir === 'asc' ? ArrowUp : ArrowDown;
-
-    return (
-      <button
-        type="button"
-        onClick={() => handleSort(field)}
-        aria-label={t('boards.listView.sortBy', { column: label })}
-        className={cn(
-          'hover:text-foreground focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-xs font-medium tracking-wide uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none',
-          isActive ? 'text-foreground' : 'text-muted-foreground',
-        )}
-      >
-        <span>{label}</span>
-        <Icon className="h-3 w-3" aria-hidden="true" />
-      </button>
-    );
-  }
-
   if (tasks.length === 0) {
     return (
       <Card>
@@ -134,10 +151,16 @@ export function BoardListView({
                 : t('boards.listView.emptyDescription')}
             </p>
           </div>
-          {hasFilters && (
+          {hasFilters ? (
             <Button type="button" variant="outline" size="sm" onClick={onClearFilters}>
               {t('boards.filters.clearAll')}
             </Button>
+          ) : (
+            onCreateTask && (
+              <Button type="button" size="sm" onClick={onCreateTask}>
+                {t('boards.workspace.newTask')}
+              </Button>
+            )
           )}
         </CardContent>
       </Card>
@@ -145,8 +168,8 @@ export function BoardListView({
   }
 
   return (
-    <Card>
-      <Table>
+    <Card className="overflow-hidden">
+      <Table className="min-w-[40rem]">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead
@@ -158,7 +181,13 @@ export function BoardListView({
                   : 'none'
               }
             >
-              {renderSortButton('title', t('boards.listView.columns.title'))}
+              <SortColumnButton
+                field="title"
+                label={t('boards.listView.columns.title')}
+                activeField={sortField}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
             </TableHead>
             <TableHead
               aria-sort={
@@ -169,7 +198,13 @@ export function BoardListView({
                   : 'none'
               }
             >
-              {renderSortButton('status', t('boards.listView.columns.status'))}
+              <SortColumnButton
+                field="status"
+                label={t('boards.listView.columns.status')}
+                activeField={sortField}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
             </TableHead>
             <TableHead
               aria-sort={
@@ -180,7 +215,13 @@ export function BoardListView({
                   : 'none'
               }
             >
-              {renderSortButton('priority', t('boards.listView.columns.priority'))}
+              <SortColumnButton
+                field="priority"
+                label={t('boards.listView.columns.priority')}
+                activeField={sortField}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
             </TableHead>
             <TableHead
               aria-sort={
@@ -191,7 +232,13 @@ export function BoardListView({
                   : 'none'
               }
             >
-              {renderSortButton('assignee', t('boards.listView.columns.assignee'))}
+              <SortColumnButton
+                field="assignee"
+                label={t('boards.listView.columns.assignee')}
+                activeField={sortField}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
             </TableHead>
             <TableHead
               aria-sort={
@@ -202,7 +249,13 @@ export function BoardListView({
                   : 'none'
               }
             >
-              {renderSortButton('dueDate', t('boards.listView.columns.dueDate'))}
+              <SortColumnButton
+                field="dueDate"
+                label={t('boards.listView.columns.dueDate')}
+                activeField={sortField}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
             </TableHead>
             <TableHead
               className="hidden md:table-cell"
@@ -214,7 +267,13 @@ export function BoardListView({
                   : 'none'
               }
             >
-              {renderSortButton('updatedAt', t('boards.listView.columns.updatedAt'))}
+              <SortColumnButton
+                field="updatedAt"
+                label={t('boards.listView.columns.updatedAt')}
+                activeField={sortField}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -226,11 +285,11 @@ export function BoardListView({
 
             return (
               <TableRow key={task.id}>
-                <TableCell className="max-w-md">
+                <TableCell className="max-w-md min-w-[14rem]">
                   <button
                     type="button"
                     onClick={() => onSelectTask(task.id)}
-                    className="group focus-visible:ring-ring flex w-full cursor-pointer flex-col gap-1.5 text-left focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+                    className="group focus-visible:ring-ring flex w-full cursor-pointer flex-col gap-1.5 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
                   >
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <span className="text-muted-foreground font-mono text-xs tabular-nums">
@@ -243,7 +302,11 @@ export function BoardListView({
                             number: task.parentNumber,
                           })}
                         >
-                          <span aria-hidden="true">↳ #{task.parentNumber}</span>
+                          <span aria-hidden="true">
+                            {t('tasks.counters.subtaskBadge', {
+                              number: task.parentNumber,
+                            })}
+                          </span>
                           <span className="sr-only">
                             {t('tasks.counters.subtaskOf', { number: task.parentNumber })}
                           </span>

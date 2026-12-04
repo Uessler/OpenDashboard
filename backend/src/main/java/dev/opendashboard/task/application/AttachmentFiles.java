@@ -3,6 +3,9 @@ package dev.opendashboard.task.application;
 import dev.opendashboard.task.AttachmentRemoved;
 import dev.opendashboard.task.TaskDeleted;
 import dev.opendashboard.task.domain.port.out.FileStorage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.events.FailedEventPublications;
 import org.springframework.modulith.events.ResubmissionOptions;
@@ -14,12 +17,15 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.InputStream;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 @Component
 class AttachmentFiles {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AttachmentFiles.class);
 
     private static final String TASK_CLEANUP = "task.attachments.cleanupTask";
     private static final String ATTACHMENT_CLEANUP = "task.attachments.cleanupAttachment";
@@ -59,12 +65,25 @@ class AttachmentFiles {
 
     @ApplicationModuleListener(id = TASK_CLEANUP)
     public void onTaskDeleted(TaskDeleted event) {
-        storage.deleteAll(prefix(event.taskId()));
+        var eventId = Objects.requireNonNullElse(event.eventId(), event.taskId());
+        clean(eventId, () -> storage.deleteAll(prefix(event.taskId())));
     }
 
     @ApplicationModuleListener(id = ATTACHMENT_CLEANUP)
     public void onAttachmentRemoved(AttachmentRemoved event) {
-        storage.delete(key(event.taskId(), event.attachmentId()));
+        var eventId = Objects.requireNonNullElse(event.eventId(), event.attachmentId());
+        clean(eventId, () -> storage.delete(key(event.taskId(), event.attachmentId())));
+    }
+
+    private void clean(UUID eventId, Runnable operation) {
+        try (var ignored = MDC.putCloseable("eventId", eventId.toString())) {
+            try {
+                operation.run();
+            } catch (RuntimeException failure) {
+                LOGGER.warn("Attachment cleanup failed ({})", failure.getClass().getSimpleName());
+                throw new IllegalStateException("Attachment cleanup failed.");
+            }
+        }
     }
 
     @Scheduled(fixedDelayString = "${opendashboard.attachments.retry-interval:PT1M}")

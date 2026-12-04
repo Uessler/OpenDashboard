@@ -22,9 +22,11 @@ public interface InvitationRepository {
 
     long countCreatedAfter(UUID teamId, Instant cutoff);
 
-    void revokePendingForEmail(UUID teamId, String email);
+    void revokePendingForEmail(UUID teamId, String email, Instant at);
 
-    void changeStatus(Invitation invitation, InvitationStatus status);
+    void changeStatus(Invitation invitation, InvitationStatus status, Instant at);
+
+    void deleteExpiredAndRevokedBefore(Instant cutoff);
 
     Optional<Integer> reserveEmailAttempt(UUID id, int limit);
 }

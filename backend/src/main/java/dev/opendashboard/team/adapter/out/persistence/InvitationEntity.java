@@ -31,6 +31,7 @@ class InvitationEntity {
     private UUID invitedBy;
     private Instant createdAt;
     private Instant expiresAt;
+    private Instant revokedAt;
 
     @Version
     private long version;
@@ -50,8 +51,9 @@ class InvitationEntity {
         expiresAt = invitation.expiresAt();
     }
 
-    void changeStatus(InvitationStatus newStatus) {
+    void changeStatus(InvitationStatus newStatus, Instant at) {
         status = newStatus;
+        revokedAt = newStatus == InvitationStatus.REVOKED ? at : null;
     }
 
     Invitation toDomain() {

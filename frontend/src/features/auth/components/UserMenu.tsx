@@ -43,21 +43,17 @@ export function UserMenu({ user, onLogoutError }: UserMenuProps) {
         <Button
           variant="ghost"
           className="h-9 gap-2.5 rounded-full px-1.5 pr-3 text-left font-normal"
-          aria-label={t('auth.menu.accountLabel')}
         >
-          <Avatar className="h-7 w-7">
+          <Avatar className="h-7 w-7" aria-hidden="true">
             {user.avatarUrl ? (
-              <AvatarImage
-                src={user.avatarUrl}
-                alt={t('auth.menu.avatarAlt', { name: user.name })}
-                referrerPolicy="no-referrer"
-              />
+              <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
             ) : null}
             <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
           </Avatar>
-          <span className="text-foreground hidden max-w-[10rem] truncate text-sm font-medium sm:inline">
+          <span className="text-foreground sr-only max-w-[10rem] truncate text-sm font-medium sm:not-sr-only sm:inline">
             {user.name}
           </span>
+          <span className="sr-only">{t('auth.menu.accountSuffix')}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">

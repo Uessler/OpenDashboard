@@ -74,12 +74,12 @@ class InvitationService implements InvitationUseCases, InvitationDelivery {
         }
 
         var inviter = actorProfile(actor);
-        invitations.revokePendingForEmail(teamId, normalizedEmail);
+        invitations.revokePendingForEmail(teamId, normalizedEmail, now);
         UUID id = UuidV7.generate();
         var invitation = new Invitation(id, teamId, normalizedEmail, role, InvitationStatus.PENDING,
                 tokens.hash(tokens.tokenFor(id)), actor.value(), now, now.plus(LIFETIME));
         invitations.add(invitation);
-        events.publishEvent(new InvitationCreated(id, inviter.locale()));
+        events.publishEvent(new InvitationCreated(id, inviter.locale(), UuidV7.generate()));
         return view(invitation);
     }
 
@@ -97,7 +97,7 @@ class InvitationService implements InvitationUseCases, InvitationDelivery {
         var invitation = invitations.findById(invitationId)
                 .filter(candidate -> candidate.teamId().equals(teamId)).orElseThrow(TeamErrors::notFound);
         if (invitation.status() == InvitationStatus.PENDING) {
-            invitations.changeStatus(invitation, InvitationStatus.REVOKED);
+            invitations.changeStatus(invitation, InvitationStatus.REVOKED, Instant.now());
         }
     }
 
@@ -138,7 +138,7 @@ class InvitationService implements InvitationUseCases, InvitationDelivery {
         }
 
         teams.addMember(new TeamMember(teamId, actor.value(), invitation.role(), now));
-        invitations.changeStatus(invitation, InvitationStatus.ACCEPTED);
+        invitations.changeStatus(invitation, InvitationStatus.ACCEPTED, now);
         return TeamView.from(team, invitation.role(), teams.countMembers(teamId));
     }
 

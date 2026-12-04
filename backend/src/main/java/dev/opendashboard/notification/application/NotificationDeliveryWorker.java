@@ -8,6 +8,7 @@ import dev.opendashboard.notification.domain.port.out.NotificationSender;
 import dev.opendashboard.team.TeamAccessPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -48,25 +49,32 @@ class NotificationDeliveryWorker {
         if (delivery == null) {
             return false;
         }
+        try (var eventId = MDC.putCloseable("eventId", delivery.eventId().toString());
+                var deliveryId = MDC.putCloseable("deliveryId", delivery.id().toString())) {
+            deliver(delivery);
+        }
+        return true;
+    }
+
+    private void deliver(Delivery delivery) {
         var members = teams.lockMemberIds(delivery.teamId(), Set.of(delivery.recipientId()));
         if (members.isEmpty()) {
             deliveries.finish(delivery.id(), State.SKIPPED, delivery.attempts(), Instant.now());
-            return true;
+            return;
         }
         var recipient = users.findProfile(delivery.recipientId()).orElse(null);
         if (recipient == null) {
             deliveries.finish(delivery.id(), State.SKIPPED, delivery.attempts(), Instant.now());
-            return true;
+            return;
         }
         int attempts = delivery.attempts() + 1;
         try {
             sender.send(renderer.render(delivery.notification(), recipient));
         } catch (RuntimeException | LinkageError failure) {
             recordFailure(delivery, attempts, failure);
-            return true;
+            return;
         }
         deliveries.finish(delivery.id(), State.SENT, attempts, Instant.now());
-        return true;
     }
 
     private void recordFailure(Delivery delivery, int attempts, Throwable failure) {

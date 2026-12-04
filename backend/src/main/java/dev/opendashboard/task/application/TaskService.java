@@ -214,9 +214,9 @@ class TaskService implements TaskUseCases {
         tasks.deleteTask(taskId);
         Instant now = Instant.now();
         for (UUID childId : childIds) {
-            events.publishEvent(new TaskDeleted(childId, boardId, actor.value(), now, taskId));
+            events.publishEvent(new TaskDeleted(childId, boardId, actor.value(), now, taskId, UuidV7.generate()));
         }
-        events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), now, task.parentId()));
+        events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), now, task.parentId(), UuidV7.generate()));
     }
 
     private void publishChange(Task task, UserId actor, BoardAccess.Scope board, List<Change> changes,

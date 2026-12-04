@@ -16,7 +16,7 @@ export function CreateTeamPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-8">
-      <header className="space-y-2">
+      <div className="space-y-2">
         <h1 className="text-foreground text-3xl font-semibold tracking-tight">
           {isFirstTeam && user
             ? t('teams.create.firstTeamTitle', { name: user.name })
@@ -25,7 +25,7 @@ export function CreateTeamPage() {
         <p className="text-muted-foreground text-sm leading-relaxed">
           {isFirstTeam ? t('teams.create.firstTeamSubtitle') : t('teams.create.subtitle')}
         </p>
-      </header>
+      </div>
 
       <Card>
         <CardContent className="p-6 sm:p-7">

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import {
@@ -14,7 +14,7 @@ import { getLastTeamId, setLastTeamId } from '../lib/lastTeamStorage';
 export function RootRedirectPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const postLoginTarget = peekPostLoginRedirect();
+  const [postLoginTarget] = useState(() => peekPostLoginRedirect());
   const { data: teams, isPending, isError, error, refetch, isFetching } = useTeams();
 
   useEffect(() => {

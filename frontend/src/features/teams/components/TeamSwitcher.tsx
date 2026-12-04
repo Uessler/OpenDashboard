@@ -22,10 +22,31 @@ interface TeamSwitcherProps {
 export function TeamSwitcher({ activeTeamId, onNavigate }: TeamSwitcherProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: teams, isPending } = useTeams();
+  const { data: teams, isPending, isError, refetch, isFetching } = useTeams();
 
   if (isPending) {
     return <Skeleton className="h-10 w-full rounded-md" />;
+  }
+
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        className="border-border bg-card space-y-2 rounded-md border p-2.5 text-xs"
+      >
+        <p className="text-muted-foreground">{t('sidebar.teamsError')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 w-full text-xs"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {t('common.retry')}
+        </Button>
+      </div>
+    );
   }
 
   const teamList = teams ?? [];
@@ -63,7 +84,6 @@ export function TeamSwitcher({ activeTeamId, onNavigate }: TeamSwitcherProps) {
           type="button"
           variant="outline"
           className="h-10 w-full justify-between gap-2 px-2.5 font-normal"
-          aria-label={t('sidebar.switchTeam')}
         >
           <span className="flex min-w-0 items-center gap-2">
             <span
@@ -75,6 +95,7 @@ export function TeamSwitcher({ activeTeamId, onNavigate }: TeamSwitcherProps) {
             <span className="text-foreground truncate text-sm font-medium">
               {activeTeam ? activeTeam.name : t('sidebar.selectTeam')}
             </span>
+            <span className="sr-only">{t('sidebar.switchTeamSuffix')}</span>
           </span>
           <ChevronsUpDown
             className="text-muted-foreground h-4 w-4 shrink-0"

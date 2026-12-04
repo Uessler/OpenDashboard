@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_LOCALE } from './support/locale';
 
 /**
  * E2E do OpenDashboard.
@@ -24,7 +25,9 @@ export default defineConfig({
   use: {
     baseURL,
     // Idioma fixo para o teste não depender do locale da máquina.
-    locale: 'pt-BR',
+    // locale vale para o navegador; o header vale também para page.request (dev-login e API).
+    locale: E2E_LOCALE,
+    extraHTTPHeaders: { 'Accept-Language': E2E_LOCALE },
     timezoneId: 'America/Sao_Paulo',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

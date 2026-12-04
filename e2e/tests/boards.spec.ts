@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { apiWrite, expectJson, expectProblem, type Team } from '../support/api';
 import { devLogin, uniqueUser, type TestUser } from '../support/auth';
+import { E2E_CONTEXT_OPTIONS } from '../support/locale';
 import {
   STATUS_NAMES,
   card,
@@ -39,7 +40,7 @@ const usedEmails: string[] = [];
 async function newActor(browser: Browser, label: string): Promise<Actor> {
   const user = uniqueUser(label);
   usedEmails.push(user.email);
-  const context = await browser.newContext();
+  const context = await browser.newContext(E2E_CONTEXT_OPTIONS);
   const page = await context.newPage();
   await devLogin(page, user);
   return { user, context, page };

@@ -3,7 +3,8 @@ import { devLogin, uniqueUser } from '../support/auth';
 
 // Textos aceitos em pt-BR e en, já que a interface passa pelo i18n.
 const LOGOUT = /^(sair|logout|log out|sign out)$/i;
-const USER_MENU = /^(conta|account)$/i;
+// O nome começa pelo texto visível (WCAG 2.5.3): "{nome}, conta" / "{name}, account".
+const USER_MENU = /, (conta|account)$/i;
 const DEV_SUBMIT = /^(entrar em modo dev|sign in .*dev.*)$/i;
 
 async function logoutViaUserMenu(page: Page): Promise<void> {

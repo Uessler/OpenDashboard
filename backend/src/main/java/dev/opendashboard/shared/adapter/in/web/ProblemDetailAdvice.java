@@ -4,6 +4,8 @@ import dev.opendashboard.shared.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -22,12 +24,20 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.List;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 @RestControllerAdvice
 @Order(-1)
 class ProblemDetailAdvice extends ResponseEntityExceptionHandler {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ProblemDetailAdvice.class);
+    private final Environment environment;
+
+    ProblemDetailAdvice(Environment environment) {
+        this.environment = environment;
+    }
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
@@ -92,17 +102,48 @@ class ProblemDetailAdvice extends ResponseEntityExceptionHandler {
         if (exception instanceof AuthenticationException || exception instanceof AccessDeniedException) {
             throw exception;
         }
-        if (request instanceof ServletWebRequest servletRequest && isInvitationPath(servletRequest)) {
-            LOGGER.error("Unhandled invitation API exception of type {}", exception.getClass().getName());
-        } else {
-            LOGGER.error("Unhandled API exception", exception);
-        }
+        logUnexpectedException(LOGGER, exception,
+                environment.acceptsProfiles(Profiles.of("prod", "production")));
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "internal.error", "An unexpected error occurred.", request);
     }
 
-    private static boolean isInvitationPath(ServletWebRequest request) {
-        String path = request.getRequest().getRequestURI();
-        return !ApiException.requestInstance(path).toString().equals(path);
+    static void logUnexpectedException(Logger logger, Throwable exception, boolean production) {
+        if (production) {
+            logger.error("Unhandled API exception:\n{}", productionStackTrace(exception));
+        } else {
+            logger.error("Unhandled API exception ({})", exception.getClass().getSimpleName(), exception);
+        }
+    }
+
+    static String productionStackTrace(Throwable exception) {
+        StringBuilder output = new StringBuilder();
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        appendStackTrace(output, exception, "", seen);
+        return output.toString();
+    }
+
+    private static void appendStackTrace(StringBuilder output, Throwable exception, String prefix,
+            Set<Throwable> seen) {
+        if (exception == null) {
+            return;
+        }
+        if (!seen.add(exception)) {
+            output.append(prefix).append("[CIRCULAR REFERENCE: ").append(exception.getClass().getName())
+                    .append("]\n");
+            return;
+        }
+        output.append(prefix).append(exception.getClass().getName()).append('\n');
+        for (StackTraceElement frame : exception.getStackTrace()) {
+            output.append(prefix).append("\tat ").append(frame).append('\n');
+        }
+        for (Throwable suppressed : exception.getSuppressed()) {
+            output.append(prefix).append("Suppressed: ");
+            appendStackTrace(output, suppressed, prefix + "\t", seen);
+        }
+        if (exception.getCause() != null) {
+            output.append(prefix).append("Caused by: ");
+            appendStackTrace(output, exception.getCause(), prefix, seen);
+        }
     }
 
     private ResponseEntity<Object> problem(HttpStatus status, String code, String detail, WebRequest request) {

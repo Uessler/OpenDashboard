@@ -594,3 +594,96 @@ Critérios: seções 8 e 11.
 - **[C]** Actuator e health, logs estruturados com id de correlação, e índices no banco a partir dos filtros. Limpeza por idade das entregas concluídas em `notification_deliveries`, porque o payload guarda nomes e trechos de comentário.
 - **[L]** Rodada final de E2E e checklist completo dos critérios de aceite.
 - **[M]** CI completa e documento de deploy. A escolha de hospedagem e de provedor de e-mail e arquivos fica pendente com o usuário.
+
+### Fase 6: contrato e regras (definido pelo coordenador)
+
+**Primeiro: CI verde [C] + [L].** A CI está vermelha desde a Fase 2. O dev-login usa o `Locale` da requisição, e sem `Accept-Language` o Spring cai no locale da JVM: `pt` na máquina local e `en` no runner. Com isso, os quadros nascem com status em inglês e 4 E2E falham só na CI.
+- **[C]** O idioma padrão é fixo, `en` (`spring.web.locale: en` e o resolver `accept-header`), e nunca depende da JVM. Um teste garante isso: dev-login sem `Accept-Language` grava `en`, e com `pt-BR` grava `pt-BR`.
+- **[L]** Todo contexto de API dos E2E envia `Accept-Language: pt-BR` (`extraHTTPHeaders`), e não só o navegador. Para provar, rode a suíte localmente com `LANG=en_US.UTF-8` **e** com a JVM do backend em inglês (`JAVA_TOOL_OPTIONS='-Duser.language=en -Duser.country=US'`).
+- **[M]** A CI passa a rodar o backend do job de E2E com a JVM em inglês e o `TZ=UTC`, para reproduzir o pior caso. A partir daqui, toda fase só fecha com a run do GitHub verde.
+
+**Backend [C]:**
+- **Health:**
+  - só `health` fica exposto, em `/actuator/health`, com os grupos `liveness` e `readiness`. Sem detalhes para quem é de fora (`show-details: never`), e o resto do actuator fica fechado;
+  - a rota é `permitAll` e responde JSON sem sessão;
+  - o readiness depende do banco, mas **não** do SMTP (`management.health.mail.enabled: false`). Uma falha no e-mail não pode tirar a aplicação do ar.
+- **Correlação:**
+  - um filtro lê o `X-Request-Id` (aceito se tiver até 64 caracteres `[A-Za-z0-9-]`), ou gera um UUID;
+  - o id vai para o MDC como `requestId` e volta no header de resposta;
+  - os listeners assíncronos e os jobs colocam no MDC o `eventId` ou o `deliveryId`.
+- **Logs estruturados:**
+  - no perfil `prod`, os logs saem em JSON (`logging.structured.format.console: ecs`);
+  - em dev, continuam em texto;
+  - nenhum log grava e-mail, token, corpo de comentário nem nome de arquivo.
+- **Índices** (`V8`), justificados com `EXPLAIN` nos filtros de `GET /api/boards/{id}/tasks`:
+  - pelo menos `tasks (board_id, assignee_id)`, `tasks (board_id, priority)` e `tasks (board_id, due_date)`, além do que a coluna `(status_id, position)` já cobre;
+  - para o `q`, um índice `pg_trgm` (GIN) em `title` e `description`, com `CREATE EXTENSION IF NOT EXISTS pg_trgm`;
+  - descreva no relatório o plano de execução antes e depois.
+- **Retenção:**
+  - um job diário apaga as entregas de `notification_deliveries` em `SENT`, `SKIPPED` ou `FAILED` com mais de 30 dias (`opendashboard.notifications.retention`, padrão `P30D`);
+  - as publicações **concluídas** do Event Publication Registry também são apagadas: `spring.modulith.events.completion-mode: delete`, ou um job equivalente, se o `delete` atrapalhar o reprocessamento. Justifique a escolha;
+  - os convites expirados ou revogados há mais de 30 dias são apagados.
+- **Produção:**
+  - no perfil `prod`, a aplicação não sobe se faltar `DB_*`, `GOOGLE_CLIENT_*`, `INVITATION_TOKEN_SECRET`, `APP_BASE_URL` ou `MAIL_FROM`;
+  - `server.shutdown: graceful`, com 20 s de espera.
+- **`backend/Dockerfile`** em vários estágios:
+  - build com o wrapper e imagem final com JRE 25, rodando como usuário sem privilégios;
+  - `HEALTHCHECK` em `/actuator/health/liveness`;
+  - anexos num volume `/data/attachments` (`ATTACHMENTS_DIR`).
+
+**Frontend [A]:**
+- **i18n:**
+  - o ESLint ganha uma regra que **falha com texto fixo em JSX e em atributos** visíveis (`aria-label`, `title`, `placeholder` e `alt`), como `eslint-plugin-i18next` com `no-literal-string` no modo `jsx-text-only` mais os atributos;
+  - um teste no Vitest garante que pt-BR e en têm exatamente as mesmas chaves, sem chave vazia;
+  - corrija o que a regra apontar.
+- **Estados:**
+  - **carregando:** skeleton no quadro, na lista, no painel da tarefa e na lista de quadros, sem pular o layout;
+  - **vazio:** sem equipes, sem quadros, coluna sem tarefas, filtro sem resultado, e nenhum comentário, anexo, histórico ou hook. Sempre um texto curto e, quando fizer sentido, a ação principal;
+  - **erro:** mensagem traduzida com "Tentar de novo".
+- **Rota desconhecida:** uma página 404 traduzida, com link para o início.
+- **Mobile** (até 390 px de largura, sem quebrar):
+  - a barra lateral vira um menu (drawer);
+  - o kanban rola na horizontal só dentro do container dele;
+  - a lista vira uma tabela com rolagem horizontal própria;
+  - o painel da tarefa e os modais ocupam a tela inteira;
+  - o `body` nunca tem rolagem horizontal.
+- **Acessibilidade básica:**
+  - landmarks (`header`, `nav` e `main`) e um link "Pular para o conteúdo";
+  - foco visível em tudo;
+  - todo controle com nome acessível;
+  - contraste AA nas cores das etiquetas e das prioridades;
+  - `prefers-reduced-motion` respeitado.
+- **`frontend/Dockerfile` e `frontend/nginx.conf`:**
+  - build estático servido pelo nginx, com fallback da SPA para o `index.html`;
+  - proxy de `/api`, `/oauth2`, `/login/oauth2` e `/logout` para o backend, com os headers `X-Forwarded-*`;
+  - para o `/api/boards/*/events`: `proxy_buffering off`, `proxy_read_timeout` acima de 30 min e `Connection ''`;
+  - `client_max_body_size 26m`;
+  - headers de segurança: CSP sem `unsafe-inline` em script, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` e `frame-ancestors 'none'`;
+  - cache longo para `/assets/*` e `no-cache` para o `index.html`.
+
+**Markdown [A]** (critério 6.1; lacuna apontada pelo checklist):
+- A descrição da tarefa e os comentários são mostrados **renderizados**:
+  - modo leitura por padrão, e clicar ou usar o botão "Editar" abre o textarea;
+  - o comentário em edição tem as abas "Escrever" e "Visualizar".
+- **Segurança:**
+  - `react-markdown` com `remark-gfm`, **sem** `rehype-raw`, ou seja, HTML cru aparece como texto;
+  - links só com `http:`, `https:` e `mailto:`, abertos com `target="_blank"` e `rel="noopener noreferrer nofollow"`;
+  - **imagens não são carregadas**: viram link com o texto alternativo, para evitar pixel de rastreio e respeitar a CSP.
+- **Estilo:** contido (títulos menores, listas, código e citação) e coerente com o design system.
+
+**QA [L]:**
+- **Acessibilidade:** `@axe-core/playwright` nas telas de login, home da equipe, kanban, lista, painel da tarefa (com as abas), configurações do quadro e membros, com **zero violações `serious` ou `critical`**.
+- **Mobile:** smoke com viewport 390×844 cobrindo login → quadro → abrir tarefa → comentar, sem rolagem horizontal no `body`.
+- **Idioma:** smoke em en, trocando o idioma e conferindo que nenhum texto em pt aparece nas telas principais.
+- **Checklist de aceite:** para cada critério do `docs/01`, aponte o teste que o cobre (arquivo:linha) ou como foi verificado à mão, e mande a lista ao coordenador. O coordenador marca os checkboxes.
+
+**Coordenador [M]:**
+- Ajustes na CI (JVM em inglês e `TZ=UTC` no job de E2E, e build das duas imagens Docker no CI, sem publicar).
+- `docs/04-deploy.md`:
+  - as variáveis de ambiente;
+  - as duas imagens;
+  - um exemplo de `compose` de produção (proxy nginx do front, API, Postgres e volume de anexos);
+  - o redirect do Google OAuth;
+  - backup do Postgres e dos anexos;
+  - um checklist antes de subir.
+- A escolha de hospedagem e de provedor de e-mail e de arquivos fica com o usuário.

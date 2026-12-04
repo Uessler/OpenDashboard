@@ -15,6 +15,8 @@ public interface NotificationDeliveryQueue {
 
     void finish(UUID deliveryId, State state, int attempts, Instant nextAttemptAt);
 
+    void deleteCompletedBefore(Instant cutoff);
+
     enum State {
         PENDING, SENT, SKIPPED, FAILED
     }

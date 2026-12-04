@@ -35,7 +35,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'border-border bg-card fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border p-6 shadow-[0_4px_16px_rgb(0_0_0/0.08)] focus:outline-none',
+        'bg-card sm:border-border fixed inset-0 z-50 flex h-[100dvh] w-full flex-col gap-4 overflow-y-auto p-5 focus:outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:grid sm:h-auto sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border sm:p-6 sm:shadow-[0_4px_16px_rgb(0_0_0/0.08)]',
         className,
       )}
       {...props}
@@ -43,7 +43,7 @@ const DialogContent = React.forwardRef<
       {children}
       {closeLabel && (
         <DialogPrimitive.Close
-          className="text-muted-foreground hover:bg-muted hover:text-foreground focus:ring-ring absolute top-4 right-4 rounded-md p-1 transition-colors focus:ring-2 focus:outline-none"
+          className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring absolute top-4 right-4 rounded-md p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
           aria-label={closeLabel}
         >
           <X className="h-4 w-4" aria-hidden="true" />

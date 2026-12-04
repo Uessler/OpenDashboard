@@ -9,6 +9,7 @@
 .env
 .env.*
 !.env.example
+!.env.prod.example
 **/application-local.yml
 
 # Backend
@@ -29,3 +30,6 @@ frontend/.vite/
 e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
+
+# Processos locais
+*.pid

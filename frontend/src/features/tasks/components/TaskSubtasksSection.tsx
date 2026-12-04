@@ -221,15 +221,11 @@ export function TaskSubtasksSection({
                 <button
                   type="button"
                   onClick={() => onSelectTask(subtask.id)}
-                  aria-label={t('tasks.subtasks.openLabel', {
-                    number: subtask.number,
-                    title: subtask.title,
-                  })}
                   className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-baseline gap-1.5 rounded-sm text-left focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <span className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums">
                     #{subtask.number}
-                  </span>
+                  </span>{' '}
                   <span
                     className={cn(
                       'truncate text-xs font-medium transition-colors',

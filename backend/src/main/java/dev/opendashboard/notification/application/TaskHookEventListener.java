@@ -9,6 +9,9 @@ import dev.opendashboard.task.CommentAdded;
 import dev.opendashboard.task.TaskChanged;
 import dev.opendashboard.task.TaskHookRecipients;
 import dev.opendashboard.team.TeamAccessPolicy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.modulith.events.EventPublication;
 import org.springframework.modulith.events.core.TargetEventPublication;
@@ -20,6 +23,8 @@ import java.util.UUID;
 
 @Component
 public class TaskHookEventListener {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TaskHookEventListener.class);
 
     private static final String TASK_CHANGED = "notification.taskChanged";
     private static final String COMMENT_ADDED = "notification.commentAdded";
@@ -72,15 +77,17 @@ public class TaskHookEventListener {
     }
 
     private void enqueue(UUID eventId, UUID enteredStatusId, TaskNotification notification) {
-        try {
-            var configured = hooks.matchingRecipients(notification.taskId(), enteredStatusId);
-            var members = teams.findMemberIds(notification.snapshot().teamId(), configured);
-            if (!members.isEmpty()) {
-                deliveries.enqueue(eventId, members, notification);
+        try (var ignored = MDC.putCloseable("eventId", eventId.toString())) {
+            try {
+                var configured = hooks.matchingRecipients(notification.taskId(), enteredStatusId);
+                var members = teams.findMemberIds(notification.snapshot().teamId(), configured);
+                if (!members.isEmpty()) {
+                    deliveries.enqueue(eventId, members, notification);
+                }
+            } catch (RuntimeException failure) {
+                LOGGER.warn("Could not enqueue task event ({})", failure.getClass().getSimpleName());
+                throw new IllegalStateException("Could not enqueue task event " + eventId + ".");
             }
-        } catch (RuntimeException failure) {
-            throw new IllegalStateException("Could not enqueue task event %s (%s)."
-                    .formatted(eventId, failure.getClass().getSimpleName()));
         }
     }
 }

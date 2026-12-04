@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { apiWrite, expectJson, expectProblem, teamIdFromUrl, type Team } from '../support/api';
 import { devLogin, uniqueUser, type TestUser } from '../support/auth';
+import { E2E_CONTEXT_OPTIONS } from '../support/locale';
 import { deleteMessagesTo, invitePathFrom, waitForMessageTo } from '../support/mailpit';
 import { acceptInvitationViaUi, createTeamViaUi, devLoginViaForm, inviteViaUi, teamNamesInSwitcher } from '../support/ui';
 
@@ -14,7 +15,7 @@ interface Actor {
 
 async function newActor(browser: Browser, label: string, loggedIn = true): Promise<Actor> {
   const user = uniqueUser(label);
-  const context = await browser.newContext();
+  const context = await browser.newContext(E2E_CONTEXT_OPTIONS);
   const page = await context.newPage();
   if (loggedIn) await devLogin(page, user);
   return { user, context, page };

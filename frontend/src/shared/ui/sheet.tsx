@@ -24,18 +24,22 @@ interface SheetContentProps extends React.ComponentPropsWithoutRef<
   typeof DialogPrimitive.Content
 > {
   closeLabel: string;
+  side?: 'left' | 'right';
 }
 
 const SheetContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   SheetContentProps
->(({ className, children, closeLabel, ...props }, ref) => (
+>(({ className, children, closeLabel, side = 'right', ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'border-border bg-card fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-[36rem] flex-col border-l shadow-[0_4px_20px_rgb(0_0_0/0.08)] focus:outline-none',
+        'border-border bg-card fixed inset-y-0 z-50 flex h-[100dvh] w-full flex-col shadow-[0_4px_20px_rgb(0_0_0/0.08)] focus:outline-none',
+        side === 'left'
+          ? 'left-0 max-w-[85vw] border-r'
+          : 'right-0 sm:max-w-[36rem] sm:border-l',
         className,
       )}
       {...props}

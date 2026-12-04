@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -255,6 +256,8 @@ class HookDeliveryIntegrationTest extends PostgresIntegrationTest {
         var failures = new AtomicInteger();
         doAnswer(invocation -> {
             Email email = invocation.getArgument(0);
+            assertThat(MDC.get("eventId")).isEqualTo(event.eventId().toString());
+            assertThat(UUID.fromString(MDC.get("deliveryId")).version()).isEqualTo(7);
             if ("retry-flaky@example.test".equals(email.recipient()) && failures.getAndIncrement() == 0) {
                 throw new MailSendException("private body and retry-flaky@example.test");
             }
@@ -265,6 +268,8 @@ class HookDeliveryIntegrationTest extends PostgresIntegrationTest {
         assertThat(state(event.eventId(), removed)).extracting(DeliveryState::status, DeliveryState::attempts)
                 .containsExactly("SKIPPED", 0);
         assertThat(state(event.eventId(), fixture.owner()).status()).isEqualTo("SENT");
+        assertThat(MDC.get("eventId")).isNull();
+        assertThat(MDC.get("deliveryId")).isNull();
         var pending = state(event.eventId(), flaky);
         assertThat(pending.status()).isEqualTo("PENDING");
         assertThat(pending.attempts()).isEqualTo(1);

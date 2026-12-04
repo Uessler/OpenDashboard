@@ -38,7 +38,7 @@ class TaskCascadePublisher implements BoardTaskChanges {
     public void removingBoard(UserId actor, UUID boardId) {
         Instant now = Instant.now();
         for (var task : tasks.findTaskRelations(boardId)) {
-            events.publishEvent(new TaskDeleted(task.id(), boardId, actor.value(), now, task.parentId()));
+            events.publishEvent(new TaskDeleted(task.id(), boardId, actor.value(), now, task.parentId(), UuidV7.generate()));
         }
     }
 

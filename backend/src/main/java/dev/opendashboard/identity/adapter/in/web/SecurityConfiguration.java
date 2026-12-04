@@ -67,7 +67,7 @@ class SecurityConfiguration {
                     }
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                             .requestMatchers("/oauth2/authorization/google", "/login/oauth2/code/google",
-                                    "/actuator/health").permitAll()
+                                    "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
                             .requestMatchers(api).authenticated()
                             .anyRequest().denyAll();
                 })

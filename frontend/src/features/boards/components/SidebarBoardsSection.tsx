@@ -16,7 +16,7 @@ interface SidebarBoardsSectionProps {
 export function SidebarBoardsSection({ teamId, onNavigate }: SidebarBoardsSectionProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: boards, isPending } = useTeamBoards(teamId);
+  const { data: boards, isPending, isError, refetch, isFetching } = useTeamBoards(teamId);
   const createBoard = useCreateBoard(teamId);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -47,8 +47,24 @@ export function SidebarBoardsSection({ teamId, onNavigate }: SidebarBoardsSectio
           <Skeleton className="h-7 w-full" />
           <Skeleton className="h-7 w-3/4" />
         </div>
+      ) : isError ? (
+        <div role="alert" className="space-y-2 px-2.5">
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            {t('sidebar.boardsError')}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
       ) : !boards || boards.length === 0 ? (
-        <p className="text-muted-foreground/85 px-2.5 text-xs leading-relaxed">
+        <p className="text-muted-foreground px-2.5 text-xs leading-relaxed">
           {t('sidebar.noBoards')}
         </p>
       ) : (
@@ -60,7 +76,7 @@ export function SidebarBoardsSection({ teamId, onNavigate }: SidebarBoardsSectio
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors',
+                    'focus-visible:ring-ring flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
                     isActive
                       ? 'bg-accent text-accent-foreground font-medium'
                       : 'text-sidebar-foreground hover:bg-muted',

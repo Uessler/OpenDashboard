@@ -75,7 +75,11 @@ function MultiSelectFilter({
         {options.length === 0 ? (
           <p className="text-muted-foreground px-2.5 py-2 text-xs">{emptyText}</p>
         ) : (
-          <div className="max-h-60 space-y-0.5 overflow-y-auto">
+          <div
+            role="menu"
+            aria-label={label}
+            className="max-h-60 space-y-0.5 overflow-y-auto"
+          >
             {options.map((option) => {
               const isChecked = selected.includes(option.value);
               return (
@@ -145,7 +149,7 @@ export function BoardFilterBar({
   return (
     <div className="border-border bg-card flex flex-wrap items-center gap-2 rounded-xl border p-2.5">
       {/* Search */}
-      <div className="relative min-w-[13rem] flex-1 sm:max-w-xs">
+      <div className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:min-w-[13rem] sm:flex-1">
         <Search
           className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
           aria-hidden="true"

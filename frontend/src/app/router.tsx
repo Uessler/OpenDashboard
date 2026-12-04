@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { CURRENT_USER_QUERY_KEY } from '@/features/auth/api/authApi';
 import { RequireAuth } from '@/features/auth/components/RequireAuth';
 import { savePostLoginRedirect } from '@/features/auth/lib/redirectStorage';
@@ -15,6 +15,7 @@ const TeamMembersPage = lazy(() => import('@/features/teams/pages/TeamMembersPag
 const InvitePage = lazy(() => import('@/features/teams/pages/InvitePage'));
 const BoardPage = lazy(() => import('@/features/boards/pages/BoardPage'));
 const BoardSettingsPage = lazy(() => import('@/features/boards/pages/BoardSettingsPage'));
+const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 function RouteFallback() {
   return (
@@ -71,7 +72,7 @@ export function AppRoutes({ showDevLogin }: AppRoutesProps) {
               />
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </Suspense>

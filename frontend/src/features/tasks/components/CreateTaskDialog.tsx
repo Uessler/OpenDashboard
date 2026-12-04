@@ -374,7 +374,7 @@ export function CreateTaskDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90vh] max-w-lg overflow-y-auto"
+        className="sm:max-h-[90vh] sm:max-w-lg"
         closeLabel={t('common.close')}
       >
         {open && <CreateTaskForm {...props} onClose={() => onOpenChange(false)} />}

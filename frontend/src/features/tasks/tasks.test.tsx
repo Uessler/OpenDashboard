@@ -410,7 +410,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     // Click subtask -> navigates drawer to subtask, shows parent back-link, hides nested subtasks
     await user.click(
       within(dialog).getByRole('button', {
-        name: 'Abrir subtarefa #11 Criar testes de anexos',
+        name: '#11 Criar testes de anexos',
       }),
     );
 
@@ -897,5 +897,90 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       within(retryConflictDialog).getByRole('button', { name: 'Recarregar' }),
     );
     expect(await screen.findByText('Versão remota')).toBeInTheDocument();
+  });
+
+  it('renders task description and comments as markdown and supports Write/Preview tabs while editing', async () => {
+    const user = userEvent.setup();
+    const taskWithMarkdown: Task = {
+      ...PARENT_DETAIL,
+      description: 'Critério **obrigatório** com [link](https://example.com)',
+    };
+    const commentWithMarkdown: Comment = {
+      id: '01950000-0000-7000-8000-000000000999',
+      taskId: PARENT_TASK_ID,
+      author: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+      body: 'Comentário com **ênfase**',
+      createdAt: '2026-12-03T10:00:00Z',
+      editedAt: null,
+      version: 0,
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, method } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(USER_ANA);
+      if (pathname === '/api/teams') {
+        return jsonResponse([
+          {
+            id: TEAM_ID,
+            name: 'Produto',
+            myRole: 'OWNER',
+            memberCount: 2,
+            createdAt: '2026-12-01T12:00:00Z',
+          },
+        ]);
+      }
+      if (pathname === `/api/teams/${TEAM_ID}`) {
+        return jsonResponse({
+          id: TEAM_ID,
+          name: 'Produto',
+          myRole: 'OWNER',
+          memberCount: 2,
+          createdAt: '2026-12-01T12:00:00Z',
+        });
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/boards/${BOARD_ID}`) return jsonResponse(BASE_BOARD);
+      if (pathname === `/api/boards/${BOARD_ID}/tasks`) {
+        return jsonResponse([PARENT_SUMMARY]);
+      }
+      if (pathname === `/api/tasks/${PARENT_TASK_ID}` && method === 'GET') {
+        return jsonResponse(taskWithMarkdown);
+      }
+      if (pathname === `/api/tasks/${PARENT_TASK_ID}/comments` && method === 'GET') {
+        return jsonResponse([commentWithMarkdown]);
+      }
+      if (
+        pathname.endsWith('/attachments') ||
+        pathname.endsWith('/subtasks') ||
+        pathname.endsWith('/hooks') ||
+        pathname.endsWith('/history')
+      ) {
+        return jsonResponse([]);
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}?task=${PARENT_TASK_ID}`]);
+
+    const dialog = await screen.findByRole('dialog');
+    // Description opens in read mode with rendered markdown
+    expect((await within(dialog).findByText('obrigatório')).tagName).toBe('STRONG');
+    expect(within(dialog).queryByLabelText('Descrição')).not.toBeInTheDocument();
+
+    // Clicking Edit button opens description textarea
+    await user.click(within(dialog).getByRole('button', { name: 'Editar descrição' }));
+    expect(within(dialog).getByLabelText('Descrição')).toBeInTheDocument();
+
+    // Comment renders markdown and editing comment exposes Write/Preview tabs
+    expect((await within(dialog).findByText('ênfase')).tagName).toBe('STRONG');
+    await user.click(within(dialog).getByRole('button', { name: 'Editar comentário' }));
+    const editBox = within(dialog).getByLabelText('Editar texto do comentário');
+    await user.clear(editBox);
+    await user.type(editBox, 'Prévia **segura**');
+
+    const previewTabs = within(dialog).getAllByRole('tab', { name: 'Visualizar' });
+    await user.click(previewTabs[0]!);
+    expect(within(dialog).getByText('segura').tagName).toBe('STRONG');
   });
 });

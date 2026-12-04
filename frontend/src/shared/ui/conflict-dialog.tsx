@@ -95,7 +95,7 @@ export function ConflictDialog({
         }
       }}
     >
-      <DialogContent className="max-w-md" closeLabel={t('common.close')}>
+      <DialogContent className="sm:max-w-md" closeLabel={t('common.close')}>
         <DialogHeader>
           <div className="flex items-center gap-2">
             <AlertTriangle

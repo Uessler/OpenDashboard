@@ -33,7 +33,8 @@ Erros retornam `application/problem+json` com um `code` estável. Erros de valid
 
 ## Equipes e convites
 
-O contrato das rotas `/api/teams` e `/api/invitations` está em `src/main/resources/openapi.json`. Os convites têm validade de sete dias e o limite é de 50 criações por equipe em uma janela móvel de 24 horas. O Mailpit captura os e-mails em desenvolvimento. Configure `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` e `APP_BASE_URL` conforme o ambiente. Os links nos e-mails têm a forma `${APP_BASE_URL}/invite/{token}`.
+O contrato das rotas `/api/teams` e `/api/invitations` está em `src/main/resources/openapi.json`. Os convites têm validade de sete dias e o limite é de 50 criações por equipe em uma janela móvel de 24 horas. O Mailpit captura os e-mails em desenvolvimento. Configure `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` e `APP_BASE_URL` conforme o ambiente. `SMTP_USERNAME` e `SMTP_PASSWORD` são opcionais. Um usuário preenchido ativa a autenticação.
+`SMTP_STARTTLS=true` ativa e exige STARTTLS, com padrão `false`. Os links nos e-mails têm a forma `${APP_BASE_URL}/invite/{token}`.
 
 Em produção, configure `INVITATION_TOKEN_SECRET` com pelo menos 32 bytes aleatórios codificados em Base64, por exemplo com `openssl rand -base64 32`. Use a mesma chave em todas as instâncias. O banco armazena o hash do token, e o consumidor do evento usa a chave para gerar o mesmo link durante o reenvio. A rotação preserva os links já enviados. Se houver entregas pendentes feitas com a chave antiga, crie novos convites para elas. Em `dev` e `test`, omitir a variável ou deixá-la vazia usa uma chave fixa de desenvolvimento.
 
@@ -48,7 +49,12 @@ O job consulta a fila de notificações a cada cinco segundos por padrão. A pro
 O envio SMTP mantém um bloqueio na entrega e um bloqueio compartilhado no vínculo do destinatário
 com a equipe. Uma remoção concorrente do membro pode aguardar o fim do envio. Se o SMTP aceitar o
 e-mail e a transação falhar antes de gravar `SENT`, uma tentativa posterior pode repetir a mensagem.
-Os registros das entregas concluídas permanecem na tabela `notification_deliveries`.
+Às 03h UTC, a limpeza diária remove entregas terminais e publicações concluídas do Modulith mais antigas
+que `opendashboard.notifications.retention`, cujo padrão é `P30D`. A janela permite inspecionar os resultados
+de envios e reprocessamentos antes de remover o histórico, inclusive os registros criados antes da V8.
+Publicações sem data de conclusão e entregas pendentes ficam disponíveis para retry. A limpeza também
+remove convites pendentes expirados e convites revogados de mais de 30 dias. Para revogações anteriores à
+V8, a contagem começa na aplicação da migration, quando o banco passa a guardar essa data.
 
 ## Eventos de quadros
 
@@ -59,6 +65,35 @@ A rota SSE publica avisos após o commit. A configuração
 O servidor verifica a sessão ao abrir cada stream. O logout não encerra um stream já aberto no servidor.
 Se o cliente mantiver a conexão, ela expira no prazo configurado e a próxima abertura exige uma sessão válida.
 A remoção do membro ou a exclusão do quadro encerra os streams correspondentes imediatamente.
+
+## Inicialização e health em produção
+
+O perfil `prod` exige `DB_URL`, `DB_USER`, `DB_PASSWORD`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `INVITATION_TOKEN_SECRET`, `APP_BASE_URL` e `MAIL_FROM`.
+A imagem usa JRE 25 e executa com UID 10001. O volume de anexos fica em `/data/attachments`.
+Apenas `/actuator/health`, `/actuator/health/liveness` e `/actuator/health/readiness` são públicos sem sessão.
+O readiness verifica o Postgres e o liveness é usado pelo `HEALTHCHECK`. O shutdown aguarda até 20 segundos
+por fase de encerramento.
+
+## Planos dos filtros de tarefas
+
+Medi a consulta de `GET /api/boards/{id}/tasks` no PostgreSQL 17 com
+`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`. O conjunto sintético tem 320.000 tarefas, 32 quadros
+e 10.000 tarefas no quadro consultado. Executei `ANALYZE` antes e depois da V8 e aqueci a cache
+com uma execução de cada consulta. A tabela mostra os nós de acesso a `tasks` e os buffers compartilhados
+desses nós.
+
+| Filtro | Antes da V8 | Após a V8 | Buffers |
+| --- | --- | --- | ---: |
+| Responsável (50 tarefas) | `Bitmap Heap Scan`, índice por quadro e 9.950 linhas descartadas | `Bitmap Index Scan` em `tasks_board_assignee_idx` com quadro e responsável | 405 → 53 |
+| Prioridade urgente (103 tarefas) | `Bitmap Heap Scan`, índice por quadro e 9.897 linhas descartadas | `Bitmap Index Scan` em `tasks_board_priority_idx` com quadro e prioridade | 405 → 106 |
+| Prazo até 08/01/2027 (223 tarefas) | `Parallel Bitmap Heap Scan`, índice por quadro e filtro pela data no heap | `Bitmap Index Scan` em `tasks_board_due_date_idx` com quadro e faixa de datas | 405 → 36 |
+| Status (3.334 tarefas) | `BitmapAnd` do índice por quadro e de `tasks_status_id_position_key` | `BitmapAnd` mantém `tasks_status_id_position_key` e usa o prefixo de quadro do novo índice de prioridade | 438 → 370 |
+| `q=needlephase6` (22 tarefas) | `Parallel Bitmap Heap Scan`, índice por quadro e `strpos` no heap | `BitmapAnd` combina o índice por quadro com o `BitmapOr` dos GIN `tasks_title_trgm_idx` e `tasks_description_trgm_idx` | 405 → 87 |
+
+O filtro `q` usa `LIKE` sobre as mesmas expressões em minúsculas dos índices, com escape para preservar
+a busca literal por `%`, `_` e `!`. Na medição acima, o plano completo de `q` levou 49,465 ms antes
+e 1,516 ms depois. Termos curtos e filtros pouco seletivos podem usar outro plano.
 
 ## Testes e OpenAPI
 

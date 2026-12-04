@@ -10,8 +10,8 @@ export const PRIORITY_WEIGHT: Record<PriorityValue, number> = {
 };
 
 export const PRIORITY_BADGE_CLASS: Record<PriorityValue, string> = {
-  URGENT: 'border-red-200 bg-red-50 text-red-700',
-  HIGH: 'border-orange-200 bg-orange-50 text-orange-700',
-  MEDIUM: 'border-zinc-200 bg-zinc-100 text-zinc-700',
-  LOW: 'border-zinc-200 bg-card text-muted-foreground',
+  URGENT: 'border-red-200 bg-red-50 text-red-800',
+  HIGH: 'border-orange-200 bg-orange-50 text-orange-800',
+  MEDIUM: 'border-zinc-200 bg-zinc-100 text-zinc-800',
+  LOW: 'border-zinc-200 bg-card text-zinc-700',
 };

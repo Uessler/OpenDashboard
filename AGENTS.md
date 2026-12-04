@@ -6,7 +6,8 @@ O OpenDashboard é um gerenciador de tarefas no estilo Jira/ClickUp, com equipes
 1. `docs/01-criterios-de-aceite.md`: o que precisa funcionar.
 2. `docs/02-arquitetura-e-stack.md`: stack, módulos e modelo de domínio.
 3. `docs/03-plano-de-implementacao.md`: fases, e qual é a sua tarefa agora.
-4. `docs/adr/`: decisões já tomadas. **Não reabra uma decisão.** Se discordar, fale com o coordenador.
+4. `docs/04-deploy.md`: como o sistema vai para produção.
+5. `docs/adr/`: decisões já tomadas. **Não reabra uma decisão.** Se discordar, fale com o coordenador.
 
 ## Quem é dono do quê
 

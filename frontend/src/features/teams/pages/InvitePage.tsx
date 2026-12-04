@@ -231,8 +231,18 @@ export function InvitePage() {
 
   return (
     <div className="bg-background flex min-h-screen flex-col">
-      <header className="border-border bg-card/90 flex h-14 items-center justify-between border-b px-6 backdrop-blur-xs">
-        <Link to="/" className="flex items-center gap-2.5">
+      <a
+        href="#main-content"
+        className="focus:bg-primary focus:text-primary-foreground focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-2 focus:outline-none"
+      >
+        {t('nav.skipToContent')}
+      </a>
+
+      <header className="border-border bg-card/90 flex h-14 items-center justify-between border-b px-4 backdrop-blur-xs sm:px-6">
+        <Link
+          to="/"
+          className="focus-visible:ring-ring flex items-center gap-2.5 rounded-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
           <BrandMark className="h-7 w-7" />
           <span className="text-foreground text-sm font-semibold tracking-tight">
             {t('app.name')}
@@ -244,7 +254,11 @@ export function InvitePage() {
         </div>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-6 py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-1 items-center justify-center px-4 py-12 focus:outline-none sm:px-6"
+      >
         <div className="w-full max-w-[27rem]">{renderBody()}</div>
       </main>
     </div>

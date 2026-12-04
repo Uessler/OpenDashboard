@@ -305,10 +305,11 @@ class TeamIntegrationTest extends PostgresIntegrationTest {
         String independent = teamPath(id(createTeam(owner, "Independent team")));
 
         database.sql("""
-                INSERT INTO invitations (id, team_id, email, role, status, token_hash, invited_by, created_at, expires_at)
+                INSERT INTO invitations (id, team_id, email, role, status, token_hash, invited_by, created_at, expires_at,
+                                         revoked_at)
                 SELECT gen_random_uuid(), :team, 'seed-' || item || '@example.test', 'MEMBER', 'REVOKED',
                        encode(sha256(convert_to(item::text, 'UTF8')), 'hex'), :actor,
-                       CURRENT_TIMESTAMP - INTERVAL '1 hour', CURRENT_TIMESTAMP + INTERVAL '6 days'
+                       CURRENT_TIMESTAMP - INTERVAL '1 hour', CURRENT_TIMESTAMP + INTERVAL '6 days', CURRENT_TIMESTAMP
                 FROM generate_series(1, 49) item
                 """).param("team", UUID.fromString(teamId)).param("actor", UUID.fromString(owner.id())).update();
 

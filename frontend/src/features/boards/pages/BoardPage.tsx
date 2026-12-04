@@ -109,16 +109,25 @@ export function BoardPage() {
   if (isBoardPending) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-9 w-56" />
-          <Skeleton className="h-9 w-48" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-9 w-56 max-w-full" />
+          <Skeleton className="h-9 w-48 max-w-full" />
         </div>
         <Skeleton className="h-14 w-full rounded-xl" />
-        <div className="flex gap-4">
-          <Skeleton className="h-80 w-76 rounded-xl" />
-          <Skeleton className="h-80 w-76 rounded-xl" />
-          <Skeleton className="h-80 w-76 rounded-xl" />
-        </div>
+        {view === 'list' ? (
+          <div className="border-border bg-card space-y-3 rounded-xl border p-4">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : (
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            <Skeleton className="h-80 w-76 shrink-0 rounded-xl" />
+            <Skeleton className="h-80 w-76 shrink-0 rounded-xl" />
+            <Skeleton className="h-80 w-76 shrink-0 rounded-xl" />
+          </div>
+        )}
       </div>
     );
   }
@@ -173,7 +182,7 @@ export function BoardPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-foreground truncate text-2xl font-semibold tracking-tight">
@@ -186,7 +195,7 @@ export function BoardPage() {
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium',
                   realtimeStatus === 'live'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                     : 'border-amber-200 bg-amber-50 text-amber-800',
                 )}
               >
@@ -273,7 +282,7 @@ export function BoardPage() {
             <span>{t('boards.workspace.newTask')}</span>
           </Button>
         </div>
-      </header>
+      </div>
 
       <BoardFilterBar
         filters={filters}
@@ -284,11 +293,20 @@ export function BoardPage() {
       />
 
       {isTasksPending ? (
-        <div className="flex gap-4 overflow-x-auto">
-          <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
-          <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
-          <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
-        </div>
+        view === 'list' ? (
+          <div className="border-border bg-card space-y-3 rounded-xl border p-4">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : (
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
+            <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
+            <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
+          </div>
+        )
       ) : isTasksError ? (
         <Card>
           <CardContent
@@ -314,6 +332,7 @@ export function BoardPage() {
           tasks={taskList}
           hasFilters={hasActiveFilters(filters)}
           onClearFilters={() => handleFiltersChange(EMPTY_BOARD_FILTERS)}
+          onCreateTask={() => setCreateTaskOpen(true)}
           onSelectTask={handleOpenTask}
         />
       ) : (

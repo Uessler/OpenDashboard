@@ -62,6 +62,27 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  images:
+    name: Docker images (build only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: false
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: false
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
   e2e:
     name: E2E (Playwright)
     needs: [backend, frontend]
@@ -100,6 +121,11 @@ jobs:
 
       - name: Start backend (dev profile)
         working-directory: backend
+        # Worst case on purpose: the JVM default locale is English and the clock is UTC,
+        # so nothing may depend on the machine's locale or time zone.
+        env:
+          TZ: UTC
+          JAVA_TOOL_OPTIONS: -Duser.language=en -Duser.country=US
         run: |
           nohup ./gradlew --no-daemon bootRun --args='--spring.profiles.active=dev' > ../backend.log 2>&1 &
           for i in $(seq 1 90); do
@@ -121,6 +147,9 @@ jobs:
 
       - name: Run Playwright
         working-directory: e2e
+        env:
+          TZ: UTC
+          LANG: en_US.UTF-8
         run: |
           pnpm install --frozen-lockfile
           pnpm install:browsers

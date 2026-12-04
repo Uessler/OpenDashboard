@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import { apiWrite, expectJson } from './api';
 import { devLogin, uniqueUser, type TestUser } from './auth';
+import { contextOptions as withLocale } from './locale';
 import { invitePathFrom, waitForMessageTo } from './mailpit';
 
 /** Uma pessoa com a própria sessão (contexto de navegador separado). */
@@ -22,7 +23,7 @@ export async function newActor(
 ): Promise<Actor> {
   const user = uniqueUser(label);
   usedEmails.push(user.email);
-  const context = await browser.newContext(contextOptions);
+  const context = await browser.newContext(withLocale(contextOptions));
   const page = await context.newPage();
   await devLogin(page, user);
   return { user, context, page };

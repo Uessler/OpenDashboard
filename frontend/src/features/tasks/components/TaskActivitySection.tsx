@@ -11,6 +11,7 @@ import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { ConflictDialog } from '@/shared/ui/conflict-dialog';
+import { MarkdownContent } from '@/shared/ui/markdown-content';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Textarea } from '@/shared/ui/textarea';
 import {
@@ -26,6 +27,93 @@ import { formatHistoryEntryMessage } from '../lib/formatHistoryEntry';
 const MAX_COMMENT_LENGTH = 10_000;
 
 type ActivityTab = 'comments' | 'history';
+type MarkdownEditorMode = 'write' | 'preview';
+
+function MarkdownModeTabs({
+  mode,
+  onChange,
+  writeTabId,
+  previewTabId,
+  panelId,
+}: {
+  mode: MarkdownEditorMode;
+  onChange: (next: MarkdownEditorMode) => void;
+  writeTabId: string;
+  previewTabId: string;
+  panelId: string;
+}) {
+  const { t } = useTranslation();
+  const writeRef = useRef<HTMLButtonElement | null>(null);
+  const previewRef = useRef<HTMLButtonElement | null>(null);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    let nextMode: MarkdownEditorMode | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      nextMode = mode === 'write' ? 'preview' : 'write';
+    } else if (event.key === 'Home') {
+      nextMode = 'write';
+    } else if (event.key === 'End') {
+      nextMode = 'preview';
+    }
+    if (!nextMode) {
+      return;
+    }
+    event.preventDefault();
+    onChange(nextMode);
+    if (nextMode === 'write') {
+      writeRef.current?.focus();
+    } else {
+      previewRef.current?.focus();
+    }
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label={t('markdown.editorTabsLabel')}
+      className="border-border bg-muted/60 inline-flex items-center rounded-md border p-0.5"
+    >
+      <button
+        ref={writeRef}
+        id={writeTabId}
+        type="button"
+        role="tab"
+        tabIndex={mode === 'write' ? 0 : -1}
+        aria-selected={mode === 'write'}
+        aria-controls={panelId}
+        onClick={() => onChange('write')}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          'focus-visible:ring-ring cursor-pointer rounded px-2 py-0.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+          mode === 'write'
+            ? 'bg-card text-foreground'
+            : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        {t('markdown.writeTab')}
+      </button>
+      <button
+        ref={previewRef}
+        id={previewTabId}
+        type="button"
+        role="tab"
+        tabIndex={mode === 'preview' ? 0 : -1}
+        aria-selected={mode === 'preview'}
+        aria-controls={panelId}
+        onClick={() => onChange('preview')}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          'focus-visible:ring-ring cursor-pointer rounded px-2 py-0.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+          mode === 'preview'
+            ? 'bg-card text-foreground'
+            : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        {t('markdown.previewTab')}
+      </button>
+    </div>
+  );
+}
 
 interface TaskActivitySectionProps {
   taskId: string;
@@ -50,9 +138,11 @@ export function TaskActivitySection({
 
   // Comments state
   const [newCommentBody, setNewCommentBody] = useState('');
+  const [composeMode, setComposeMode] = useState<MarkdownEditorMode>('write');
   const [commentFormError, setCommentFormError] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const [editMode, setEditMode] = useState<MarkdownEditorMode>('write');
   const [editError, setEditError] = useState<string | null>(null);
   const [commentConflict, setCommentConflict] = useState<{
     attemptedValue: string;
@@ -97,6 +187,7 @@ export function TaskActivitySection({
       {
         onSuccess: () => {
           setNewCommentBody('');
+          setComposeMode('write');
         },
         onError: (err) => {
           setCommentFormError(translateApiError(err, t).message);
@@ -108,12 +199,14 @@ export function TaskActivitySection({
   function startEditing(comment: Comment) {
     setEditingCommentId(comment.id);
     setEditDraft(comment.body);
+    setEditMode('write');
     setEditError(null);
   }
 
   function cancelEditing() {
     setEditingCommentId(null);
     setEditDraft('');
+    setEditMode('write');
     setEditError(null);
   }
 
@@ -362,15 +455,44 @@ export function TaskActivitySection({
                             {editError}
                           </div>
                         )}
-                        <Textarea
-                          rows={3}
-                          maxLength={MAX_COMMENT_LENGTH}
-                          value={editDraft}
-                          onChange={(event) => setEditDraft(event.target.value)}
-                          aria-label={t('tasks.comments.editInputLabel')}
-                          disabled={updateComment.isPending}
-                          className="text-sm"
+                        <MarkdownModeTabs
+                          mode={editMode}
+                          onChange={setEditMode}
+                          writeTabId={`${baseId}-edit-${comment.id}-write`}
+                          previewTabId={`${baseId}-edit-${comment.id}-preview`}
+                          panelId={`${baseId}-edit-${comment.id}-panel`}
                         />
+                        <div
+                          id={`${baseId}-edit-${comment.id}-panel`}
+                          role="tabpanel"
+                          aria-labelledby={
+                            editMode === 'write'
+                              ? `${baseId}-edit-${comment.id}-write`
+                              : `${baseId}-edit-${comment.id}-preview`
+                          }
+                        >
+                          {editMode === 'write' ? (
+                            <Textarea
+                              rows={3}
+                              maxLength={MAX_COMMENT_LENGTH}
+                              value={editDraft}
+                              onChange={(event) => setEditDraft(event.target.value)}
+                              aria-label={t('tasks.comments.editInputLabel')}
+                              disabled={updateComment.isPending}
+                              className="text-sm"
+                            />
+                          ) : (
+                            <div className="border-border bg-muted/20 min-h-[5.25rem] rounded-md border px-3 py-2">
+                              {editDraft.trim() ? (
+                                <MarkdownContent content={editDraft} />
+                              ) : (
+                                <p className="text-muted-foreground text-xs">
+                                  {t('markdown.emptyPreview')}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             type="button"
@@ -394,9 +516,7 @@ export function TaskActivitySection({
                         </div>
                       </div>
                     ) : (
-                      <p className="text-foreground mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap">
-                        {comment.body}
-                      </p>
+                      <MarkdownContent content={comment.body} className="mt-2" />
                     )}
                   </li>
                 );
@@ -414,16 +534,45 @@ export function TaskActivitySection({
                 {commentFormError}
               </div>
             )}
-            <Textarea
-              rows={3}
-              maxLength={MAX_COMMENT_LENGTH}
-              value={newCommentBody}
-              onChange={(event) => setNewCommentBody(event.target.value)}
-              placeholder={t('tasks.comments.inputPlaceholder')}
-              aria-label={t('tasks.comments.inputLabel')}
-              disabled={createComment.isPending}
-              className="text-sm"
+            <MarkdownModeTabs
+              mode={composeMode}
+              onChange={setComposeMode}
+              writeTabId={`${baseId}-compose-write`}
+              previewTabId={`${baseId}-compose-preview`}
+              panelId={`${baseId}-compose-panel`}
             />
+            <div
+              id={`${baseId}-compose-panel`}
+              role="tabpanel"
+              aria-labelledby={
+                composeMode === 'write'
+                  ? `${baseId}-compose-write`
+                  : `${baseId}-compose-preview`
+              }
+            >
+              {composeMode === 'write' ? (
+                <Textarea
+                  rows={3}
+                  maxLength={MAX_COMMENT_LENGTH}
+                  value={newCommentBody}
+                  onChange={(event) => setNewCommentBody(event.target.value)}
+                  placeholder={t('tasks.comments.inputPlaceholder')}
+                  aria-label={t('tasks.comments.inputLabel')}
+                  disabled={createComment.isPending}
+                  className="text-sm"
+                />
+              ) : (
+                <div className="border-border bg-muted/20 min-h-[5.25rem] rounded-md border px-3 py-2">
+                  {newCommentBody.trim() ? (
+                    <MarkdownContent content={newCommentBody} />
+                  ) : (
+                    <p className="text-muted-foreground text-xs">
+                      {t('markdown.emptyPreview')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="flex justify-end">
               <Button
                 type="submit"

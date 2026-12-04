@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, RefreshCw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, Pencil, RefreshCw, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '@/features/auth/api/authApi';
 import {
@@ -28,6 +28,7 @@ import { Button } from '@/shared/ui/button';
 import { ConflictDialog } from '@/shared/ui/conflict-dialog';
 import { Input } from '@/shared/ui/input';
 import { Label as FormLabel } from '@/shared/ui/label';
+import { MarkdownContent } from '@/shared/ui/markdown-content';
 import {
   Select,
   SelectContent,
@@ -121,6 +122,7 @@ function TaskEditorBody({
   const [descriptionBaseVersion, setDescriptionBaseVersion] = useState<number | null>(
     null,
   );
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -237,7 +239,7 @@ function TaskEditorBody({
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto px-6 py-5">
+    <div className="flex flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-6">
       <div className="space-y-6">
         {hasExternalUpdate && (
           <div
@@ -381,7 +383,7 @@ function TaskEditorBody({
             <div className="flex items-center justify-between">
               <FormLabel htmlFor={dueDateId}>{t('tasks.fields.dueDate')}</FormLabel>
               {overdue && (
-                <Badge className="border-red-200 bg-red-50 text-[10px] text-red-700">
+                <Badge className="border-red-200 bg-red-50 text-[10px] text-red-800">
                   {t('tasks.drawer.overdue')}
                 </Badge>
               )}
@@ -467,57 +469,123 @@ function TaskEditorBody({
 
         {/* Description */}
         <div className="space-y-2">
-          <FormLabel htmlFor={descId}>{t('tasks.fields.description')}</FormLabel>
-          <Textarea
-            id={descId}
-            rows={5}
-            maxLength={MAX_DESCRIPTION_LENGTH}
-            value={description}
-            onChange={(event) => {
-              if (descriptionDraft === null) {
-                setDescriptionBaseVersion(task.version);
-              }
-              setDescriptionDraft(event.target.value);
-            }}
-            placeholder={t('tasks.fields.descriptionPlaceholder')}
-            disabled={updateTask.isPending}
-          />
-          {hasUnsavedDescription && (
-            <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-between gap-2">
+            {isEditingDescription ? (
+              <FormLabel htmlFor={descId}>{t('tasks.fields.description')}</FormLabel>
+            ) : (
+              <span className="text-foreground text-sm font-medium">
+                {t('tasks.fields.description')}
+              </span>
+            )}
+            {!isEditingDescription && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="text-muted-foreground hover:text-foreground h-7 gap-1 px-2 text-xs"
+                aria-label={t('tasks.fields.editDescriptionLabel')}
                 onClick={() => {
-                  setDescriptionDraft(null);
-                  setDescriptionBaseVersion(null);
+                  if (descriptionDraft === null) {
+                    setDescriptionBaseVersion(task.version);
+                    setDescriptionDraft(task.description ?? '');
+                  }
+                  setIsEditingDescription(true);
                 }}
-                disabled={updateTask.isPending}
               >
-                {t('common.cancel')}
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+                <span>{t('common.edit')}</span>
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  const trimmed = description.trim();
-                  patchField(
-                    { description: trimmed || null },
-                    trimmed || t('common.none'),
-                    {
+            )}
+          </div>
+
+          {isEditingDescription ? (
+            <>
+              <Textarea
+                id={descId}
+                rows={5}
+                maxLength={MAX_DESCRIPTION_LENGTH}
+                value={description}
+                onChange={(event) => {
+                  if (descriptionDraft === null) {
+                    setDescriptionBaseVersion(task.version);
+                  }
+                  setDescriptionDraft(event.target.value);
+                }}
+                placeholder={t('tasks.fields.descriptionPlaceholder')}
+                disabled={updateTask.isPending}
+                autoFocus
+              />
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setDescriptionDraft(null);
+                    setDescriptionBaseVersion(null);
+                    setIsEditingDescription(false);
+                  }}
+                  disabled={updateTask.isPending}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const trimmed = description.trim();
+                    const normalized = trimmed || null;
+                    if (normalized === task.description) {
+                      setDescriptionDraft(null);
+                      setDescriptionBaseVersion(null);
+                      setIsEditingDescription(false);
+                      return;
+                    }
+                    patchField({ description: normalized }, trimmed || t('common.none'), {
                       version: descriptionBaseVersion ?? task.version,
                       onCommitted: () => {
                         setDescriptionDraft(null);
                         setDescriptionBaseVersion(null);
+                        setIsEditingDescription(false);
                       },
-                    },
-                  );
-                }}
-                disabled={updateTask.isPending}
-              >
-                {updateTask.isPending ? t('common.saving') : t('common.save')}
-              </Button>
+                    });
+                  }}
+                  disabled={updateTask.isPending}
+                >
+                  {updateTask.isPending ? t('common.saving') : t('common.save')}
+                </Button>
+              </div>
+            </>
+          ) : task.description ? (
+            <div
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest('a')) {
+                  return;
+                }
+                if (descriptionDraft === null) {
+                  setDescriptionBaseVersion(task.version);
+                  setDescriptionDraft(task.description ?? '');
+                }
+                setIsEditingDescription(true);
+              }}
+              className="border-border hover:border-primary/40 bg-card min-h-[4.5rem] cursor-text rounded-lg border px-3.5 py-2.5 transition-colors"
+            >
+              <MarkdownContent content={task.description} />
             </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (descriptionDraft === null) {
+                  setDescriptionBaseVersion(task.version);
+                  setDescriptionDraft('');
+                }
+                setIsEditingDescription(true);
+              }}
+              className="border-border hover:border-primary/40 bg-card text-muted-foreground focus-visible:ring-ring block w-full cursor-text rounded-lg border border-dashed px-3.5 py-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              {t('tasks.fields.descriptionEmpty')}
+            </button>
           )}
         </div>
 
@@ -738,7 +806,7 @@ export function TaskDetailDrawer({
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="shrink-0 font-mono tabular-nums">
                   #{task.parent.number}
-                </span>
+                </span>{' '}
                 <span className="truncate">{task.parent.title}</span>
               </button>
             )}

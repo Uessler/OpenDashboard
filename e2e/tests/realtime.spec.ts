@@ -25,6 +25,7 @@ import {
   probeTypes,
   waitLive,
 } from '../support/realtime';
+import { E2E_CONTEXT_OPTIONS } from '../support/locale';
 
 // Fase 5: tempo real e concorrência (docs/03-plano-de-implementacao.md, "E2E [L]").
 //
@@ -288,7 +289,7 @@ test.describe('conexão SSE (fase 5)', () => {
     const outsider = await newActor(browser, 'rt-access-outsider', usedEmails);
     await expectProblem(await outsider.page.request.get(`/api/boards/${board.id}/events`), 404, 'resource.not_found');
 
-    const anonymous = await browser.newContext();
+    const anonymous = await browser.newContext(E2E_CONTEXT_OPTIONS);
     const anonPage = await anonymous.newPage();
     const res = await anonPage.request.get(`/api/boards/${board.id}/events`, { headers: { Accept: 'text/event-stream' } });
     expect(res.status()).toBe(401);

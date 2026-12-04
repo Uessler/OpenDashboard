@@ -143,10 +143,11 @@ class PostgresTaskRepository implements TaskRepository {
         }
         if (filter.query() != null && !filter.query().isBlank()) {
             sql.append("""
-                     AND (strpos(lower(task.title), lower(:query)) > 0
-                          OR strpos(lower(coalesce(task.description, '')), lower(:query)) > 0)
+                     AND (lower(task.title) LIKE lower(:pattern) ESCAPE '!'
+                          OR lower(coalesce(task.description, '')) LIKE lower(:pattern) ESCAPE '!')
                     """);
-            parameters.put("query", filter.query().strip());
+            String literal = filter.query().strip().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+            parameters.put("pattern", "%" + literal + "%");
         }
         sql.append(" ORDER BY status.position, task.position");
         return database.sql(sql.toString()).params(parameters).query((row, index) -> taskRow(row)).list();
