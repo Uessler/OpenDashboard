@@ -52,7 +52,7 @@ dev.opendashboard
 ├── team/            # equipe, membros, papéis, convites
 ├── board/           # quadro, status
 ├── task/            # tarefa, subtarefa, etiqueta, comentário, anexo, histórico
-├── notification/    # hooks, envio de e-mail
+├── notification/    # entrega dos hooks e envio de e-mail (a configuração dos hooks fica em task, ADR 0007)
 ├── realtime/        # SSE
 └── shared/          # tipos comuns (ids, Clock, erros)
 ```

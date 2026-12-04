@@ -216,25 +216,26 @@ class BoardService implements BoardUseCases, BoardAccess {
     @Transactional
     public void deleteLabel(UserId actor, UUID labelId) {
         var boardId = boards.findBoardIdByLabel(labelId).orElseThrow(BoardService::notFound);
-        lockBoard(actor, boardId);
+        var scope = lockBoard(actor, boardId);
         boards.findLabel(labelId).orElseThrow(BoardService::notFound);
-        taskChanges.removingLabel(actor, boardId, labelId, boards.listLabels(boardId));
+        taskChanges.removingLabel(actor, boardId, scope, labelId, boards.listLabels(boardId));
         boards.deleteLabel(labelId);
     }
 
     @Override
     public Scope requireBoard(UserId actor, UUID boardId) {
-        UUID teamId = boards.findTeamId(boardId).orElseThrow(BoardService::notFound);
-        return new Scope(teamId, teams.requireMember(teamId, actor));
+        var board = board(boardId);
+        return new Scope(board.teamId(), teams.requireMember(board.teamId(), actor), board.name());
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Scope lockBoard(UserId actor, UUID boardId) {
-        var scope = requireBoard(actor, boardId);
-        boards.lockBoard(boardId).orElseThrow(BoardService::notFound);
+        UUID teamId = boards.findTeamId(boardId).orElseThrow(BoardService::notFound);
+        teams.requireMember(teamId, actor);
+        var board = boards.lockBoard(boardId).orElseThrow(BoardService::notFound);
         // Membership may have changed while this request waited for the board row.
-        return new Scope(scope.teamId(), teams.requireMember(scope.teamId(), actor));
+        return new Scope(teamId, teams.requireMember(teamId, actor), board.name());
     }
 
     @Override

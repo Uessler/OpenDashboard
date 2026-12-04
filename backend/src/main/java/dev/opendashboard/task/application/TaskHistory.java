@@ -6,12 +6,14 @@ import dev.opendashboard.identity.UserDirectory.Profile;
 import dev.opendashboard.identity.UserId;
 import dev.opendashboard.shared.UuidV7;
 import dev.opendashboard.task.TaskChanged.Change;
+import dev.opendashboard.task.TaskNotificationSnapshot;
 import dev.opendashboard.task.domain.Task;
 import dev.opendashboard.task.domain.port.out.TaskDetailsRepository;
 import dev.opendashboard.task.domain.port.out.TaskDetailsRepository.HistoryRow;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -31,20 +33,39 @@ class TaskHistory {
         details.addHistory(taskId, new HistoryRow(UuidV7.generate(), actor.value(), at, field, oldValue, newValue));
     }
 
-    void recordChanges(Task task, UserId actor, List<Change> changes, Map<UUID, Label> labels) {
+    List<TaskNotificationSnapshot.Change> recordChanges(Task task, UserId actor, List<Change> changes,
+            Map<UUID, Label> labels) {
+        var recorded = new ArrayList<TaskNotificationSnapshot.Change>();
         for (Change change : changes) {
             var at = task.updatedAt();
-            switch (change.field()) {
-                case "position", "statusId" -> {
-                    // Moves record status snapshots separately from placement.
-                }
-                case "assigneeId" -> record(task.id(), actor, at, "assignee",
+            var field = switch (change.field()) {
+                case "assigneeId" -> recordChange(task.id(), actor, at, "assignee",
                         assignee((UUID) change.oldValue()), assignee((UUID) change.newValue()));
-                case "labelIds" -> record(task.id(), actor, at, "labels",
+                case "labelIds" -> recordChange(task.id(), actor, at, "labels",
                         labelSnapshots(change.oldValue(), labels), labelSnapshots(change.newValue(), labels));
-                default -> record(task.id(), actor, at, change.field(), change.oldValue(), change.newValue());
-            }
+                default -> recordChange(task.id(), actor, at, change.field(), change.oldValue(), change.newValue());
+            };
+            recorded.add(field);
         }
+        return recorded;
+    }
+
+    TaskNotificationSnapshot.Change recordChange(UUID taskId, UserId actor, Instant at, String field,
+            Object oldValue, Object newValue) {
+        record(taskId, actor, at, field, oldValue, newValue);
+        if ("description".equals(field)) {
+            return new TaskNotificationSnapshot.Change(field, List.of(), List.of());
+        }
+        return new TaskNotificationSnapshot.Change(field, displayValues(oldValue), displayValues(newValue));
+    }
+
+    private static List<String> displayValues(Object value) {
+        return switch (value) {
+            case null -> List.of();
+            case Reference reference -> List.of(reference.name());
+            case List<?> labels -> labels.stream().map(Label.class::cast).map(Label::name).toList();
+            default -> List.of(value.toString());
+        };
     }
 
     private Reference assignee(UUID id) {

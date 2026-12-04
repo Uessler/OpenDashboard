@@ -4,6 +4,7 @@ import dev.opendashboard.board.Label;
 import dev.opendashboard.identity.UserId;
 import dev.opendashboard.shared.FieldPatch;
 import dev.opendashboard.task.TaskPriority;
+import dev.opendashboard.task.application.port.in.HookUseCases.CreateHook;
 import dev.opendashboard.task.domain.Task;
 import dev.opendashboard.task.domain.TaskDetails.Counts;
 import dev.opendashboard.task.domain.TaskDetails.Parent;
@@ -29,7 +30,7 @@ public interface TaskUseCases {
     void deleteTask(UserId actor, UUID taskId);
 
     record CreateTask(String title, String description, UUID statusId, TaskPriority priority, UUID assigneeId,
-                      LocalDate dueDate, List<UUID> labelIds, UUID parentId) {
+                      LocalDate dueDate, List<UUID> labelIds, UUID parentId, List<CreateHook> hooks) {
     }
 
     record UpdateTask(String title, FieldPatch<String> description, TaskPriority priority, FieldPatch<UUID> assigneeId,

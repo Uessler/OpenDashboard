@@ -1,6 +1,6 @@
 -- Limpa os dados criados pelos testes E2E no banco de dev.
 -- Usuários de teste: *@e2e.opendashboard.test. Equipes de teste: nome começando com "E2E ".
--- Ordem: quadros → convites/membros → equipes → sessões → usuários (FKs da V3, V5 e V6).
+-- Ordem: quadros → convites/membros → equipes → sessões → usuários (FKs da V3, V5, V6 e V7).
 -- Anexos: o SQL não passa pelo listener de TaskDeleted, então os arquivos ficam no disco.
 -- Use e2e/cleanup-attachments.sql antes deste para listar as pastas a apagar (ver README).
 BEGIN;
@@ -16,8 +16,15 @@ DELETE FROM comments WHERE author_id IN (SELECT id FROM e2e_users);
 DELETE FROM attachments WHERE uploader_id IN (SELECT id FROM e2e_users);
 DELETE FROM task_history WHERE actor_id IN (SELECT id FROM e2e_users);
 
+-- Hooks (V7): destinatários de teste em hooks de tarefas que não são de teste, e a fila de
+-- entregas (sem FK, mas guarda nomes e trechos: apaga também).
+DELETE FROM task_hook_recipients WHERE user_id IN (SELECT id FROM e2e_users);
+DELETE FROM notification_deliveries
+ WHERE recipient_id IN (SELECT id FROM e2e_users)
+    OR team_id IN (SELECT id FROM e2e_teams);
+
 -- Quadros das equipes de teste (tarefas, subtarefas, status, etiquetas, task_labels,
--- comentários, anexos e histórico caem em cascata).
+-- comentários, anexos, histórico e hooks caem em cascata).
 -- Tarefas criadas ou atribuídas a usuários de teste em outros quadros também saem.
 DELETE FROM boards WHERE team_id IN (SELECT id FROM e2e_teams);
 DELETE FROM tasks WHERE creator_id IN (SELECT id FROM e2e_users);

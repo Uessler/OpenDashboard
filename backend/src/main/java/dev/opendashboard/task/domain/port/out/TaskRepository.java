@@ -13,6 +13,10 @@ public interface TaskRepository {
 
     Optional<UUID> findBoardId(UUID taskId);
 
+    Optional<UUID> findCreatorId(UUID taskId);
+
+    Optional<TaskIdentity> findIdentity(UUID taskId);
+
     Optional<Task> findTask(UUID taskId);
 
     List<UUID> findTaskIds(UUID boardId);
@@ -45,6 +49,9 @@ public interface TaskRepository {
     record PositionedTask(UUID id, String position) {
     }
 
-    record LabelRemoval(UUID taskId, Instant updatedAt, List<UUID> oldLabelIds) {
+    record TaskIdentity(long number, String title) {
+    }
+
+    record LabelRemoval(UUID taskId, TaskIdentity identity, Instant updatedAt, List<UUID> oldLabelIds) {
     }
 }

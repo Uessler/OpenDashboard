@@ -1,9 +1,19 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useCurrentUser } from '@/features/auth/api/authApi';
 import type { Label, Status } from '@/features/boards/api/boardsApi';
 import { getLabelColorStyle } from '@/features/boards/lib/labelColors';
 import { PRIORITY_VALUES } from '@/features/boards/lib/priorityMeta';
+import {
+  CreateTaskHooksSection,
+  type DraftHookItem,
+} from '@/features/hooks/components/CreateTaskHooksSection';
+import {
+  type HookDraft,
+  toHookInput,
+  validateHookDraft,
+} from '@/features/hooks/lib/hookDraft';
 import type { Member } from '@/features/teams/api/teamsApi';
 import { translateApiError } from '@/shared/api/problemDetail';
 import { cn } from '@/shared/lib/utils';
@@ -60,6 +70,8 @@ function CreateTaskForm({
   const titleId = useId();
   const descId = useId();
   const dueDateId = useId();
+  const nextHookKeyRef = useRef(0);
+  const { data: currentUser } = useCurrentUser();
   const createTask = useCreateTask(boardId, teamId);
 
   const [title, setTitle] = useState('');
@@ -69,6 +81,9 @@ function CreateTaskForm({
   const [assigneeId, setAssigneeId] = useState<string>(UNASSIGNED_SENTINEL);
   const [dueDate, setDueDate] = useState('');
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
+  const [hooksExpanded, setHooksExpanded] = useState(false);
+  const [hookItems, setHookItems] = useState<DraftHookItem[]>([]);
+  const [hookErrors, setHookErrors] = useState<Record<string, string | null>>({});
   const [clientError, setClientError] = useState<string | null>(null);
 
   const apiError = createTask.error ? translateApiError(createTask.error, t) : null;
@@ -78,6 +93,31 @@ function CreateTaskForm({
     setSelectedLabelIds((prev) =>
       prev.includes(labelId) ? prev.filter((id) => id !== labelId) : [...prev, labelId],
     );
+  }
+
+  function handleAddHook(draft: HookDraft) {
+    nextHookKeyRef.current += 1;
+    const key = `draft-${nextHookKeyRef.current}`;
+    setHookItems((prev) => [...prev, { key, draft }]);
+  }
+
+  function handleUpdateHook(key: string, next: HookDraft) {
+    setHookItems((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, draft: next } : item)),
+    );
+    setHookErrors((prev) => (prev[key] ? { ...prev, [key]: null } : prev));
+  }
+
+  function handleRemoveHook(key: string) {
+    setHookItems((prev) => prev.filter((item) => item.key !== key));
+    setHookErrors((prev) => {
+      if (!(key in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -94,7 +134,24 @@ function CreateTaskForm({
       return;
     }
 
+    const nextHookErrors: Record<string, string | null> = {};
+    let hasInvalidHook = false;
+    for (const item of hookItems) {
+      const error = validateHookDraft(item.draft, t);
+      if (error) {
+        nextHookErrors[item.key] = error;
+        hasInvalidHook = true;
+      }
+    }
+
+    if (hasInvalidHook) {
+      setHookErrors(nextHookErrors);
+      setHooksExpanded(true);
+      return;
+    }
+
     setClientError(null);
+    setHookErrors({});
 
     const payload: TaskCreateRequest = {
       title: trimmedTitle,
@@ -104,6 +161,9 @@ function CreateTaskForm({
       ...(assigneeId !== UNASSIGNED_SENTINEL ? { assigneeId } : {}),
       ...(dueDate ? { dueDate } : {}),
       ...(selectedLabelIds.length > 0 ? { labelIds: selectedLabelIds } : {}),
+      ...(hookItems.length > 0
+        ? { hooks: hookItems.map((item) => toHookInput(item.draft)) }
+        : {}),
     };
 
     createTask.mutate(payload, {
@@ -273,6 +333,20 @@ function CreateTaskForm({
         </div>
       )}
 
+      <CreateTaskHooksSection
+        expanded={hooksExpanded}
+        onExpandedChange={setHooksExpanded}
+        items={hookItems}
+        itemErrors={hookErrors}
+        statuses={statuses}
+        members={members}
+        currentUserId={currentUser?.id}
+        disabled={createTask.isPending}
+        onAdd={handleAddHook}
+        onUpdate={handleUpdateHook}
+        onRemove={handleRemoveHook}
+      />
+
       <DialogFooter>
         <Button
           type="button"
@@ -299,7 +373,10 @@ export function CreateTaskDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" closeLabel={t('common.close')}>
+      <DialogContent
+        className="max-h-[90vh] max-w-lg overflow-y-auto"
+        closeLabel={t('common.close')}
+      >
         {open && <CreateTaskForm {...props} onClose={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>

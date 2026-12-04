@@ -11,6 +11,7 @@ import {
 import { isDueDateOverdue } from '@/features/boards/lib/dueDate';
 import { getLabelColorStyle } from '@/features/boards/lib/labelColors';
 import { PRIORITY_VALUES } from '@/features/boards/lib/priorityMeta';
+import { TaskHooksSection } from '@/features/hooks/components/TaskHooksSection';
 import type { Member, TeamRole } from '@/features/teams/api/teamsApi';
 import { ConfirmActionDialog } from '@/features/teams/components/ConfirmActionDialog';
 import { ApiError, translateApiError } from '@/shared/api/problemDetail';
@@ -469,6 +470,19 @@ function TaskEditorBody({
           currentUserId={currentUserId}
           myRole={myRole}
         />
+
+        {/* Notification hooks (creator only) */}
+        {currentUserId && currentUserId === task.creatorId && (
+          <>
+            <Separator />
+            <TaskHooksSection
+              taskId={task.id}
+              statuses={statuses}
+              members={members}
+              currentUserId={currentUserId}
+            />
+          </>
+        )}
 
         <Separator />
 

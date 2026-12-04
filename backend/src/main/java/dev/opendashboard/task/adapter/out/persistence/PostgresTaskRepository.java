@@ -64,6 +64,18 @@ class PostgresTaskRepository implements TaskRepository {
     }
 
     @Override
+    public Optional<UUID> findCreatorId(UUID taskId) {
+        return database.sql("SELECT creator_id FROM tasks WHERE id = :id")
+                .param("id", taskId).query(UUID.class).optional();
+    }
+
+    @Override
+    public Optional<TaskIdentity> findIdentity(UUID taskId) {
+        return database.sql("SELECT number, title FROM tasks WHERE id = :id")
+                .param("id", taskId).query((row, index) -> identity(row)).optional();
+    }
+
+    @Override
     public Optional<Task> findTask(UUID taskId) {
         return Optional.ofNullable(entities.find(TaskEntity.class, taskId)).map(task -> task.toDomain(labelIds(taskId)));
     }
@@ -191,13 +203,18 @@ class PostgresTaskRepository implements TaskRepository {
                 WHERE task.board_id = :board AND EXISTS (
                     SELECT 1 FROM task_labels WHERE task_id = task.id AND label_id = :label
                 )
-                RETURNING task.id, task.updated_at, ARRAY(
+                RETURNING task.id, task.number, task.title, task.updated_at, ARRAY(
                     SELECT label_id FROM task_labels WHERE task_id = task.id ORDER BY label_id
                 ) AS label_ids
                 """).param("board", boardId).param("label", labelId).query((row, index) -> new LabelRemoval(
-                        row.getObject("id", UUID.class), row.getObject("updated_at", OffsetDateTime.class).toInstant(),
+                        row.getObject("id", UUID.class), identity(row),
+                        row.getObject("updated_at", OffsetDateTime.class).toInstant(),
                         readLabelIds(row)))
                 .list();
+    }
+
+    private static TaskIdentity identity(ResultSet row) throws SQLException {
+        return new TaskIdentity(row.getLong("number"), row.getString("title"));
     }
 
     private void insertLabels(Task task) {

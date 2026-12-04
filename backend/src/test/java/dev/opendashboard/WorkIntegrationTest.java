@@ -581,7 +581,12 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         UUID task = UUID.fromString(taskId);
         UUID boardId = UUID.fromString(board);
         assertThat(events.of(CommentAdded.class)).anySatisfy(event -> {
-            assertThat(new CommentAdded(id, task, boardId, UUID.fromString(member.id), event.at())).isEqualTo(event);
+            assertThat(event.commentId()).isEqualTo(id);
+            assertThat(event.taskId()).isEqualTo(task);
+            assertThat(event.boardId()).isEqualTo(boardId);
+            assertThat(event.actorId()).isEqualTo(UUID.fromString(member.id));
+            assertThat(event.eventId().version()).isEqualTo(7);
+            assertThat(event.excerpt()).isEqualTo("**First**");
             assertThat(event.at().toString()).isEqualTo(first.path("createdAt").asString());
         });
         assertThat(events.of(CommentEdited.class)).anySatisfy(event -> {
@@ -651,8 +656,12 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         UUID boardId = UUID.fromString(createdBoardId);
         UUID attachmentId = UUID.fromString(unsafeId);
         assertThat(events.of(AttachmentAdded.class)).anySatisfy(event -> {
-            assertThat(new AttachmentAdded(attachmentId, taskId, boardId, UUID.fromString(member.id), event.at()))
-                    .isEqualTo(event);
+            assertThat(event.attachmentId()).isEqualTo(attachmentId);
+            assertThat(event.taskId()).isEqualTo(taskId);
+            assertThat(event.boardId()).isEqualTo(boardId);
+            assertThat(event.actorId()).isEqualTo(UUID.fromString(member.id));
+            assertThat(event.eventId().version()).isEqualTo(7);
+            assertThat(event.fileName()).isEqualTo("relatório.html");
             assertThat(event.at().toString()).isEqualTo(unsafe.path("createdAt").asString());
         });
         assertThat(events.of(AttachmentRemoved.class)).anyMatch(event -> event.attachmentId().equals(attachmentId)
@@ -743,6 +752,120 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
 
     private static Path storedFile(String taskId, String attachmentId) {
         return attachmentDirectory.resolve("tasks").resolve(taskId).resolve(attachmentId);
+    }
+
+    @Test
+    void onlyTheTaskCreatorCanReadOrChangeHooks() throws Exception {
+        var owner = login("hook-permission-owner", "en");
+        var creator = login("hook-permission-creator", "en");
+        var admin = login("hook-permission-admin", "en");
+        var peer = login("hook-permission-peer", "en");
+        var outsider = login("hook-permission-outsider", "en");
+        String team = createTeam(owner);
+        createTeam(outsider);
+        addMember(team, creator, "MEMBER");
+        addMember(team, admin, "ADMIN");
+        addMember(team, peer, "MEMBER");
+        String board = boardPath(id(createBoard(owner, team, "Private hooks")));
+        String task = id(createTask(creator, board, Map.of("title", "Creator")));
+        String hooks = taskPath(task) + "/hooks";
+        var input = Map.of("trigger", "ANY_CHANGE", "recipientIds", List.of(peer.id));
+        var hook = body(creator.write("POST", hooks, input), 201);
+        String hookPath = "/api/hooks/" + id(hook);
+
+        for (var member : List.of(owner, admin, peer)) {
+            problem(member.get(hooks), 403, "hook.forbidden");
+            problem(member.write("POST", hooks, input), 403, "hook.forbidden");
+            problem(member.write("PATCH", hookPath, Map.of("active", false, "version", 0)), 403, "hook.forbidden");
+            problem(member.write("DELETE", hookPath, null), 403, "hook.forbidden");
+        }
+        hidden(outsider.get(hooks));
+        hidden(outsider.write("POST", hooks, input));
+        hidden(outsider.write("PATCH", hookPath, Map.of("active", false, "version", 0)));
+        hidden(outsider.write("DELETE", hookPath, null));
+        hidden(outsider.write("POST", hooks, "{"));
+
+        assertThat(hook.path("channel").asString()).isEqualTo("EMAIL");
+        assertThat(hook.path("active").asBoolean()).isTrue();
+        assertThat(hook.path("targetStatusId").isNull()).isTrue();
+        assertThat(hook.path("recipients").get(0).path("isMember").asBoolean()).isTrue();
+        assertThat(hook.path("recipients").get(0).path("userId").asString()).isEqualTo(peer.id);
+        var merged = body(creator.write("PATCH", hookPath, Map.of("recipientIds", List.of(creator.id, peer.id),
+                "version", 0)), 200);
+        assertThat(merged.path("version").asLong()).isEqualTo(1);
+        problem(creator.write("PATCH", hookPath, Map.of("active", false, "version", 0)), 409,
+                "hook.version_conflict");
+
+        empty(owner.write("DELETE", "/api/teams/" + team + "/members/" + peer.id, null));
+        var recipients = body(creator.get(hooks), 200).get(0).path("recipients");
+        assertThat(recipients).anyMatch(recipient -> recipient.path("userId").asString().equals(peer.id)
+                && !recipient.path("isMember").asBoolean());
+        var inactive = body(creator.write("PATCH", hookPath, Map.of("active", false, "version", 1)), 200);
+        assertThat(inactive.path("active").asBoolean()).isFalse();
+        assertThat(inactive.path("version").asLong()).isEqualTo(2);
+        assertThat(inactive.path("recipients")).isEqualTo(recipients);
+        var reactivated = body(creator.write("PATCH", hookPath, Map.of("active", true, "version", 2)), 200);
+        assertThat(reactivated.path("active").asBoolean()).isTrue();
+        assertThat(reactivated.path("version").asLong()).isEqualTo(3);
+        assertThat(reactivated.path("recipients")).isEqualTo(recipients);
+        problem(creator.write("PATCH", hookPath, Map.of("recipientIds", List.of(creator.id, peer.id), "version", 3)),
+                400, "hook.recipient_not_member");
+        empty(creator.write("DELETE", hookPath, null));
+        assertThat(body(creator.get(hooks), 200).size()).isZero();
+    }
+
+    @Test
+    void createsHooksAtomicallyWithTasksAndCascadesDeletedStatusesAndTasks() throws Exception {
+        var owner = login("hook-atomic-owner", "en");
+        var outsider = login("hook-atomic-outsider", "en");
+        String team = createTeam(owner);
+        String board = boardPath(id(createBoard(owner, team, "Hook transaction")));
+        String foreignBoard = boardPath(id(createBoard(outsider, createTeam(outsider), "Other board")));
+        var status = body(owner.write("POST", board + "/statuses", Map.of("name", "Target", "category", "DONE")), 201);
+        String target = id(status);
+        String foreignStatus = id(body(outsider.write("POST", foreignBoard + "/statuses",
+                Map.of("name", "Foreign", "category", "DONE")), 201));
+        var any = Map.of("trigger", "ANY_CHANGE", "recipientIds", List.of(owner.id), "targetStatusId", foreignStatus);
+        var onTarget = Map.of("trigger", "STATUS_CHANGED_TO", "recipientIds", List.of(owner.id),
+                "targetStatusId", target);
+        String tasks = board + "/tasks";
+
+        problem(owner.write("POST", tasks, Map.of("title", "No status", "hooks", List.of(any,
+                Map.of("trigger", "STATUS_CHANGED_TO", "recipientIds", List.of(owner.id))))),
+                400, "hook.target_status_required");
+        problem(owner.write("POST", tasks, Map.of("title", "Foreign status", "hooks", List.of(any,
+                Map.of("trigger", "STATUS_CHANGED_TO", "recipientIds", List.of(owner.id), "targetStatusId", foreignStatus)))),
+                400, "hook.invalid_status");
+        problem(owner.write("POST", tasks, Map.of("title", "Non-member", "hooks", List.of(any,
+                Map.of("trigger", "ANY_CHANGE", "recipientIds", List.of(outsider.id))))),
+                400, "hook.recipient_not_member");
+        problem(owner.write("POST", tasks, Map.of("title", "Duplicates", "hooks",
+                List.of(Map.of("trigger", "ANY_CHANGE", "recipientIds", List.of(owner.id, owner.id))))),
+                400, "request.validation_failed");
+        problem(owner.write("POST", tasks, Map.of("title", "Too many", "hooks", java.util.Collections.nCopies(11, any))),
+                409, "hook.limit_reached");
+        assertThat(body(owner.get(tasks), 200).size()).isZero();
+
+        var task = createTask(owner, board, Map.of("title", "Atomic", "hooks", List.of(any, onTarget)));
+        assertThat(task.path("number").asLong()).isEqualTo(1);
+        String taskId = id(task);
+        String hooks = taskPath(taskId) + "/hooks";
+        var saved = body(owner.get(hooks), 200);
+        assertThat(values(saved, "trigger")).containsExactly("ANY_CHANGE", "STATUS_CHANGED_TO");
+        assertThat(saved.get(0).path("targetStatusId").isNull()).isTrue();
+        assertThat(saved.get(1).path("targetStatusId").asString()).isEqualTo(target);
+        problem(owner.write("PATCH", "/api/hooks/" + id(saved.get(0)),
+                Map.of("trigger", "STATUS_CHANGED_TO", "version", 0)), 400, "hook.target_status_required");
+        for (int index = 0; index < 8; index++) {
+            body(owner.write("POST", hooks, any), 201);
+        }
+        problem(owner.write("POST", hooks, any), 409, "hook.limit_reached");
+        empty(owner.write("DELETE", "/api/statuses/" + target, null));
+        assertThat(body(owner.get(hooks), 200).size()).isEqualTo(9);
+        hidden(owner.write("PATCH", "/api/hooks/" + id(saved.get(1)), Map.of("active", false, "version", 0)));
+        empty(owner.write("DELETE", taskPath(taskId), null));
+        assertThat(database.sql("SELECT count(*) FROM task_hooks WHERE task_id = :task")
+                .param("task", UUID.fromString(taskId)).query(Long.class).single()).isZero();
     }
 
     private Browser login(String name, String language) throws Exception {

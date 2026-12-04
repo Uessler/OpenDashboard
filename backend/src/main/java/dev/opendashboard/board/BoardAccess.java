@@ -21,6 +21,6 @@ public interface BoardAccess {
 
     long nextTaskNumber(UUID boardId);
 
-    record Scope(UUID teamId, TeamRole role) {
+    record Scope(UUID teamId, TeamRole role, String boardName) {
     }
 }

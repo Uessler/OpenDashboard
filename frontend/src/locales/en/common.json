@@ -465,6 +465,51 @@
       "genericChange": "{{actor}} updated the task"
     }
   },
+  "hooks": {
+    "sectionTitle": "Notifications",
+    "sectionHint": "Send automatic emails when this task changes.",
+    "addButton": "Add notification",
+    "removeDraftButton": "Remove notification",
+    "empty": "No notifications configured yet.",
+    "limitReached": "Maximum limit of {{max}} notifications per task reached.",
+    "creatorOnlyNote": "Visible only to the task creator.",
+    "channelLabel": "Channel",
+    "channels": {
+      "EMAIL": "Email"
+    },
+    "triggerLabel": "When",
+    "triggers": {
+      "STATUS_CHANGED_TO": "Moved to status…",
+      "ANY_CHANGE": "Any change"
+    },
+    "summary": {
+      "statusChangedTo": "When moved to {{status}}",
+      "anyChange": "On any change to the task"
+    },
+    "targetStatusLabel": "Target status",
+    "targetStatusPlaceholder": "Select status",
+    "recipientsLabel": "Recipients",
+    "recipientsEmpty": "No members available in this team.",
+    "recipientSelf": "{{name}} (you)",
+    "formerMemberHint": "no longer in the team",
+    "formerMemberTag": "(no longer in the team)",
+    "formerMembersRemovedNote": "Recipients who left the team were automatically unselected.",
+    "statusActive": "Active",
+    "statusPaused": "Paused",
+    "toggleActiveLabel": "Enable or pause notification: {{summary}}",
+    "editLabel": "Edit notification: {{summary}}",
+    "deleteLabel": "Delete notification: {{summary}}",
+    "deleteDialogTitle": "Delete notification",
+    "deleteDialogDescription": "Are you sure you want to delete this notification? No future emails will be sent by it.",
+    "deleteConfirm": "Delete notification",
+    "conflictTitle": "Notification out of date",
+    "conflictReload": "Reload list",
+    "validation": {
+      "targetStatusRequired": "Select a target status.",
+      "recipientsRequired": "Select at least one recipient.",
+      "recipientsMax": "Select at most {{max}} recipients."
+    }
+  },
   "errors": {
     "unknown": "Something went wrong. Please try again.",
     "network": "Could not reach the server. Check your connection and try again.",
@@ -536,6 +581,14 @@
         "too_large": "The file exceeds the 25 MB limit.",
         "empty": "Empty files cannot be uploaded.",
         "limit_reached": "This task has reached the maximum limit of 100 attachments."
+      },
+      "hook": {
+        "forbidden": "Only the task creator can manage its notifications.",
+        "target_status_required": "Select a target status for this trigger.",
+        "invalid_status": "The selected status does not belong to this board.",
+        "recipient_not_member": "All recipients must be active members of this team.",
+        "limit_reached": "This task has reached the maximum limit of 10 notifications.",
+        "version_conflict": "This notification was updated elsewhere. The list has been reloaded."
       }
     },
     "validation": {

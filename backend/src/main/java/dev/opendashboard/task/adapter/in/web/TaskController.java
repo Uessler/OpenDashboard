@@ -53,15 +53,19 @@ class TaskController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "createTask", summary = "Create a task at the end of a column",
-            description = "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board.")
+            description = "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board."
+                    + " Hooks are saved atomically. Returns hook.limit_reached beyond ten hooks."
+                    + HookController.VALIDATION_CODES)
     @ApiResponse(responseCode = "201", description = "Resource created", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
     TaskResponse createTask(@CurrentUser @Parameter(hidden = true) UserId actor,
             @PathVariable UUID boardId,
             @Valid @RequestBody TaskCreateRequest request) {
         var command = new CreateTask(request.title(), request.description(), request.statusId(), request.priority(),
-                request.assigneeId(), request.dueDate(), request.labelIds(), request.parentId());
+                request.assigneeId(), request.dueDate(), request.labelIds(), request.parentId(),
+                request.hooks() == null ? List.of() : request.hooks().stream().map(HookDtos.HookInput::toCommand).toList());
         return TaskResponse.from(tasks.createTask(actor, boardId, command));
     }
 

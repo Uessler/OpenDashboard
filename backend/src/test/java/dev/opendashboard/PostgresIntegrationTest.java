@@ -23,5 +23,7 @@ abstract class PostgresIntegrationTest {
         registry.add("DB_USER", POSTGRES::getUsername);
         registry.add("DB_PASSWORD", POSTGRES::getPassword);
         registry.add("INVITATION_TOKEN_SECRET", () -> INVITATION_SECRET);
+        // Delivery tests trigger individual batches against the shared Testcontainers database.
+        registry.add("opendashboard.notifications.delivery-interval", () -> "PT1H");
     }
 }

@@ -4,8 +4,10 @@ import dev.opendashboard.team.TeamRole;
 import dev.opendashboard.team.domain.Team;
 import dev.opendashboard.team.domain.TeamMember;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface TeamRepository {
@@ -29,6 +31,8 @@ public interface TeamRepository {
     Optional<TeamRole> findMemberRole(UUID teamId, UUID userId);
 
     List<TeamMember> findMembers(UUID teamId);
+
+    Set<UUID> findMemberIds(UUID teamId, Collection<UUID> userIds, boolean lock);
 
     void changeMemberRole(TeamMember member);
 

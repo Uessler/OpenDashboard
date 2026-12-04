@@ -357,6 +357,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       if (
         pathname.endsWith('/attachments') ||
         pathname.endsWith('/comments') ||
+        pathname.endsWith('/hooks') ||
         pathname.endsWith('/history')
       ) {
         return jsonResponse([]);
@@ -466,6 +467,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       if (
         pathname.endsWith('/attachments') ||
         pathname.endsWith('/comments') ||
+        pathname.endsWith('/hooks') ||
         pathname.endsWith('/history')
       ) {
         return jsonResponse([]);
@@ -552,6 +554,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       if (
         pathname.endsWith('/subtasks') ||
         pathname.endsWith('/comments') ||
+        pathname.endsWith('/hooks') ||
         pathname.endsWith('/history')
       ) {
         return jsonResponse([]);
@@ -710,7 +713,11 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       if (pathname === `/api/tasks/${PARENT_TASK_ID}/history` && method === 'GET') {
         return jsonResponse(history);
       }
-      if (pathname.endsWith('/subtasks') || pathname.endsWith('/attachments')) {
+      if (
+        pathname.endsWith('/subtasks') ||
+        pathname.endsWith('/attachments') ||
+        pathname.endsWith('/hooks')
+      ) {
         return jsonResponse([]);
       }
       throw new Error(`Unexpected request: ${method} ${pathname}`);
@@ -834,7 +841,11 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
         );
         return jsonResponse({ code: 'comment.version_conflict', status: 409 }, 409);
       }
-      if (pathname.endsWith('/subtasks') || pathname.endsWith('/history')) {
+      if (
+        pathname.endsWith('/subtasks') ||
+        pathname.endsWith('/hooks') ||
+        pathname.endsWith('/history')
+      ) {
         return jsonResponse([]);
       }
       throw new Error(`Unexpected request: ${method} ${pathname}`);

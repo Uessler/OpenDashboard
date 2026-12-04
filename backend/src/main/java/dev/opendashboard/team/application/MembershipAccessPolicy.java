@@ -5,7 +5,11 @@ import dev.opendashboard.team.TeamAccessPolicy;
 import dev.opendashboard.team.TeamRole;
 import dev.opendashboard.team.domain.port.out.TeamRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -20,6 +24,17 @@ class MembershipAccessPolicy implements TeamAccessPolicy {
     @Override
     public TeamRole requireMember(UUID teamId, UserId actor) {
         return teams.findMemberRole(teamId, actor.value()).orElseThrow(TeamErrors::notFound);
+    }
+
+    @Override
+    public Set<UUID> findMemberIds(UUID teamId, Collection<UUID> userIds) {
+        return teams.findMemberIds(teamId, userIds, false);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Set<UUID> lockMemberIds(UUID teamId, Collection<UUID> userIds) {
+        return teams.findMemberIds(teamId, userIds, true);
     }
 
     void requireManager(UUID teamId, UserId actor) {

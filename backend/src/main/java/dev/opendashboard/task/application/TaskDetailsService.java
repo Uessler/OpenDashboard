@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 @Service
 class TaskDetailsService implements TaskDetailsUseCases {
 
+    private static final int MAX_COMMENT_EXCERPT = 500;
     private static final long MAX_FILE_SIZE = 25L * 1024 * 1024;
     private static final int MAX_ATTACHMENTS = 100;
     private static final int MAX_FILE_NAME = 255;
@@ -46,15 +47,18 @@ class TaskDetailsService implements TaskDetailsUseCases {
     private final UserDirectory users;
     private final AttachmentFiles files;
     private final TaskHistory history;
+    private final TaskNotificationSnapshots snapshots;
     private final ApplicationEventPublisher events;
 
     TaskDetailsService(TaskAccess access, TaskDetailsRepository details, UserDirectory users,
-            AttachmentFiles files, TaskHistory history, ApplicationEventPublisher events) {
+            AttachmentFiles files, TaskHistory history, TaskNotificationSnapshots snapshots,
+            ApplicationEventPublisher events) {
         this.access = access;
         this.details = details;
         this.users = users;
         this.files = files;
         this.history = history;
+        this.snapshots = snapshots;
         this.events = events;
     }
 
@@ -82,11 +86,15 @@ class TaskDetailsService implements TaskDetailsUseCases {
     @Override
     @Transactional
     public Comment addComment(UserId actor, UUID taskId, String body) {
-        UUID boardId = access.lockTask(actor, taskId).boardId();
+        var locked = access.lockTask(actor, taskId);
         Instant at = now();
         var comment = new TaskComment(UuidV7.generate(), taskId, actor.value(), body, at, null, 0);
         details.addComment(comment);
-        events.publishEvent(new CommentAdded(comment.id(), taskId, boardId, actor.value(), at));
+        var snapshot = snapshots.capture(taskId, locked.scope(), actor);
+        String excerpt = body.substring(0, body.offsetByCodePoints(0,
+                Math.min(MAX_COMMENT_EXCERPT, body.codePointCount(0, body.length()))));
+        events.publishEvent(new CommentAdded(UuidV7.generate(), comment.id(), taskId, locked.boardId(), actor.value(),
+                at, snapshot, excerpt));
         return comment(comment, users.findProfiles(Set.of(actor.value())));
     }
 
@@ -138,7 +146,7 @@ class TaskDetailsService implements TaskDetailsUseCases {
     @Transactional
     public Attachment addAttachment(UserId actor, UUID taskId, String fileName, String contentType, long size,
             InputStream content) {
-        UUID boardId = access.lockTask(actor, taskId).boardId();
+        var locked = access.lockTask(actor, taskId);
         if (size > MAX_FILE_SIZE) {
             throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "attachment.too_large", "The file exceeds 25 MiB.");
         }
@@ -155,7 +163,9 @@ class TaskDetailsService implements TaskDetailsUseCases {
         files.put(key, content);
         details.addAttachment(attachment);
         history.record(taskId, actor, attachment.createdAt(), "attachment", null, snapshot(attachment));
-        events.publishEvent(new AttachmentAdded(id, taskId, boardId, actor.value(), attachment.createdAt()));
+        var snapshot = snapshots.capture(taskId, locked.scope(), actor);
+        events.publishEvent(new AttachmentAdded(UuidV7.generate(), id, taskId, locked.boardId(), actor.value(),
+                attachment.createdAt(), snapshot, attachment.fileName()));
         return attachment(attachment, users.findProfiles(Set.of(actor.value())));
     }
 
@@ -182,7 +192,9 @@ class TaskDetailsService implements TaskDetailsUseCases {
         details.deleteAttachment(attachmentId);
         Instant at = now();
         history.record(attachment.taskId(), actor, at, "attachment", snapshot(attachment), null);
-        events.publishEvent(new AttachmentRemoved(attachmentId, attachment.taskId(), locked.boardId(), actor.value(), at));
+        var snapshot = snapshots.capture(attachment.taskId(), locked.scope(), actor);
+        events.publishEvent(new AttachmentRemoved(UuidV7.generate(), attachmentId, attachment.taskId(), locked.boardId(),
+                actor.value(), at, snapshot, attachment.fileName()));
     }
 
     @Override

@@ -536,7 +536,7 @@
         "tags" : [ "task-controller" ]
       },
       "post" : {
-        "description" : "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board.",
+        "description" : "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board. Hooks are saved atomically. Returns hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.",
         "operationId" : "createTask",
         "parameters" : [ {
           "in" : "path",
@@ -579,6 +579,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
           }
         },
         "security" : [ {
@@ -716,6 +719,97 @@
         } ],
         "summary" : "Create a development session",
         "tags" : [ "dev-login-controller" ]
+      }
+    },
+    "/api/hooks/{hookId}" : {
+      "delete" : {
+        "description" : "Returns hook.forbidden for other team members.",
+        "operationId" : "deleteHook",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "hookId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Hook deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Delete a hook as the task creator",
+        "tags" : [ "hook-controller" ]
+      },
+      "patch" : {
+        "description" : "Omitted fields are unchanged. Membership is checked only when recipientIds is provided. Returns hook.forbidden for other members or hook.version_conflict for a stale version. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.",
+        "operationId" : "updateHook",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "hookId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HookPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Hook"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Update a hook as the task creator",
+        "tags" : [ "hook-controller" ]
       }
     },
     "/api/invitations/{token}" : {
@@ -1410,6 +1504,106 @@
         } ],
         "summary" : "List task history newest first",
         "tags" : [ "task-details-controller" ]
+      }
+    },
+    "/api/tasks/{taskId}/hooks" : {
+      "get" : {
+        "description" : "Only the task creator can list hooks (hook.forbidden).",
+        "operationId" : "listHooks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Hook"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List hooks oldest first",
+        "tags" : [ "hook-controller" ]
+      },
+      "post" : {
+        "description" : "Returns hook.forbidden for other members or hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.",
+        "operationId" : "createHook",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HookInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Hook"
+                }
+              }
+            },
+            "description" : "Hook created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Create a hook as the task creator",
+        "tags" : [ "hook-controller" ]
       }
     },
     "/api/tasks/{taskId}/move" : {
@@ -2537,6 +2731,133 @@
           }
         }
       },
+      "Hook" : {
+        "required" : [ "active", "channel", "createdAt", "id", "recipients", "targetStatusId", "taskId", "trigger", "version" ],
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "recipients" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HookRecipient"
+            }
+          },
+          "targetStatusId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "trigger" : {
+            "type" : "string",
+            "enum" : [ "STATUS_CHANGED_TO", "ANY_CHANGE" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "HookInput" : {
+        "required" : [ "recipientIds", "trigger" ],
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "default" : "EMAIL",
+            "enum" : [ "EMAIL" ]
+          },
+          "recipientIds" : {
+            "maxItems" : 50,
+            "minItems" : 1,
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "targetStatusId" : {
+            "type" : "string",
+            "description" : "Required for STATUS_CHANGED_TO. Ignored for ANY_CHANGE.",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "trigger" : {
+            "type" : "string",
+            "enum" : [ "STATUS_CHANGED_TO", "ANY_CHANGE" ]
+          }
+        }
+      },
+      "HookPatchRequest" : {
+        "required" : [ "version" ],
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "recipientIds" : {
+            "maxItems" : 50,
+            "minItems" : 1,
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "targetStatusId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "trigger" : {
+            "type" : "string",
+            "enum" : [ "STATUS_CHANGED_TO", "ANY_CHANGE" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "HookRecipient" : {
+        "required" : [ "avatarUrl", "isMember", "name", "userId" ],
+        "type" : "object",
+        "properties" : {
+          "avatarUrl" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "isMember" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "Invitation" : {
         "required" : [ "email", "expiresAt", "id", "invitedBy", "role", "status" ],
         "type" : "object",
@@ -2897,6 +3218,12 @@
             "type" : "string",
             "format" : "date",
             "nullable" : true
+          },
+          "hooks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HookInput"
+            }
           },
           "labelIds" : {
             "type" : "array",

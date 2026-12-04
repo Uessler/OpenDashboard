@@ -380,7 +380,7 @@ Um vizinho fora do status de destino, ou que não cumpra essas regras, responde 
 Critérios: seção 7.
 
 **[C]**
-- `notification`: `Hook` e `HookRecipient`.
+- `Hook` e `HookRecipient` no módulo `task` (configuração) e entrega no `notification` (ADR 0007).
 - Hooks criados junto com a tarefa (`POST /api/tasks` aceita `hooks[]`) e CRUD em `/api/tasks/{id}/hooks`, só para o criador.
 - Listener de `TaskChanged`: avalia o gatilho, filtra os destinatários que ainda são membros da equipe e envia.
 - Template de e-mail com i18n, mostrando o que mudou e o link.
@@ -392,6 +392,93 @@ Critérios: seção 7.
 **[L]**
 - Revisão.
 - E2E com a API do Mailpit: "mover para Concluído → e-mail chega para os destinatários".
+
+### Fase 4: contrato e regras (definido pelo coordenador)
+
+**Arquitetura (ADR 0007):** a configuração dos hooks (`Hook` e `HookRecipient`) fica no módulo **`task`**, e a entrega fica no **`notification`**. Isso evita o ciclo entre os dois módulos e permite criar a tarefa e os hooks na mesma transação.
+
+**Permissões:**
+- Só o **criador da tarefa** vê, cria, edita e remove os hooks dela. Outro membro recebe 403 `hook.forbidden`, e quem não é membro recebe 404.
+- OWNER e ADMIN não têm exceção.
+- Se o criador sair da equipe, os hooks continuam disparando para os destinatários que ainda são membros.
+
+**Modelo:**
+- `Hook {id, taskId, trigger, targetStatusId, channel, active, recipients, version, createdAt}`.
+- `trigger` aceita `STATUS_CHANGED_TO` ou `ANY_CHANGE`. `channel` aceita só `EMAIL` por enquanto (é opcional na entrada, e o padrão é `EMAIL`).
+- `targetStatusId` é obrigatório com `STATUS_CHANGED_TO`, senão responde 400 `hook.target_status_required`. Precisa ser um status do quadro da tarefa, senão responde 400 `hook.invalid_status`. Com `ANY_CHANGE`, é gravado como `null`.
+- `recipients: [{userId, name, avatarUrl, isMember}]`. Na entrada vai `recipientIds: uuid[]`, com 1 a 50 ids, sem repetição. Todos precisam ser membros da equipe quando a lista é enviada (no `POST`, ou num `PATCH` com `recipientIds`), senão responde 400 `hook.recipient_not_member`. Um `PATCH` sem `recipientIds` mantém a lista como está e não revalida, então ativar, desativar ou trocar o gatilho funciona mesmo com um ex-membro na lista. Quem sai da equipe continua na lista com `isMember: false` e deixa de receber.
+- No máximo 10 hooks por tarefa. Acima disso, responde 409 `hook.limit_reached`.
+- Excluir a tarefa exclui os hooks dela. Excluir um status (o que só é possível com ele vazio) exclui os hooks que apontam para ele.
+- Os hooks são só da tarefa em que foram criados: a mudança numa subtarefa não dispara os hooks do pai.
+
+**Endpoints:**
+
+| Método e rota | Resposta |
+|---|---|
+| `POST /api/boards/{boardId}/tasks {…, hooks?: HookInput[]}` | 201 `Task`. Tarefa e hooks são criados na **mesma transação**: um hook inválido recusa tudo |
+| `GET /api/tasks/{taskId}/hooks` | `Hook[]`, do mais antigo para o mais novo |
+| `POST /api/tasks/{taskId}/hooks HookInput` | 201 `Hook` |
+| `PATCH /api/hooks/{hookId} {trigger?, targetStatusId?, recipientIds?, active?, version}` | `Hook`. Versão desatualizada responde 409 `hook.version_conflict` |
+| `DELETE /api/hooks/{hookId}` | 204 |
+
+- `HookInput {trigger, targetStatusId?, recipientIds, channel?}`.
+
+**Quando dispara:**
+- **`STATUS_CHANGED_TO`:** quando a tarefa entra no status-alvo, vindo de outro status. Isso pode acontecer pelo `move` ou pelo painel.
+- **`ANY_CHANGE`:** em qualquer destes casos:
+  - `TaskChanged` com pelo menos um campo além de `position` (reordenar na mesma coluna **não** dispara);
+  - `CommentAdded`;
+  - `AttachmentAdded` e `AttachmentRemoved`.
+
+  Editar ou apagar um comentário não dispara.
+- **Quem dispara:** a mudança de **qualquer pessoa**, inclusive o próprio criador ou o destinatário.
+- **Destinatários de cada evento:** a união dos destinatários de todos os hooks ativos que batem com o evento. Cada pessoa recebe **um e-mail por evento**, mesmo que vários hooks batam.
+
+**Entrega confiável (ADR 0004 + 0007):**
+- Os eventos `TaskChanged`, `CommentAdded`, `AttachmentAdded` e `AttachmentRemoved` ganham um `eventId` (UUID v7).
+- O listener do `notification` (`@ApplicationModuleListener`):
+  - avalia os hooks;
+  - grava uma linha em `notification_deliveries` por destinatário, com chave única `(event_id, recipient_id)` e `ON CONFLICT DO NOTHING`. Reprocessar o mesmo evento não duplica nada;
+  - guarda um `payload jsonb` com a **foto do momento**: número, título e quadro da tarefa, nome de quem mudou, as mudanças com valores legíveis (nome do status, do responsável e das etiquetas), o trecho do comentário ou o nome do arquivo.
+- Um job agendado (`opendashboard.notifications.delivery-interval`, padrão `PT5S`) faz o envio:
+  - pega as entregas pendentes com `FOR UPDATE SKIP LOCKED`;
+  - **confere de novo se o destinatário ainda é membro** e, se não for, marca `SKIPPED`;
+  - renderiza no idioma **atual** do destinatário e envia;
+  - marca `SENT`, ou agenda nova tentativa com backoff exponencial. Depois de 5 falhas, marca `FAILED`. O número máximo de tentativas é configurável.
+- Uma falha no envio nunca afeta a mudança na tarefa. A tarefa já foi gravada antes, e a entrega roda em outra transação.
+- Os eventos cujo listener falhou são reprocessados como no convite: no restart e por um job que usa `FailedEventPublications`, filtrando por esses eventos.
+- O log não grava o conteúdo do e-mail nem o endereço do destinatário, só ids e o tipo do erro.
+
+**E-mail** (Thymeleaf, com parte `text/plain` e parte HTML, em pt-BR e en):
+- **Assunto:** `#<número> <título>`, mais um resumo traduzido. Exemplos: "Ana moveu para Concluído", "Ana alterou 2 campos", "Ana comentou", "Ana anexou relatorio.pdf".
+- **Corpo:**
+  - o quadro;
+  - quem mudou;
+  - quando (data e hora no idioma do destinatário, em UTC e com a indicação "UTC");
+  - a lista "campo: antes → depois", com prioridade traduzida e datas localizadas. A descrição aparece só como "descrição alterada", sem o texto. O trecho do comentário tem até 500 caracteres;
+  - o botão ou link `${APP_BASE_URL}/teams/{teamId}/boards/{boardId}?task={taskId}`.
+- Todo texto vindo do usuário (título, comentário, nomes) é escapado no HTML, e as quebras de linha são removidas do assunto.
+- Sem agrupamento nesta fase: cada evento gera o próprio e-mail.
+
+**Front:**
+- **No modal de criação de tarefa:** uma seção recolhível "Notificações", com uma lista de hooks. Cada hook tem:
+  - o gatilho ("Movida para o status…" ou "Qualquer mudança");
+  - o status-alvo, quando o gatilho pede;
+  - os destinatários, escolhidos entre os membros da equipe, com o próprio usuário pré-selecionado.
+
+  Dá para adicionar e remover hooks antes de salvar. Os hooks vão em `hooks[]` no `POST`.
+- **No painel da tarefa:** a seção "Notificações", **visível só para o criador** (`creatorId` igual ao usuário atual). Ela lista os hooks, com criar, editar, ativar e desativar e remover. Um destinatário com `isMember: false` aparece riscado, com a dica "não está mais na equipe". Um 409 recarrega a lista e mostra um aviso.
+- Os erros `hook.*` são traduzidos pelo `code`.
+
+**E2E [L]** (Mailpit em `:8025`):
+- Criar uma tarefa com o hook "movida para Concluído" para A e B, mover a tarefa e conferir que **um** e-mail chega para cada um, no idioma de cada destinatário, com o link certo.
+- `ANY_CHANGE`:
+  - mudar a prioridade dispara;
+  - comentar dispara;
+  - reordenar na mesma coluna **não** dispara.
+- Um destinatário removido da equipe não recebe mais.
+- Um membro que não é o criador recebe 403 nas rotas de hooks e não vê a seção no painel. Outra equipe recebe 404.
+- Um hook inválido no `POST` da tarefa recusa a criação, e a tarefa não aparece no quadro.
 
 ## Fase 5: Tempo real e concorrência
 Critérios: seções 8 e 11.
@@ -411,6 +498,6 @@ Critérios: seções 8 e 11.
 
 ## Fase 6: Acabamento
 - **[A]** i18n completo (auditoria das strings fixas), estados vazios e de carregamento, layout mobile sem quebrar e acessibilidade básica.
-- **[C]** Actuator e health, logs estruturados com id de correlação, e índices no banco a partir dos filtros.
+- **[C]** Actuator e health, logs estruturados com id de correlação, e índices no banco a partir dos filtros. Limpeza por idade das entregas concluídas em `notification_deliveries`, porque o payload guarda nomes e trechos de comentário.
 - **[L]** Rodada final de E2E e checklist completo dos critérios de aceite.
 - **[M]** CI completa e documento de deploy. A escolha de hospedagem e de provedor de e-mail e arquivos fica pendente com o usuário.

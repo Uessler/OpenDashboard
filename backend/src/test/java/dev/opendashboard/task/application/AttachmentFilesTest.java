@@ -2,6 +2,7 @@ package dev.opendashboard.task.application;
 
 import dev.opendashboard.task.AttachmentRemoved;
 import dev.opendashboard.task.TaskDeleted;
+import dev.opendashboard.task.TaskNotificationSnapshot;
 import dev.opendashboard.task.domain.port.out.FileStorage;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -29,7 +30,9 @@ class AttachmentFilesTest {
         var actorId = UUID.randomUUID();
         var at = Instant.now();
         var taskDeleted = new TaskDeleted(taskId, boardId, actorId, at);
-        var attachmentRemoved = new AttachmentRemoved(UUID.randomUUID(), taskId, boardId, actorId, at);
+        var snapshot = new TaskNotificationSnapshot(UUID.randomUUID(), "Board", 1, "Task", "Actor");
+        var attachmentRemoved = new AttachmentRemoved(UUID.randomUUID(), UUID.randomUUID(), taskId, boardId,
+                actorId, at, snapshot, "attachment.txt");
 
         files.retryFailedCleanup();
 

@@ -5,9 +5,11 @@ import com.fasterxml.jackson.annotation.Nulls;
 import dev.opendashboard.board.Label;
 import dev.opendashboard.shared.FieldPatch;
 import dev.opendashboard.task.TaskPriority;
+import dev.opendashboard.task.adapter.in.web.HookDtos.HookInput;
 import dev.opendashboard.task.application.port.in.TaskUseCases.Person;
 import dev.opendashboard.task.application.port.in.TaskUseCases.TaskView;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -29,7 +31,7 @@ final class TaskDtos {
                              UUID statusId, @Schema(defaultValue = "MEDIUM") TaskPriority priority,
                              @Schema(nullable = true) UUID assigneeId,
                              @Schema(nullable = true) LocalDate dueDate, List<@NotNull UUID> labelIds,
-                             @Schema(nullable = true) UUID parentId) {
+                             @Schema(nullable = true) UUID parentId, List<@NotNull @Valid HookInput> hooks) {
     }
 
     static final class TaskPatchRequest {

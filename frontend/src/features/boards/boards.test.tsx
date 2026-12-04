@@ -399,6 +399,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
         (pathname === `/api/tasks/${TASK_1_DETAIL.id}/subtasks` ||
           pathname === `/api/tasks/${TASK_1_DETAIL.id}/attachments` ||
           pathname === `/api/tasks/${TASK_1_DETAIL.id}/comments` ||
+          pathname === `/api/tasks/${TASK_1_DETAIL.id}/hooks` ||
           pathname === `/api/tasks/${TASK_1_DETAIL.id}/history`) &&
         method === 'GET'
       ) {

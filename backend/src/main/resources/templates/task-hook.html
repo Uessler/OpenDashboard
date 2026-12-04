@@ -1,0 +1,19 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.toLanguageTag()}">
+<head>
+    <meta charset="utf-8">
+    <title th:text="${subject}"></title>
+</head>
+<body>
+    <h1 th:text="${headline}"></h1>
+    <p th:text="${summary}"></p>
+    <p th:text="${board}"></p>
+    <p th:text="${actor}"></p>
+    <p th:text="${time}"></p>
+    <ul th:if="${!changes.isEmpty()}">
+        <li th:each="change : ${changes}" th:text="${change}"></li>
+    </ul>
+    <blockquote th:unless="${excerpt.isEmpty()}" th:text="${excerpt}"></blockquote>
+    <p><a th:href="${link}" th:text="${open}"></a></p>
+</body>
+</html>

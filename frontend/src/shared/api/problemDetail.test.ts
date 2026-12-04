@@ -60,6 +60,12 @@ describe('translateApiError', () => {
       { code: 'attachment.too_large', status: 413 },
       { code: 'attachment.empty', status: 400 },
       { code: 'attachment.limit_reached', status: 409 },
+      { code: 'hook.forbidden', status: 403 },
+      { code: 'hook.target_status_required', status: 400 },
+      { code: 'hook.invalid_status', status: 400 },
+      { code: 'hook.recipient_not_member', status: 400 },
+      { code: 'hook.limit_reached', status: 409 },
+      { code: 'hook.version_conflict', status: 409 },
     ];
 
     for (const locale of ['pt-BR', 'en'] as const) {

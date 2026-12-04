@@ -11,8 +11,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -109,6 +111,22 @@ class PostgresTeamRepository implements TeamRepository {
                 """, TeamMemberEntity.class)
                 .setParameter("teamId", teamId)
                 .getResultList().stream().map(TeamMemberEntity::toDomain).toList();
+    }
+
+    @Override
+    public Set<UUID> findMemberIds(UUID teamId, Collection<UUID> userIds, boolean lock) {
+        if (userIds.isEmpty()) {
+            return Set.of();
+        }
+        String sql = """
+                SELECT user_id FROM team_members
+                WHERE team_id = :team AND user_id IN (:users)
+                ORDER BY user_id
+                """;
+        if (lock) {
+            sql += " FOR KEY SHARE";
+        }
+        return Set.copyOf(database.sql(sql).param("team", teamId).param("users", userIds).query(UUID.class).list());
     }
 
     @Override

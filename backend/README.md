@@ -39,6 +39,17 @@ Em produção, configure `INVITATION_TOKEN_SECRET` com pelo menos 32 bytes aleat
 
 O limite padrão é de cinco tentativas de envio por convite, incluindo a primeira. Para ajustá-lo, configure `INVITATION_MAX_EMAIL_ATTEMPTS`.
 
+## Entregas de hooks
+
+O job consulta a fila de notificações a cada cinco segundos por padrão. A propriedade
+`opendashboard.notifications.delivery-interval` aceita uma duração como `PT5S`.
+`opendashboard.notifications.max-attempts` define o limite de tentativas, que é cinco por padrão.
+
+O envio SMTP mantém um bloqueio na entrega e um bloqueio compartilhado no vínculo do destinatário
+com a equipe. Uma remoção concorrente do membro pode aguardar o fim do envio. Se o SMTP aceitar o
+e-mail e a transação falhar antes de gravar `SENT`, uma tentativa posterior pode repetir a mensagem.
+Os registros das entregas concluídas permanecem na tabela `notification_deliveries`.
+
 ## Testes e OpenAPI
 
 ```sh

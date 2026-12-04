@@ -1,0 +1,12 @@
+[(${headline})]
+[(${summary})]
+
+[(${board})]
+[(${actor})]
+[(${time})]
+[# th:each="change : ${changes}"]
+- [(${change})][/]
+[# th:unless="${excerpt.isEmpty()}"]
+[(${excerpt})]
+[/]
+[(${open})]: [(${link})]

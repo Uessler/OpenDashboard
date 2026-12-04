@@ -136,7 +136,7 @@ export interface paths {
         put?: never;
         /**
          * Create a task at the end of a column
-         * @description Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board.
+         * @description Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board. Hooks are saved atomically. Returns hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.
          */
         post: operations["createTask"];
         delete?: never;
@@ -184,6 +184,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/hooks/{hookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a hook as the task creator
+         * @description Returns hook.forbidden for other team members.
+         */
+        delete: operations["deleteHook"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a hook as the task creator
+         * @description Omitted fields are unchanged. Membership is checked only when recipientIds is provided. Returns hook.forbidden for other members or hook.version_conflict for a stale version. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.
+         */
+        patch: operations["updateHook"];
         trace?: never;
     };
     "/api/invitations/{token}": {
@@ -358,6 +382,30 @@ export interface paths {
         get: operations["listTaskHistory"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/hooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List hooks oldest first
+         * @description Only the task creator can list hooks (hook.forbidden).
+         */
+        get: operations["listHooks"];
+        put?: never;
+        /**
+         * Create a hook as the task creator
+         * @description Returns hook.forbidden for other members or hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.
+         */
+        post: operations["createHook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -686,6 +734,56 @@ export interface components {
             id: string;
             name: string;
         };
+        Hook: {
+            active: boolean;
+            /** @enum {string} */
+            channel: "EMAIL";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            recipients: components["schemas"]["HookRecipient"][];
+            /** Format: uuid */
+            targetStatusId: string | null;
+            /** Format: uuid */
+            taskId: string;
+            /** @enum {string} */
+            trigger: "STATUS_CHANGED_TO" | "ANY_CHANGE";
+            /** Format: int64 */
+            version: number;
+        };
+        HookInput: {
+            /**
+             * @default EMAIL
+             * @enum {string}
+             */
+            channel: "EMAIL";
+            recipientIds: string[];
+            /**
+             * Format: uuid
+             * @description Required for STATUS_CHANGED_TO. Ignored for ANY_CHANGE.
+             */
+            targetStatusId?: string | null;
+            /** @enum {string} */
+            trigger: "STATUS_CHANGED_TO" | "ANY_CHANGE";
+        };
+        HookPatchRequest: {
+            active?: boolean;
+            recipientIds?: string[];
+            /** Format: uuid */
+            targetStatusId?: string | null;
+            /** @enum {string} */
+            trigger?: "STATUS_CHANGED_TO" | "ANY_CHANGE";
+            /** Format: int64 */
+            version: number;
+        };
+        HookRecipient: {
+            avatarUrl: string | null;
+            isMember: boolean;
+            name: string;
+            /** Format: uuid */
+            userId: string;
+        };
         Invitation: {
             email: string;
             /** Format: date-time */
@@ -830,6 +928,7 @@ export interface components {
             description?: string | null;
             /** Format: date */
             dueDate?: string | null;
+            hooks?: components["schemas"]["HookInput"][];
             labelIds?: string[];
             /** Format: uuid */
             parentId?: string | null;
@@ -1312,6 +1411,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     deleteComment: {
@@ -1392,6 +1492,60 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteHook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hook deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateHook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HookPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hook"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     previewInvitation: {
@@ -1814,6 +1968,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listHooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hook"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createHook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HookInput"];
+            };
+        };
+        responses: {
+            /** @description Hook created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hook"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     moveTask: {

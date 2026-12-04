@@ -13,6 +13,7 @@ import dev.opendashboard.task.TaskChanged.Change;
 import dev.opendashboard.task.TaskCreated;
 import dev.opendashboard.task.TaskDeleted;
 import dev.opendashboard.task.TaskMoved;
+import dev.opendashboard.task.TaskNotificationSnapshot;
 import dev.opendashboard.task.TaskPriority;
 import dev.opendashboard.task.application.TaskHistory.Reference;
 import dev.opendashboard.task.application.port.in.TaskUseCases;
@@ -20,6 +21,7 @@ import dev.opendashboard.task.domain.Task;
 import dev.opendashboard.task.domain.TaskFilter;
 import dev.opendashboard.task.domain.port.out.TaskRepository;
 import dev.opendashboard.task.domain.port.out.TaskRepository.PositionedTask;
+import dev.opendashboard.task.domain.port.out.TaskRepository.TaskIdentity;
 import dev.opendashboard.task.domain.port.out.TaskRepository.TaskRow;
 import dev.opendashboard.team.TeamAccessPolicy;
 import org.springframework.context.ApplicationEventPublisher;
@@ -46,12 +48,15 @@ class TaskService implements TaskUseCases {
     private final BoardAccess boards;
     private final TaskAccess access;
     private final TaskHistory history;
+    private final TaskHookService hooks;
+    private final TaskNotificationSnapshots snapshots;
     private final TeamAccessPolicy teams;
     private final UserDirectory users;
     private final ApplicationEventPublisher events;
 
     TaskService(TaskRepository tasks, BoardAccess boards, TeamAccessPolicy teams, UserDirectory users,
-            ApplicationEventPublisher events, TaskAccess access, TaskHistory history) {
+            ApplicationEventPublisher events, TaskAccess access, TaskHistory history, TaskHookService hooks,
+            TaskNotificationSnapshots snapshots) {
         this.tasks = tasks;
         this.boards = boards;
         this.teams = teams;
@@ -59,6 +64,8 @@ class TaskService implements TaskUseCases {
         this.events = events;
         this.access = access;
         this.history = history;
+        this.hooks = hooks;
+        this.snapshots = snapshots;
     }
 
     @Override
@@ -85,6 +92,7 @@ class TaskService implements TaskUseCases {
                 command.title().strip(), command.description(), priority, command.assigneeId(), actor.value(),
                 command.dueDate(), position, now, now, 0, labelIds);
         tasks.addTask(task);
+        hooks.createInitialHooks(task, scope.teamId(), command.hooks());
         history.record(task.id(), actor, now, "created", null, null);
         events.publishEvent(new TaskCreated(task.id(), boardId, actor.value(), now));
         return view(task, labels);
@@ -143,15 +151,16 @@ class TaskService implements TaskUseCases {
             return view(existing, labels);
         }
         var saved = tasks.updateTask(updated, !labelIds.equals(existing.labelIds()));
-        history.recordChanges(saved, actor, changes, labels);
-        events.publishEvent(new TaskChanged(taskId, boardId, actor.value(), saved.updatedAt(), changes));
+        var recorded = history.recordChanges(saved, actor, changes, labels);
+        publishChange(saved, actor, scope, changes, null, recorded);
         return view(saved, labels);
     }
 
     @Override
     @Transactional
     public TaskView moveTask(UserId actor, UUID taskId, UUID statusId, UUID afterTaskId, UUID beforeTaskId) {
-        UUID boardId = access.lockTask(actor, taskId).boardId();
+        var locked = access.lockTask(actor, taskId);
+        UUID boardId = locked.boardId();
         var existing = task(taskId);
         if (!boards.orderedStatusIds(boardId).contains(statusId)) {
             throw invalidPosition();
@@ -177,13 +186,16 @@ class TaskService implements TaskUseCases {
                 saved.statusId(), existing.position(), saved.position()));
         var changes = changesBetween(existing, saved);
         var labels = labelsById(boardId);
-        if (!existing.statusId().equals(saved.statusId())) {
-            history.record(taskId, actor, saved.updatedAt(), "status",
-                    new Reference(existing.statusId(), boards.statusName(existing.statusId())),
-                    new Reference(saved.statusId(), boards.statusName(saved.statusId())));
-        }
         if (!changes.isEmpty()) {
-            events.publishEvent(new TaskChanged(taskId, boardId, actor.value(), saved.updatedAt(), changes));
+            UUID enteredStatusId = null;
+            List<TaskNotificationSnapshot.Change> recorded = List.of();
+            if (!existing.statusId().equals(saved.statusId())) {
+                enteredStatusId = saved.statusId();
+                recorded = List.of(history.recordChange(taskId, actor, saved.updatedAt(), "status",
+                        new Reference(existing.statusId(), boards.statusName(existing.statusId())),
+                        new Reference(saved.statusId(), boards.statusName(saved.statusId()))));
+            }
+            publishChange(saved, actor, locked.scope(), changes, enteredStatusId, recorded);
         }
         return view(saved, labels);
     }
@@ -205,6 +217,13 @@ class TaskService implements TaskUseCases {
             events.publishEvent(new TaskDeleted(childId, boardId, actor.value(), now));
         }
         events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), now));
+    }
+
+    private void publishChange(Task task, UserId actor, BoardAccess.Scope board, List<Change> changes,
+            UUID enteredStatusId, List<TaskNotificationSnapshot.Change> recorded) {
+        var snapshot = snapshots.capture(new TaskIdentity(task.number(), task.title()), board, actor);
+        events.publishEvent(new TaskChanged(UuidV7.generate(), task.id(), task.boardId(), actor.value(),
+                task.updatedAt(), changes, enteredStatusId, snapshot, recorded));
     }
 
     private String positionAt(List<PositionedTask> column, int index) {

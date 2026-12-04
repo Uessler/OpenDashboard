@@ -465,6 +465,51 @@
       "genericChange": "{{actor}} atualizou a tarefa"
     }
   },
+  "hooks": {
+    "sectionTitle": "Notificações",
+    "sectionHint": "Receba e-mails automáticos quando esta tarefa mudar.",
+    "addButton": "Adicionar notificação",
+    "removeDraftButton": "Remover notificação",
+    "empty": "Nenhuma notificação configurada ainda.",
+    "limitReached": "Limite de {{max}} notificações por tarefa atingido.",
+    "creatorOnlyNote": "Visível apenas para quem criou esta tarefa.",
+    "channelLabel": "Canal",
+    "channels": {
+      "EMAIL": "E-mail"
+    },
+    "triggerLabel": "Quando",
+    "triggers": {
+      "STATUS_CHANGED_TO": "Movida para o status…",
+      "ANY_CHANGE": "Qualquer mudança"
+    },
+    "summary": {
+      "statusChangedTo": "Quando movida para {{status}}",
+      "anyChange": "Em qualquer mudança na tarefa"
+    },
+    "targetStatusLabel": "Status de destino",
+    "targetStatusPlaceholder": "Selecionar status",
+    "recipientsLabel": "Destinatários",
+    "recipientsEmpty": "Nenhum membro disponível nesta equipe.",
+    "recipientSelf": "{{name}} (você)",
+    "formerMemberHint": "não está mais na equipe",
+    "formerMemberTag": "(não está mais na equipe)",
+    "formerMembersRemovedNote": "Destinatários que saíram da equipe foram desmarcados automaticamente.",
+    "statusActive": "Ativa",
+    "statusPaused": "Pausada",
+    "toggleActiveLabel": "Ativar ou pausar notificação: {{summary}}",
+    "editLabel": "Editar notificação: {{summary}}",
+    "deleteLabel": "Excluir notificação: {{summary}}",
+    "deleteDialogTitle": "Excluir notificação",
+    "deleteDialogDescription": "Tem certeza de que deseja excluir esta notificação? Nenhum e-mail futuro será enviado por ela.",
+    "deleteConfirm": "Excluir notificação",
+    "conflictTitle": "Notificação desatualizada",
+    "conflictReload": "Recarregar lista",
+    "validation": {
+      "targetStatusRequired": "Selecione o status de destino.",
+      "recipientsRequired": "Selecione pelo menos um destinatário.",
+      "recipientsMax": "Selecione no máximo {{max}} destinatários."
+    }
+  },
   "errors": {
     "unknown": "Ocorreu um erro inesperado. Tente novamente.",
     "network": "Não foi possível conectar ao servidor. Verifique sua conexão.",
@@ -536,6 +581,14 @@
         "too_large": "O arquivo excede o limite de 25 MB.",
         "empty": "Não é possível enviar um arquivo vazio.",
         "limit_reached": "Esta tarefa atingiu o limite máximo de 100 anexos."
+      },
+      "hook": {
+        "forbidden": "Apenas o criador da tarefa pode gerenciar as notificações dela.",
+        "target_status_required": "Selecione o status de destino para este gatilho.",
+        "invalid_status": "O status selecionado não pertence a este quadro.",
+        "recipient_not_member": "Todos os destinatários precisam ser membros ativos desta equipe.",
+        "limit_reached": "Esta tarefa atingiu o limite máximo de 10 notificações.",
+        "version_conflict": "Esta notificação foi alterada em outra sessão. A lista foi recarregada."
       }
     },
     "validation": {

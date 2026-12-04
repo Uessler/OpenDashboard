@@ -10,5 +10,5 @@ public interface BoardTaskChanges {
 
     void removingBoard(UserId actor, UUID boardId);
 
-    void removingLabel(UserId actor, UUID boardId, UUID labelId, List<Label> labels);
+    void removingLabel(UserId actor, UUID boardId, BoardAccess.Scope scope, UUID labelId, List<Label> labels);
 }
