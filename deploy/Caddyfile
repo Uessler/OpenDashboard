@@ -1,0 +1,24 @@
+# HTTPS automático (Let's Encrypt) para o domínio em APP_DOMAIN.
+# O Caddy manda X-Forwarded-For, X-Forwarded-Proto e X-Forwarded-Host, e o nginx do "web" repassa esses headers à API.
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy web:8080 {
+		# Tempo real (SSE): sem buffer e sem limite de duração na resposta.
+		flush_interval -1
+		transport http {
+			read_timeout 0
+		}
+	}
+
+	# Os anexos vão até 25 MB.
+	request_body {
+		max_size 26MB
+	}
+
+	header -Server
+}

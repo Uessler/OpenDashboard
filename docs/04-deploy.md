@@ -5,14 +5,14 @@ Este guia sobe o OpenDashboard em produção com Docker. A escolha de hospedagem
 ## Como as peças se encaixam
 
 ```
-navegador ──HTTPS──▶ proxy com TLS ──▶ web (nginx: SPA + proxy) ──▶ api (Spring Boot) ──▶ postgres
+navegador ──HTTPS──▶ caddy (TLS) ──▶ web (nginx: SPA + proxy) ──▶ api (Spring Boot) ──▶ postgres
                                                                         │
                                                                         ├──▶ SMTP
                                                                         └──▶ volume de anexos
 ```
 
 - **Mesma origem:** o navegador fala só com o `web`. O nginx serve a SPA e repassa `/api`, `/oauth2`, `/login/oauth2` e `/logout` para a `api`, com os headers `X-Forwarded-*`. Não existe CORS. A `api` não é publicada para fora.
-- **TLS:** fica num proxy na frente do `web`, que pode ser Caddy, Traefik ou o balanceador do provedor. Esse proxy precisa:
+- **TLS:** o `deploy/compose.prod.yml` já traz um **Caddy**, que pega e renova o certificado do Let's Encrypt sozinho para o `APP_DOMAIN`. Só ele publica portas (80 e 443). Se você trocar o Caddy por outro proxy (Traefik ou o balanceador do provedor), esse proxy precisa:
   - repassar `X-Forwarded-Proto` e `X-Forwarded-Host`;
   - não fazer buffer de `text/event-stream` (o tempo real usa SSE, ADR 0003);
   - aceitar conexões longas, de 30 min ou mais.
@@ -49,7 +49,11 @@ O perfil `dev` e o dev-login **não** podem estar ativos em produção. Um teste
 
 ## Google OAuth
 
-No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), crie uma credencial "Aplicativo da Web" com:
+1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto.
+2. Em *APIs e serviços → Tela de consentimento OAuth* (ou *Google Auth Platform*), configure o app como **Externo**, com nome, e-mail de suporte e o domínio autorizado. Os escopos que usamos (`openid`, `email` e `profile`) não exigem verificação do Google.
+   - No modo **Testing**, só os e-mails cadastrados como testadores entram, até 100 pessoas.
+   - Para qualquer conta Google entrar, clique em **Publicar app**.
+3. Em *Credenciais*, crie um **ID do cliente OAuth** do tipo "Aplicativo da Web", com:
 - **Origem JavaScript autorizada:** `APP_BASE_URL`;
 - **URI de redirecionamento autorizado:** `APP_BASE_URL` + `/login/oauth2/code/google`.
 
@@ -57,15 +61,61 @@ O Spring monta esse redirect a partir dos headers `X-Forwarded-*` (`server.forwa
 
 ## Exemplo com Docker Compose (uma máquina)
 
-Os arquivos ficam em `deploy/`:
+Os arquivos ficam em `deploy/`: `compose.prod.yml`, `Caddyfile`, `.env.prod.example` e `backup.sh`. As imagens são construídas na própria máquina, em x86_64 ou ARM64.
 
 ```bash
 cp deploy/.env.prod.example deploy/.env.prod     # preencha; o .env.prod não vai para o git
 docker compose -f deploy/compose.prod.yml --env-file deploy/.env.prod up -d --build
-docker compose -f deploy/compose.prod.yml --env-file deploy/.env.prod ps   # api e postgres "healthy"
+docker compose -f deploy/compose.prod.yml --env-file deploy/.env.prod ps   # api, web e postgres "healthy"
 ```
 
-As migrations do Flyway rodam sozinhas quando a API sobe. O schema nunca é alterado à mão.
+- O DNS do `APP_DOMAIN` precisa apontar para a máquina **antes** de subir. Senão, o Caddy não consegue o certificado e tenta de novo depois.
+- As migrations do Flyway rodam sozinhas quando a API sobe. O schema nunca é alterado à mão.
+- **Para atualizar:** `git pull` e o mesmo `up -d --build`.
+
+## Passo a passo: Oracle Cloud (ARM, Always Free)
+
+Os limites do Always Free mudam. Em 2026, vários relatos falam em **2 OCPUs e 12 GB de RAM** no total para as VMs Ampere A1. Confira o valor atual no console antes de criar a máquina. O OpenDashboard roda com folga em **1 OCPU e 6 GB**.
+
+1. **Conta:** crie a conta em https://www.oracle.com/cloud/free/. A Oracle pede cartão para verificação. Escolha uma *home region* próxima, como São Paulo ou Vinhedo. Ela não muda depois.
+2. **Máquina:** em *Compute → Instances → Create instance*:
+   - imagem **Ubuntu 24.04** (aarch64) e shape **VM.Standard.A1.Flex**, com 1 ou 2 OCPUs e 6 a 12 GB de RAM, dentro do limite gratuito;
+   - na rede, deixe criar a VCN com sub-rede pública e IP público;
+   - adicione a sua chave SSH pública (`~/.ssh/id_ed25519.pub`).
+
+   Se aparecer *Out of capacity*, tente outro *availability domain* ou um shape menor, ou tente de novo mais tarde.
+3. **Firewall da Oracle:** em *Networking → Virtual cloud networks → (sua VCN) → Security Lists → Default*, adicione regras de entrada TCP **80** e **443**, e UDP 443 (opcional, para HTTP/3), com origem `0.0.0.0/0`. **Não** abra 5432, 8080 nem 8025.
+4. **Firewall do Ubuntu da Oracle:** a imagem vem com `iptables` bloqueando tudo, menos o SSH. Na VM, rode:
+   ```bash
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   sudo iptables -I INPUT 6 -m state --state NEW -p udp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+5. **DNS:** no painel do seu domínio, crie um registro **A** do subdomínio (por exemplo, `tarefas`) apontando para o IP público da VM. Confira com `dig +short tarefas.seudominio.com`.
+6. **Docker:**
+   ```bash
+   ssh ubuntu@<ip-da-vm>
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker ubuntu && exit     # entre de novo para valer o grupo
+   ```
+7. **Código e configuração:**
+   ```bash
+   git clone https://github.com/Uessler/OpenDashboard.git && cd OpenDashboard
+   cp deploy/.env.prod.example deploy/.env.prod && chmod 600 deploy/.env.prod
+   nano deploy/.env.prod
+   ```
+   - Preencha o domínio e o e-mail do Let's Encrypt.
+   - Gere senhas novas com `openssl rand -base64 32` e `openssl rand -base64 48`.
+   - Preencha as credenciais do Google (seção abaixo) e o SMTP.
+8. **Subir:** rode o `up -d --build` da seção anterior. O primeiro build na ARM leva alguns minutos, por causa do Gradle e do pnpm. Depois, abra `https://<APP_DOMAIN>`.
+9. **Backup diário:** rode `crontab -e` e adicione:
+   ```
+   30 3 * * * /home/ubuntu/OpenDashboard/deploy/backup.sh >> /home/ubuntu/backup.log 2>&1
+   ```
+   O backup fica na própria VM. Copie de tempos em tempos para fora dela, com `scp` ou rclone para um storage.
+
+**Atenção às regras do Always Free:** a política da Oracle prevê recuperar instâncias gratuitas **ociosas**, com CPU, rede e memória baixas por 7 dias. Um sistema com pouco uso pode cair nessa regra. Confira a política atual na documentação da Oracle. Contas *Pay As You Go* não têm essa recuperação, mas aí o uso acima do limite gratuito é cobrado. Mantenha o backup em dia.
 
 ## Saúde e logs
 
@@ -85,7 +135,17 @@ O que precisa de backup:
 2. **Volume de anexos** (`/data/attachments`): copie no mesmo horário do dump. A chave de cada arquivo é `tasks/{taskId}/{attachmentId}`. Um anexo cujo arquivo sumiu responde 404 no download, sem quebrar a tarefa.
 3. **Segredos:** `INVITATION_TOKEN_SECRET` e as credenciais do Google, guardados fora do servidor.
 
+O `deploy/backup.sh` faz os itens 1 e 2: grava `db-<data>.dump` e `attachments-<data>.tar.gz` e apaga os arquivos com mais de 14 dias (`KEEP_DAYS`).
+
 Para restaurar, a ordem é: Postgres, depois os anexos, e por fim a API, com a mesma versão de imagem ou uma mais nova.
+
+```bash
+C="docker compose -f deploy/compose.prod.yml --env-file deploy/.env.prod"
+$C stop api
+$C exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < db-<data>.dump
+$C run --rm --no-deps -T --entrypoint sh api -c 'rm -rf /data/attachments/* && tar -C /data -xzf -' < attachments-<data>.tar.gz
+$C start api
+```
 
 ## Retenção automática
 
@@ -101,14 +161,13 @@ Para restaurar, a ordem é: Postgres, depois os anexos, e por fim a API, com a m
 - [ ] Todas as variáveis obrigatórias preenchidas, e o `deploy/.env.prod` fora do git.
 - [ ] `INVITATION_TOKEN_SECRET` novo, gerado só para produção.
 - [ ] Redirect do Google cadastrado com a URL pública exata.
-- [ ] Proxy com TLS repassando `X-Forwarded-*`, sem buffer de SSE e com timeout de pelo menos 30 min.
-- [ ] Limite de upload do proxy de pelo menos 26 MB (os anexos vão até 25 MB).
+- [ ] DNS do `APP_DOMAIN` apontando para a máquina, e só as portas 80 e 443 abertas (firewall do provedor e da máquina).
 - [ ] SMTP testado: um convite enviado chega na caixa de entrada.
-- [ ] Backup do Postgres e do volume de anexos agendado, e uma restauração testada.
+- [ ] `deploy/backup.sh` agendado no cron, com uma cópia fora da máquina e uma restauração testada.
 - [ ] `readiness` em `UP` e a run da CI do commit implantado verde.
 
 ## Pendente com o usuário
 
-- **Hospedagem:** uma VM com o compose acima, ou um PaaS de containers com Postgres gerenciado.
+- **Hospedagem:** a primeira tentativa é a Oracle Cloud ARM (Always Free), pelo passo a passo acima. O plano B é uma VM pequena paga, como a Hetzner, com o mesmo compose.
 - **Provedor de e-mail:** qualquer SMTP com autenticação e STARTTLS.
 - **Anexos:** o volume local atende uma instância. Para várias instâncias ou para não depender do disco, o caminho é um adapter de `FileStorage` para um storage de objetos (S3 ou compatível), sem mudar os casos de uso.

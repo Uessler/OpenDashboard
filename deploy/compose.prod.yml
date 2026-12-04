@@ -1,15 +1,31 @@
-# Exemplo de produção com uma máquina só. Veja docs/04-deploy.md.
+# Produção numa máquina só (x86_64 ou ARM64). Veja docs/04-deploy.md.
 # Uso: cp deploy/.env.prod.example deploy/.env.prod, preencha e rode
 #   docker compose -f deploy/compose.prod.yml --env-file deploy/.env.prod up -d --build
-# Coloque um proxy com TLS (Caddy, Traefik, o balanceador do provedor...) na frente da porta do "web".
+# O Caddy publica as portas 80 e 443 e pega o certificado HTTPS sozinho. Os outros serviços ficam só na rede interna.
 
 services:
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
   web:
     build: ../frontend
     environment:
       API_UPSTREAM: http://api:8080
-    ports:
-      - "${WEB_PORT:-8080}:8080"
     depends_on:
       api:
         condition: service_healthy
@@ -19,13 +35,14 @@ services:
     build: ../backend
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       DB_USER: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       INVITATION_TOKEN_SECRET: ${INVITATION_TOKEN_SECRET}
-      APP_BASE_URL: ${APP_BASE_URL}
+      APP_BASE_URL: https://${APP_DOMAIN}
       MAIL_FROM: ${MAIL_FROM}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
@@ -40,7 +57,6 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
-    # Sem "ports": a API só é acessível pelo "web", na mesma origem da SPA.
 
   postgres:
     image: postgres:17-alpine
@@ -60,3 +76,5 @@ services:
 volumes:
   pgdata:
   attachments:
+  caddy_data:
+  caddy_config:
