@@ -52,7 +52,7 @@ cd frontend && pnpm gen:api       # regenera src/shared/api/schema.d.ts a partir
 - **409:** conflito de versão, porque toda entidade editável tem `version` (`@Version`). O cliente manda a `version` que leu e recebe 409 se outra pessoa já tiver salvo antes.
 - **Erros:** sempre `application/problem+json` (RFC 9457). Erro de validação vem com `errors: [{field, code, message}]`.
 - **JSON:** campos em camelCase. Ids em UUID (v7, gerados no backend). Datas em ISO-8601 UTC (`Instant`); prazo (`dueDate`) em `LocalDate`.
-- **Ordenação:** `position` é uma string de *fractional index* calculada pelo **backend**. Para mover, o cliente envia `{statusId, beforeTaskId?, afterTaskId?}`.
+- **Ordenação:** `position` é uma string de *fractional index* calculada pelo **backend**. Para mover, o cliente envia `{statusId, afterTaskId?, beforeTaskId?}`, em que `afterTaskId` é o card logo acima do destino e `beforeTaskId` o card logo abaixo.
 - **Dev-login:** só nos perfis `dev` e `test`. `POST /api/dev/login {email, name}` cria a sessão sem o Google. Não existe em produção, e um teste garante isso.
 
 ## Backend (`backend/`)

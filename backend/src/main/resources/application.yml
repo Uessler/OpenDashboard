@@ -3,6 +3,10 @@ spring:
     import: optional:file:../.env[.properties],optional:file:./.env[.properties]
   application:
     name: OpenDashboard
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
   messages:
     fallback-to-system-locale: false
   datasource:

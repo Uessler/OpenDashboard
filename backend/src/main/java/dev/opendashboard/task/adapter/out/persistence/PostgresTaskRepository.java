@@ -1,0 +1,194 @@
+package dev.opendashboard.task.adapter.out.persistence;
+
+import dev.opendashboard.task.TaskPriority;
+import dev.opendashboard.task.domain.Task;
+import dev.opendashboard.task.domain.TaskFilter;
+import dev.opendashboard.task.domain.port.out.TaskRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+class PostgresTaskRepository implements TaskRepository {
+
+    private final JdbcClient database;
+
+    @PersistenceContext
+    private EntityManager entities;
+
+    PostgresTaskRepository(JdbcClient database) {
+        this.database = database;
+    }
+
+    @Override
+    public Optional<UUID> findBoardId(UUID taskId) {
+        return entities.createQuery("select boardId from TaskEntity where id = :id", UUID.class)
+                .setParameter("id", taskId).getResultList().stream().findFirst();
+    }
+
+    @Override
+    public Optional<Task> findTask(UUID taskId) {
+        return Optional.ofNullable(entities.find(TaskEntity.class, taskId)).map(task -> task.toDomain(labelIds(taskId)));
+    }
+
+    @Override
+    public List<UUID> findTaskIds(UUID boardId) {
+        return database.sql("SELECT id FROM tasks WHERE board_id = :board ORDER BY number")
+                .param("board", boardId).query(UUID.class).list();
+    }
+
+    @Override
+    public List<Task> findTasks(UUID boardId, TaskFilter filter) {
+        var sql = new StringBuilder("""
+                SELECT task.*, ARRAY(
+                    SELECT assignment.label_id FROM task_labels assignment
+                    WHERE assignment.task_id = task.id ORDER BY assignment.label_id
+                ) AS label_ids
+                FROM tasks task JOIN board_statuses status ON status.id = task.status_id
+                WHERE task.board_id = :board
+                """);
+        var parameters = new LinkedHashMap<String, Object>();
+        parameters.put("board", boardId);
+        if (!filter.statuses().isEmpty()) {
+            sql.append(" AND task.status_id IN (:statuses)");
+            parameters.put("statuses", filter.statuses());
+        }
+        if (filter.assignee() != null) {
+            sql.append(" AND task.assignee_id = :assignee");
+            parameters.put("assignee", filter.assignee());
+        } else if (filter.unassigned()) {
+            sql.append(" AND task.assignee_id IS NULL");
+        }
+        if (!filter.priorities().isEmpty()) {
+            sql.append(" AND task.priority IN (:priorities)");
+            parameters.put("priorities", filter.priorities().stream().map(TaskPriority::name).toList());
+        }
+        if (!filter.labels().isEmpty()) {
+            sql.append("""
+                     AND EXISTS (
+                         SELECT 1 FROM task_labels assignment WHERE assignment.task_id = task.id
+                             AND assignment.label_id IN (:labels)
+                     )
+                    """);
+            parameters.put("labels", filter.labels());
+        }
+        if (filter.dueBy() != null) {
+            sql.append(" AND task.due_date <= :dueBy");
+            parameters.put("dueBy", filter.dueBy());
+        }
+        if (filter.query() != null && !filter.query().isBlank()) {
+            sql.append("""
+                     AND (strpos(lower(task.title), lower(:query)) > 0
+                          OR strpos(lower(coalesce(task.description, '')), lower(:query)) > 0)
+                    """);
+            parameters.put("query", filter.query().strip());
+        }
+        sql.append(" ORDER BY status.position, task.position");
+        return database.sql(sql.toString()).params(parameters).query((row, index) -> task(row)).list();
+    }
+
+    @Override
+    public Optional<String> lastPosition(UUID statusId) {
+        return database.sql("SELECT position FROM tasks WHERE status_id = :status ORDER BY position DESC LIMIT 1")
+                .param("status", statusId).query(String.class).optional();
+    }
+
+    @Override
+    public List<PositionedTask> column(UUID statusId) {
+        return database.sql("SELECT id, position FROM tasks WHERE status_id = :status ORDER BY position")
+                .param("status", statusId).query((row, index) -> new PositionedTask(
+                        row.getObject("id", UUID.class), row.getString("position"))).list();
+    }
+
+    @Override
+    public void addTask(Task task) {
+        entities.persist(new TaskEntity(task));
+        if (!task.labelIds().isEmpty()) {
+            entities.flush();
+            insertLabels(task);
+        }
+    }
+
+    @Override
+    public Task updateTask(Task task, boolean replaceLabels) {
+        var entity = entities.find(TaskEntity.class, task.id());
+        entity.update(task);
+        entities.flush();
+        if (replaceLabels) {
+            database.sql("DELETE FROM task_labels WHERE task_id = :id").param("id", task.id()).update();
+            insertLabels(task);
+        }
+        return entity.toDomain(task.labelIds());
+    }
+
+    @Override
+    public void updatePositions(List<PositionedTask> positions) {
+        for (var placement : positions) {
+            entities.find(TaskEntity.class, placement.id()).moveToPosition(placement.position());
+        }
+    }
+
+    @Override
+    public void deleteTask(UUID taskId) {
+        entities.remove(entities.find(TaskEntity.class, taskId));
+    }
+
+    @Override
+    public List<LabelRemoval> versionTasksLosingLabel(UUID boardId, UUID labelId) {
+        return database.sql("""
+                UPDATE tasks AS task SET version = version + 1,
+                    updated_at = greatest(updated_at + INTERVAL '1 microsecond', CURRENT_TIMESTAMP)
+                WHERE task.board_id = :board AND EXISTS (
+                    SELECT 1 FROM task_labels WHERE task_id = task.id AND label_id = :label
+                )
+                RETURNING task.id, task.updated_at, ARRAY(
+                    SELECT label_id FROM task_labels WHERE task_id = task.id ORDER BY label_id
+                ) AS label_ids
+                """).param("board", boardId).param("label", labelId).query((row, index) -> new LabelRemoval(
+                        row.getObject("id", UUID.class), row.getObject("updated_at", OffsetDateTime.class).toInstant(),
+                        readLabelIds(row)))
+                .list();
+    }
+
+    private void insertLabels(Task task) {
+        for (UUID labelId : task.labelIds()) {
+            database.sql("INSERT INTO task_labels (board_id, task_id, label_id) VALUES (:board, :task, :label)")
+                    .param("board", task.boardId()).param("task", task.id()).param("label", labelId).update();
+        }
+    }
+
+    private List<UUID> labelIds(UUID taskId) {
+        return database.sql("SELECT label_id FROM task_labels WHERE task_id = :task ORDER BY label_id")
+                .param("task", taskId).query(UUID.class).list();
+    }
+
+    private static Task task(ResultSet row) throws SQLException {
+        return new Task(row.getObject("id", UUID.class), row.getObject("board_id", UUID.class),
+                row.getLong("number"), row.getObject("status_id", UUID.class), row.getString("title"),
+                row.getString("description"), TaskPriority.valueOf(row.getString("priority")),
+                row.getObject("assignee_id", UUID.class), row.getObject("creator_id", UUID.class),
+                row.getObject("due_date", LocalDate.class), row.getString("position"),
+                row.getObject("created_at", OffsetDateTime.class).toInstant(),
+                row.getObject("updated_at", OffsetDateTime.class).toInstant(), row.getLong("version"), readLabelIds(row));
+    }
+
+    private static List<UUID> readLabelIds(ResultSet row) throws SQLException {
+        var labels = row.getArray("label_ids");
+        try {
+            return Arrays.stream((UUID[]) labels.getArray()).toList();
+        } finally {
+            labels.free();
+        }
+    }
+}

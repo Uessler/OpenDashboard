@@ -223,10 +223,11 @@ class TeamIntegrationTest extends PostgresIntegrationTest {
         assertThat(invitation.has("token")).isFalse();
 
         var mail = awaitMail(invitee.email(), null);
-        assertThat(mail.subject()).isEqualTo("Convite de equipe no OpenDashboard");
+        assertThat(mail.subject()).isEqualTo("Convite no OpenDashboard: Produto <Beta> & Dados");
         assertThat(mail.html()).contains("mail-inviter convidou você", "Produto &lt;Beta&gt; &amp; Dados",
                 "Aceitar convite");
         assertThat(mail.html()).doesNotContain("Produto <Beta>");
+        assertThat(mail.text()).contains("Produto <Beta> & Dados", "Papel: Administrador", "Expira em", "UTC", mail.token());
         assertThat(body(owner.get(team + "/invitations"), 200)).containsExactly(invitation);
 
         String token = mail.token();
@@ -270,7 +271,7 @@ class TeamIntegrationTest extends PostgresIntegrationTest {
 
         var first = invite(owner, team, invitee.email(), "MEMBER");
         var firstMail = awaitMail(invitee.email(), null);
-        assertThat(firstMail.subject()).isEqualTo("OpenDashboard team invitation");
+        assertThat(firstMail.subject()).isEqualTo("OpenDashboard invitation: Invitations");
         assertThat(firstMail.html()).contains("Accept invitation");
         var replacement = invite(owner, team, " INVALID-Recipient@EXAMPLE.test ", "ADMIN");
         var replacementMail = awaitMail(invitee.email(), firstMail.token());
@@ -424,7 +425,7 @@ class TeamIntegrationTest extends PostgresIntegrationTest {
                 return null;
             }
             assertThat(message.path("To").get(0).path("Address").asString()).isEqualTo(email);
-            return new Mail(message.path("Subject").asString(), html, token);
+            return new Mail(message.path("Subject").asString(), html, message.path("Text").asString(), token);
         }, Objects::nonNull);
     }
 
@@ -434,7 +435,7 @@ class TeamIntegrationTest extends PostgresIntegrationTest {
                 HttpResponse.BodyHandlers.ofString()), 200);
     }
 
-    private record Mail(String subject, String html, String token) {
+    private record Mail(String subject, String html, String text, String token) {
     }
 
     private final class Browser {

@@ -3,7 +3,6 @@ package dev.opendashboard.team.application;
 import dev.opendashboard.identity.UserId;
 import dev.opendashboard.team.TeamAccessPolicy;
 import dev.opendashboard.team.TeamRole;
-import dev.opendashboard.team.domain.TeamMember;
 import dev.opendashboard.team.domain.port.out.TeamRepository;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +19,7 @@ class MembershipAccessPolicy implements TeamAccessPolicy {
 
     @Override
     public TeamRole requireMember(UUID teamId, UserId actor) {
-        return teams.findMember(teamId, actor.value()).map(TeamMember::role).orElseThrow(TeamErrors::notFound);
+        return teams.findMemberRole(teamId, actor.value()).orElseThrow(TeamErrors::notFound);
     }
 
     void requireManager(UUID teamId, UserId actor) {

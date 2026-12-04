@@ -18,6 +18,4 @@ public interface UserRepository {
     Optional<User> updateLocale(UUID id, String locale);
 
     List<User> findByIds(Collection<UUID> ids);
-
-    boolean existsByIdsAndEmail(Collection<UUID> ids, String email);
 }

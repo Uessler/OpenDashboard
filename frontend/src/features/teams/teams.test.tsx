@@ -118,6 +118,9 @@ describe('Phase 1: teams, members, and invitations', () => {
         teams.push(created);
         return jsonResponse(created, 201);
       }
+      if (url.endsWith('/boards') && method === 'GET') {
+        return jsonResponse([]);
+      }
       if (url.startsWith('/api/teams/') && method === 'GET') {
         const id = url.split('/')[3];
         const found = teams.find((t) => t.id === id);
@@ -193,6 +196,9 @@ describe('Phase 1: teams, members, and invitations', () => {
       if (url === '/api/me') return jsonResponse(OWNER_USER);
       if (url === '/api/teams') return jsonResponse([TEAM_ALPHA]);
       if (url === `/api/teams/${TEAM_ALPHA.id}`) return jsonResponse(TEAM_ALPHA);
+      if (url === `/api/teams/${TEAM_ALPHA.id}/boards` && method === 'GET') {
+        return jsonResponse([]);
+      }
       if (url === `/api/teams/${TEAM_ALPHA.id}/members` && method === 'GET') {
         return jsonResponse(members);
       }
@@ -294,6 +300,7 @@ describe('Phase 1: teams, members, and invitations', () => {
       if (url === '/api/me') return jsonResponse(MEMBER_USER);
       if (url === '/api/teams') return jsonResponse([TEAM_BETA]);
       if (url === `/api/teams/${TEAM_BETA.id}`) return jsonResponse(TEAM_BETA);
+      if (url === `/api/teams/${TEAM_BETA.id}/boards`) return jsonResponse([]);
       if (url === `/api/teams/${TEAM_BETA.id}/members`) {
         return jsonResponse([
           {
@@ -371,6 +378,9 @@ describe('Phase 1: teams, members, and invitations', () => {
       if (url === '/api/teams' && method === 'GET') {
         return jsonResponse([invitedTeam]);
       }
+      if (url === `/api/teams/${invitedTeam.id}/boards` && method === 'GET') {
+        return jsonResponse([]);
+      }
       if (url === `/api/teams/${invitedTeam.id}` && method === 'GET') {
         return jsonResponse(invitedTeam);
       }
@@ -445,6 +455,7 @@ describe('Phase 1: teams, members, and invitations', () => {
       if (url === '/api/me') return jsonResponse(MEMBER_USER);
       if (url === '/api/teams') return jsonResponse([adminTeam]);
       if (url === `/api/teams/${adminTeam.id}`) return jsonResponse(adminTeam);
+      if (url === `/api/teams/${adminTeam.id}/boards`) return jsonResponse([]);
       if (url === `/api/teams/${adminTeam.id}/members`) {
         return jsonResponse([
           {
@@ -558,6 +569,9 @@ describe('Phase 1: teams, members, and invitations', () => {
         }
         return jsonResponse(TEAM_BETA);
       }
+      if (url === `/api/teams/${TEAM_BETA.id}/boards` && method === 'GET') {
+        return jsonResponse([]);
+      }
       if (url === `/api/teams/${TEAM_BETA.id}/members` && method === 'GET') {
         if (leftTeam) {
           postLeaveTeamGetCount += 1;
@@ -588,6 +602,9 @@ describe('Phase 1: teams, members, and invitations', () => {
       ) {
         leftTeam = true;
         return new Response(null, { status: 204 });
+      }
+      if (url === '/api/teams/foreign-team/boards' && method === 'GET') {
+        return jsonResponse({ code: 'resource.not_found', status: 404 }, 404);
       }
       if (url === '/api/teams/foreign-team' && method === 'GET') {
         return jsonResponse({ code: 'resource.not_found', status: 404 }, 404);

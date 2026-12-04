@@ -8,6 +8,492 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/boards/{boardId}" : {
+      "delete" : {
+        "operationId" : "deleteBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Resource deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Delete a board",
+        "tags" : [ "board-controller" ]
+      },
+      "get" : {
+        "operationId" : "getBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Board"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read a board",
+        "tags" : [ "board-controller" ]
+      },
+      "patch" : {
+        "description" : "An omitted field stays unchanged. A null description clears it.",
+        "operationId" : "updateBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BoardPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Board"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Update a board",
+        "tags" : [ "board-controller" ]
+      }
+    },
+    "/api/boards/{boardId}/labels" : {
+      "get" : {
+        "operationId" : "listLabels",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Label"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List a board's labels",
+        "tags" : [ "board-controller" ]
+      },
+      "post" : {
+        "description" : "Duplicate names return label.duplicate_name.",
+        "operationId" : "createLabel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LabelCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Label"
+                }
+              }
+            },
+            "description" : "Resource created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Create a label",
+        "tags" : [ "board-controller" ]
+      }
+    },
+    "/api/boards/{boardId}/status-order" : {
+      "put" : {
+        "description" : "The request must contain every status exactly once, otherwise returns status.order_mismatch.",
+        "operationId" : "reorderStatuses",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StatusOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Status"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Reorder all statuses on a board",
+        "tags" : [ "board-controller" ]
+      }
+    },
+    "/api/boards/{boardId}/statuses" : {
+      "post" : {
+        "operationId" : "createStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StatusCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Status"
+                }
+              }
+            },
+            "description" : "Resource created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Add a status at the end of the board",
+        "tags" : [ "board-controller" ]
+      }
+    },
+    "/api/boards/{boardId}/tasks" : {
+      "get" : {
+        "description" : "Values within status, priority and label are ORed. Different filters are ANDed. Assignee accepts a UUID, me or none.",
+        "operationId" : "listTasks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "assignee",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "priority",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "LOW", "MEDIUM", "HIGH", "URGENT" ]
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "label",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }, {
+          "description" : "Inclusive ISO date (YYYY-MM-DD). Excludes tasks without a due date.",
+          "in" : "query",
+          "name" : "dueBy",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TaskSummary"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List and filter a board's tasks",
+        "tags" : [ "task-controller" ]
+      },
+      "post" : {
+        "description" : "Returns task.assignee_not_member or task.label_not_in_board for invalid references.",
+        "operationId" : "createTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TaskCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Task"
+                }
+              }
+            },
+            "description" : "Resource created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Create a task at the end of a column",
+        "tags" : [ "task-controller" ]
+      }
+    },
     "/api/dev/login" : {
       "post" : {
         "description" : "Available only in the dev and test Spring profiles.",
@@ -134,6 +620,96 @@
         "tags" : [ "invitation-controller" ]
       }
     },
+    "/api/labels/{id}" : {
+      "delete" : {
+        "operationId" : "deleteLabel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Resource deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Delete a label and remove it from tasks",
+        "tags" : [ "board-controller" ]
+      },
+      "patch" : {
+        "description" : "Duplicate names return label.duplicate_name.",
+        "operationId" : "updateLabel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LabelPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Label"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Update a label",
+        "tags" : [ "board-controller" ]
+      }
+    },
     "/api/me" : {
       "get" : {
         "operationId" : "getCurrentUser",
@@ -200,6 +776,279 @@
         } ],
         "summary" : "Update the current user's language",
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/statuses/{statusId}" : {
+      "delete" : {
+        "description" : "Returns status.not_empty if tasks remain or board.last_status if it is the last status.",
+        "operationId" : "deleteStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "statusId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Resource deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Delete an empty status",
+        "tags" : [ "board-controller" ]
+      },
+      "patch" : {
+        "operationId" : "updateStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "statusId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StatusPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Status"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Update a status",
+        "tags" : [ "board-controller" ]
+      }
+    },
+    "/api/tasks/{taskId}" : {
+      "delete" : {
+        "operationId" : "deleteTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Resource deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Delete a task",
+        "tags" : [ "task-controller" ]
+      },
+      "get" : {
+        "operationId" : "getTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Task"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Read a task",
+        "tags" : [ "task-controller" ]
+      },
+      "patch" : {
+        "description" : "Omitted fields are unchanged. Null clears description, assigneeId or dueDate. labelIds replaces the full set. A stale version returns task.version_conflict.",
+        "operationId" : "updateTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TaskPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Task"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Update a task",
+        "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{taskId}/move" : {
+      "post" : {
+        "description" : "The neighbors must bound a single position in the destination column, otherwise returns task.invalid_position.",
+        "operationId" : "moveTask",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MoveTaskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Task"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Move a task",
+        "tags" : [ "task-controller" ]
       }
     },
     "/api/teams" : {
@@ -653,6 +1502,98 @@
         "tags" : [ "team-controller" ]
       }
     },
+    "/api/teams/{teamId}/boards" : {
+      "get" : {
+        "operationId" : "listBoards",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BoardSummary"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List a team's boards",
+        "tags" : [ "board-controller" ]
+      },
+      "post" : {
+        "operationId" : "createBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BoardCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Board"
+                }
+              }
+            },
+            "description" : "Resource created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Create a board",
+        "tags" : [ "board-controller" ]
+      }
+    },
     "/logout" : {
       "post" : {
         "operationId" : "logout",
@@ -746,6 +1687,7 @@
     },
     "schemas" : {
       "ApiProblem" : {
+        "required" : [ "code" ],
         "type" : "object",
         "properties" : {
           "code" : {
@@ -775,10 +1717,115 @@
             "type" : "string",
             "format" : "uri"
           }
-        },
-        "required" : [ "code" ]
+        }
+      },
+      "Board" : {
+        "required" : [ "createdAt", "description", "id", "labels", "name", "statuses", "teamId", "updatedAt", "version" ],
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "description" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Label"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "statuses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Status"
+            }
+          },
+          "teamId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "BoardCreateRequest" : {
+        "required" : [ "name" ],
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "maxLength" : 20000,
+            "minLength" : 0,
+            "type" : "string",
+            "nullable" : true
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "BoardPatchRequest" : {
+        "required" : [ "version" ],
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "maxLength" : 20000,
+            "minLength" : 0,
+            "type" : "string",
+            "nullable" : true
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 1,
+            "pattern" : "\\s*\\S[\\s\\S]*",
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "BoardSummary" : {
+        "required" : [ "id", "name", "taskCount", "updatedAt" ],
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "taskCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "CreateInvitationRequest" : {
+        "required" : [ "email", "role" ],
         "type" : "object",
         "properties" : {
           "email" : {
@@ -791,10 +1838,10 @@
             "type" : "string",
             "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
           }
-        },
-        "required" : [ "email", "role" ]
+        }
       },
       "CurrentUserResponse" : {
+        "required" : [ "avatarUrl", "email", "id", "locale", "name" ],
         "type" : "object",
         "properties" : {
           "avatarUrl" : {
@@ -814,10 +1861,10 @@
           "name" : {
             "type" : "string"
           }
-        },
-        "required" : [ "avatarUrl", "email", "id", "locale", "name" ]
+        }
       },
       "DevLoginRequest" : {
+        "required" : [ "email", "name" ],
         "type" : "object",
         "properties" : {
           "email" : {
@@ -831,8 +1878,7 @@
             "minLength" : 0,
             "type" : "string"
           }
-        },
-        "required" : [ "email", "name" ]
+        }
       },
       "FieldError" : {
         "type" : "object",
@@ -849,6 +1895,7 @@
         }
       },
       "Invitation" : {
+        "required" : [ "email", "expiresAt", "id", "invitedBy", "role", "status" ],
         "type" : "object",
         "properties" : {
           "email" : {
@@ -874,10 +1921,10 @@
             "type" : "string",
             "enum" : [ "PENDING", "ACCEPTED", "REVOKED" ]
           }
-        },
-        "required" : [ "email", "expiresAt", "id", "invitedBy", "role", "status" ]
+        }
       },
       "InvitationPreview" : {
+        "required" : [ "email", "expiresAt", "invitedByName", "role", "status", "teamName" ],
         "type" : "object",
         "properties" : {
           "email" : {
@@ -901,10 +1948,59 @@
           "teamName" : {
             "type" : "string"
           }
-        },
-        "required" : [ "email", "expiresAt", "invitedByName", "role", "status", "teamName" ]
+        }
+      },
+      "Label" : {
+        "required" : [ "color", "id", "name" ],
+        "type" : "object",
+        "properties" : {
+          "color" : {
+            "type" : "string",
+            "enum" : [ "gray", "red", "orange", "yellow", "green", "teal", "blue", "indigo", "purple", "pink" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LabelCreateRequest" : {
+        "required" : [ "color", "name" ],
+        "type" : "object",
+        "properties" : {
+          "color" : {
+            "pattern" : "gray|red|orange|yellow|green|teal|blue|indigo|purple|pink",
+            "type" : "string",
+            "enum" : [ "gray", "red", "orange", "yellow", "green", "teal", "blue", "indigo", "purple", "pink" ]
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "LabelPatchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "color" : {
+            "pattern" : "gray|red|orange|yellow|green|teal|blue|indigo|purple|pink",
+            "type" : "string",
+            "enum" : [ "gray", "red", "orange", "yellow", "green", "teal", "blue", "indigo", "purple", "pink" ]
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 1,
+            "pattern" : "\\s*\\S[\\s\\S]*",
+            "type" : "string"
+          }
+        }
       },
       "Member" : {
+        "required" : [ "avatarUrl", "email", "joinedAt", "name", "role", "userId" ],
         "type" : "object",
         "properties" : {
           "avatarUrl" : {
@@ -929,10 +2025,350 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }
+      },
+      "MoveTaskRequest" : {
+        "required" : [ "statusId" ],
+        "type" : "object",
+        "properties" : {
+          "afterTaskId" : {
+            "type" : "string",
+            "description" : "The task immediately above the destination",
+            "format" : "uuid"
+          },
+          "beforeTaskId" : {
+            "type" : "string",
+            "description" : "The task immediately below the destination",
+            "format" : "uuid"
+          },
+          "statusId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "Status" : {
+        "required" : [ "category", "id", "name", "position", "version" ],
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "TODO", "IN_PROGRESS", "DONE" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "position" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "StatusCreateRequest" : {
+        "required" : [ "category", "name" ],
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "TODO", "IN_PROGRESS", "DONE" ]
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "StatusOrderRequest" : {
+        "required" : [ "statusIds" ],
+        "type" : "object",
+        "properties" : {
+          "statusIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }
+      },
+      "StatusPatchRequest" : {
+        "required" : [ "version" ],
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "TODO", "IN_PROGRESS", "DONE" ]
+          },
+          "name" : {
+            "maxLength" : 200,
+            "minLength" : 1,
+            "pattern" : "\\s*\\S[\\s\\S]*",
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "Task" : {
+        "required" : [ "assignee", "boardId", "createdAt", "creator", "creatorId", "description", "dueDate", "id", "labels", "number", "position", "priority", "statusId", "title", "updatedAt", "version" ],
+        "type" : "object",
+        "properties" : {
+          "assignee" : {
+            "$ref" : "#/components/schemas/TaskAssignee"
+          },
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "creator" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Label"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "position" : {
+            "type" : "string"
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "URGENT" ]
+          },
+          "statusId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TaskAssignee" : {
+        "required" : [ "avatarUrl", "id", "name" ],
+        "type" : "object",
+        "properties" : {
+          "avatarUrl" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
         },
-        "required" : [ "avatarUrl", "email", "joinedAt", "name", "role", "userId" ]
+        "nullable" : true
+      },
+      "TaskCreateRequest" : {
+        "required" : [ "title" ],
+        "type" : "object",
+        "properties" : {
+          "assigneeId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "description" : {
+            "maxLength" : 20000,
+            "minLength" : 0,
+            "type" : "string",
+            "nullable" : true
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date",
+            "nullable" : true
+          },
+          "labelIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "priority" : {
+            "type" : "string",
+            "default" : "MEDIUM",
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "URGENT" ]
+          },
+          "statusId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "TaskPatchRequest" : {
+        "required" : [ "version" ],
+        "type" : "object",
+        "properties" : {
+          "assigneeId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "description" : {
+            "maxLength" : 20000,
+            "minLength" : 0,
+            "type" : "string",
+            "nullable" : true
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date",
+            "nullable" : true
+          },
+          "labelIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "URGENT" ]
+          },
+          "title" : {
+            "maxLength" : 200,
+            "minLength" : 1,
+            "pattern" : "\\s*\\S[\\s\\S]*",
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TaskSummary" : {
+        "required" : [ "assignee", "createdAt", "creatorId", "dueDate", "id", "labels", "number", "position", "priority", "statusId", "title", "updatedAt", "version" ],
+        "type" : "object",
+        "properties" : {
+          "assignee" : {
+            "$ref" : "#/components/schemas/TaskAssignee"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "creatorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Label"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "position" : {
+            "type" : "string"
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "URGENT" ]
+          },
+          "statusId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TaskUser" : {
+        "required" : [ "avatarUrl", "id", "name" ],
+        "type" : "object",
+        "properties" : {
+          "avatarUrl" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
       },
       "Team" : {
+        "required" : [ "createdAt", "id", "memberCount", "myRole", "name" ],
         "type" : "object",
         "properties" : {
           "createdAt" : {
@@ -954,10 +2390,10 @@
           "name" : {
             "type" : "string"
           }
-        },
-        "required" : [ "createdAt", "id", "memberCount", "myRole", "name" ]
+        }
       },
       "TeamNameRequest" : {
+        "required" : [ "name" ],
         "type" : "object",
         "properties" : {
           "name" : {
@@ -965,10 +2401,10 @@
             "minLength" : 0,
             "type" : "string"
           }
-        },
-        "required" : [ "name" ]
+        }
       },
       "UpdateLocaleRequest" : {
+        "required" : [ "locale" ],
         "type" : "object",
         "properties" : {
           "locale" : {
@@ -976,18 +2412,17 @@
             "type" : "string",
             "enum" : [ "pt-BR", "en" ]
           }
-        },
-        "required" : [ "locale" ]
+        }
       },
       "UpdateMemberRoleRequest" : {
+        "required" : [ "role" ],
         "type" : "object",
         "properties" : {
           "role" : {
             "type" : "string",
             "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
           }
-        },
-        "required" : [ "role" ]
+        }
       }
     },
     "securitySchemes" : {

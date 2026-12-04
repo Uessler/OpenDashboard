@@ -11,8 +11,6 @@ public interface UserDirectory {
 
     Map<UUID, Profile> findProfiles(Collection<UUID> userIds);
 
-    boolean hasProfileWithEmail(Collection<UUID> userIds, String email);
-
     record Profile(String name, String email, String avatarUrl, String locale) {
     }
 }

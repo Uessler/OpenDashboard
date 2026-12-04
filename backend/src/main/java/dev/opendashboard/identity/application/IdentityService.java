@@ -75,12 +75,6 @@ class IdentityService implements LoginWithGoogle, LoginForDevelopment, FindCurre
                 .collect(Collectors.toUnmodifiableMap(User::id, IdentityService::profile));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public boolean hasProfileWithEmail(Collection<UUID> userIds, String email) {
-        return users.existsByIdsAndEmail(userIds, email);
-    }
-
     private static Profile profile(User user) {
         return new Profile(user.name(), user.email(), user.avatarUrl(), user.locale());
     }

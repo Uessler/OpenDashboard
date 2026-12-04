@@ -2,12 +2,12 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.toLanguageTag()}">
 <head>
     <meta charset="utf-8">
-    <title th:text="#{mail.invitation.subject}"></title>
+    <title th:text="${subject}"></title>
 </head>
 <body>
-    <h1 th:text="#{mail.invitation.subject}"></h1>
-    <p th:text="#{mail.invitation.body(${inviterName}, ${teamName})}"></p>
+    <h1 th:text="${subject}"></h1>
+    <p th:text="${body}"></p>
     <p><a th:href="${invitationLink}" th:text="#{mail.invitation.accept}"></a></p>
-    <p th:text="#{mail.invitation.expiry}"></p>
+    <p th:text="${details}"></p>
 </body>
 </html>

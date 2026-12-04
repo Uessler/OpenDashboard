@@ -7,6 +7,7 @@ import dev.opendashboard.team.domain.port.out.TeamRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -16,6 +17,12 @@ import java.util.UUID;
 
 @Repository
 class PostgresTeamRepository implements TeamRepository {
+
+    private final JdbcClient database;
+
+    PostgresTeamRepository(JdbcClient database) {
+        this.database = database;
+    }
 
     @PersistenceContext
     private EntityManager entities;
@@ -86,6 +93,15 @@ class PostgresTeamRepository implements TeamRepository {
     }
 
     @Override
+    public Optional<TeamRole> findMemberRole(UUID teamId, UUID userId) {
+        return entities.createQuery("""
+                select member.role from TeamMemberEntity member
+                where member.id.teamId = :teamId and member.id.userId = :userId
+                """, TeamRole.class).setParameter("teamId", teamId).setParameter("userId", userId)
+                .getResultList().stream().findFirst();
+    }
+
+    @Override
     public List<TeamMember> findMembers(UUID teamId) {
         return entities.createQuery("""
                 select member from TeamMemberEntity member where member.id.teamId = :teamId
@@ -103,6 +119,16 @@ class PostgresTeamRepository implements TeamRepository {
     @Override
     public void removeMember(TeamMember member) {
         entities.remove(memberEntity(member));
+    }
+
+    @Override
+    public boolean hasMemberWithEmail(UUID teamId, String email) {
+        return database.sql("""
+                SELECT EXISTS (
+                    SELECT 1 FROM team_members member JOIN users profile ON profile.id = member.user_id
+                    WHERE member.team_id = :teamId AND profile.email = :email
+                )
+                """).param("teamId", teamId).param("email", email).query(Boolean.class).single();
     }
 
     @Override

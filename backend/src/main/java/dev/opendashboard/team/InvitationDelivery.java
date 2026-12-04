@@ -1,5 +1,6 @@
 package dev.opendashboard.team;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -9,6 +10,6 @@ public interface InvitationDelivery {
 
     Optional<Integer> reserveEmailAttempt(UUID invitationId, int limit);
 
-    record Details(String email, String teamName, String inviterName, String token) {
+    record Details(String email, String teamName, String inviterName, TeamRole role, Instant expiresAt, String token) {
     }
 }

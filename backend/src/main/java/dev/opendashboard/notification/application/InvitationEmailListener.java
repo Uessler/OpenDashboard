@@ -15,6 +15,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.Locale;
 import java.util.Map;
 
@@ -74,12 +77,18 @@ class InvitationEmailListener {
     private Email renderEmail(InvitationCreated event, Details invitation) {
         var locale = Locale.forLanguageTag(event.inviterLocale());
         String link = UriComponentsBuilder.fromUriString(baseUrl).pathSegment("invite", invitation.token()).toUriString();
+        String role = messages.getMessage("mail.invitation.role." + invitation.role().name(), null, locale);
+        String expiresOn = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
+                .withZone(ZoneOffset.UTC).format(invitation.expiresAt());
+        String subject = messages.getMessage("mail.invitation.subject",
+                new Object[] {invitation.teamName().replaceAll("\\R", " ")}, locale);
+        String body = messages.getMessage("mail.invitation.body",
+                new Object[] {invitation.inviterName(), invitation.teamName()}, locale);
+        String details = messages.getMessage("mail.invitation.details", new Object[] {role, expiresOn}, locale);
+        String accept = messages.getMessage("mail.invitation.accept", null, locale);
+        String text = String.join("\n\n", body, details, accept + ": " + link);
         var context = new Context(locale, Map.of(
-                "teamName", invitation.teamName(),
-                "inviterName", invitation.inviterName(),
-                "invitationLink", link));
-        var subject = messages.getMessage("mail.invitation.subject", null, locale);
-        var html = templates.process("invitation", context);
-        return new Email(invitation.email(), subject, html);
+                "subject", subject, "body", body, "details", details, "invitationLink", link));
+        return new Email(invitation.email(), subject, text, templates.process("invitation", context));
     }
 }

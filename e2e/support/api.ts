@@ -8,7 +8,7 @@ import { csrfToken } from './auth';
  */
 export async function apiWrite(
   page: Page,
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   data?: unknown,
 ): Promise<APIResponse> {

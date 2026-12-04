@@ -13,6 +13,8 @@ const CreateTeamPage = lazy(() => import('@/features/teams/pages/CreateTeamPage'
 const TeamOverviewPage = lazy(() => import('@/features/teams/pages/TeamOverviewPage'));
 const TeamMembersPage = lazy(() => import('@/features/teams/pages/TeamMembersPage'));
 const InvitePage = lazy(() => import('@/features/teams/pages/InvitePage'));
+const BoardPage = lazy(() => import('@/features/boards/pages/BoardPage'));
+const BoardSettingsPage = lazy(() => import('@/features/boards/pages/BoardSettingsPage'));
 
 function RouteFallback() {
   return (
@@ -62,6 +64,11 @@ export function AppRoutes({ showDevLogin }: AppRoutesProps) {
               <Route path="/teams/new" element={<CreateTeamPage />} />
               <Route path="/teams/:teamId" element={<TeamOverviewPage />} />
               <Route path="/teams/:teamId/members" element={<TeamMembersPage />} />
+              <Route path="/teams/:teamId/boards/:boardId" element={<BoardPage />} />
+              <Route
+                path="/teams/:teamId/boards/:boardId/settings"
+                element={<BoardSettingsPage />}
+              />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

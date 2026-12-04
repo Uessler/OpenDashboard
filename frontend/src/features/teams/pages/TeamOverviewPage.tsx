@@ -1,21 +1,32 @@
 import { type FormEvent, useId, useState } from 'react';
-import { ArrowRight, Kanban, Users } from 'lucide-react';
+import { Kanban, MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
+import {
+  type BoardSummary,
+  useBoard,
+  useCreateBoard,
+  useDeleteBoard,
+  useTeamBoards,
+  useUpdateBoard,
+} from '@/features/boards/api/boardsApi';
+import { BoardDialog } from '@/features/boards/components/BoardDialog';
 import { ApiError, translateApiError } from '@/shared/api/problemDetail';
+import { formatShortDate } from '@/shared/lib/formatDate';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/ui/card';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useTeam, useUpdateTeam } from '../api/teamsApi';
+import { ConfirmActionDialog } from '../components/ConfirmActionDialog';
 import { RoleBadge } from '../components/RoleBadge';
 
 const MAX_TEAM_NAME_LENGTH = 100;
@@ -130,10 +141,83 @@ function RenameTeamCard({
   );
 }
 
-export function TeamOverviewPage() {
+function RenameBoardModal({
+  teamId,
+  boardSummary,
+  onClose,
+}: {
+  teamId: string;
+  boardSummary: BoardSummary | null;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
+  const { data: fullBoard, isPending: isLoadingBoard } = useBoard(boardSummary?.id);
+  const updateBoard = useUpdateBoard(teamId);
+
+  return (
+    <BoardDialog
+      open={Boolean(boardSummary)}
+      onOpenChange={(open) => {
+        if (!open) {
+          updateBoard.reset();
+          onClose();
+        }
+      }}
+      title={t('boards.renameDialog.title')}
+      description={t('boards.renameDialog.description')}
+      submitLabel={t('boards.renameDialog.submit')}
+      initialName={fullBoard?.name ?? ''}
+      initialDescription={fullBoard?.description ?? ''}
+      isLoadingInitial={Boolean(boardSummary) && (isLoadingBoard || !fullBoard)}
+      formKey={fullBoard?.id}
+      isPending={updateBoard.isPending}
+      error={updateBoard.error}
+      onSubmit={({ name, description }) => {
+        if (!fullBoard) {
+          return;
+        }
+        updateBoard.mutate(
+          {
+            boardId: fullBoard.id,
+            body: {
+              name,
+              description: description || null,
+              version: fullBoard.version,
+            },
+          },
+          {
+            onSuccess: () => {
+              onClose();
+            },
+          },
+        );
+      }}
+    />
+  );
+}
+
+export function TeamOverviewPage() {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
+
   const { data: team, isPending, isError, error, refetch, isFetching } = useTeam(teamId);
+  const {
+    data: boards,
+    isPending: isBoardsPending,
+    isError: isBoardsError,
+    error: boardsError,
+    refetch: refetchBoards,
+  } = useTeamBoards(team?.id);
+
+  const resolvedTeamId = team?.id ?? teamId ?? '';
+  const createBoard = useCreateBoard(resolvedTeamId);
+  const deleteBoard = useDeleteBoard(resolvedTeamId);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [boardToRename, setBoardToRename] = useState<BoardSummary | null>(null);
+  const [boardToDelete, setBoardToDelete] = useState<BoardSummary | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (isPending) {
     return (
@@ -142,9 +226,9 @@ export function TeamOverviewPage() {
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-5 w-40" />
         </div>
-        <div className="grid gap-6 md:grid-cols-2">
-          <Skeleton className="h-44 rounded-xl" />
-          <Skeleton className="h-44 rounded-xl" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="h-32 rounded-xl" />
         </div>
       </div>
     );
@@ -206,59 +290,159 @@ export function TeamOverviewPage() {
           </div>
         </div>
 
-        <Button asChild variant="outline">
-          <Link to={`/teams/${team.id}/members`}>
-            <Users className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {canManageTeam
-                ? t('teams.overview.manageMembers')
-                : t('teams.overview.viewMembers')}
-            </span>
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button asChild variant="outline">
+            <Link to={`/teams/${team.id}/members`}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {canManageTeam
+                  ? t('teams.overview.manageMembers')
+                  : t('teams.overview.viewMembers')}
+              </span>
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              createBoard.reset();
+              setCreateOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('boards.list.createButton')}</span>
+          </Button>
+        </div>
       </header>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="bg-accent text-accent-foreground flex h-8 w-8 items-center justify-center rounded-md">
-                <Users className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <CardTitle>{t('teams.overview.membersSectionTitle')}</CardTitle>
-            </div>
-            <CardDescription>
-              {t('teams.overview.membersSectionDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="ghost" size="sm" className="text-primary -ml-2">
-              <Link to={`/teams/${team.id}/members`}>
-                <span>
-                  {canManageTeam
-                    ? t('teams.overview.manageMembers')
-                    : t('teams.overview.viewMembers')}
-                </span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-foreground text-lg font-semibold tracking-tight">
+            {t('boards.list.title')}
+          </h2>
+        </div>
 
-        <Card>
-          <CardHeader className="pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="bg-muted text-muted-foreground flex h-8 w-8 items-center justify-center rounded-md">
-                <Kanban className="h-4 w-4" aria-hidden="true" />
+        {isBoardsPending ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+          </div>
+        ) : isBoardsError ? (
+          <Card>
+            <CardContent
+              className="flex flex-col items-center gap-3 p-6 text-center"
+              role="alert"
+            >
+              <p className="text-muted-foreground text-sm">
+                {translateApiError(boardsError, t).message}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetchBoards()}
+              >
+                {t('common.retry')}
+              </Button>
+            </CardContent>
+          </Card>
+        ) : !boards || boards.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-4 px-6 py-12 text-center">
+              <div className="bg-accent text-accent-foreground flex h-11 w-11 items-center justify-center rounded-xl">
+                <Kanban className="h-5 w-5" aria-hidden="true" />
               </div>
-              <CardTitle>{t('teams.overview.boardsSectionTitle')}</CardTitle>
-            </div>
-            <CardDescription>
-              {t('teams.overview.boardsSectionDescription')}
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+              <div className="max-w-sm space-y-1.5">
+                <h3 className="text-foreground text-base font-semibold">
+                  {t('boards.list.emptyTitle')}
+                </h3>
+                <p className="text-muted-foreground text-sm leading-relaxed">
+                  {t('boards.list.emptyDescription')}
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => {
+                  createBoard.reset();
+                  setCreateOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{t('boards.list.createButton')}</span>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {boards.map((board) => (
+              <Card
+                key={board.id}
+                className="group hover:border-primary/40 relative transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2 p-5">
+                  <Link
+                    to={`/teams/${team.id}/boards/${board.id}`}
+                    className="min-w-0 flex-1 space-y-3 focus-visible:outline-none"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="bg-accent text-accent-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                        <Kanban className="h-4 w-4" aria-hidden="true" />
+                      </div>
+                      <h3 className="text-foreground group-hover:text-primary truncate text-base font-semibold">
+                        {board.name}
+                      </h3>
+                    </div>
+
+                    <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant="secondary">
+                        {t('boards.list.taskCount', { count: board.taskCount })}
+                      </Badge>
+                      <span>
+                        {t('boards.list.updatedAt', {
+                          date: formatShortDate(board.updatedAt, i18n.language),
+                        })}
+                      </span>
+                    </div>
+                  </Link>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-muted-foreground hover:text-foreground h-8 w-8 shrink-0"
+                        aria-label={t('boards.list.actionsMenuLabel', {
+                          name: board.name,
+                        })}
+                      >
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setBoardToRename(board)}>
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        <span>{t('boards.list.renameAction')}</span>
+                      </DropdownMenuItem>
+                      {canManageTeam && (
+                        <DropdownMenuItem
+                          className="text-destructive focus:bg-destructive/5 focus:text-destructive"
+                          onSelect={() => {
+                            setDeleteError(null);
+                            setBoardToDelete(board);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <span>{t('boards.list.deleteAction')}</span>
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
 
       {canManageTeam && (
         <RenameTeamCard
@@ -267,6 +451,69 @@ export function TeamOverviewPage() {
           currentName={team.name}
         />
       )}
+
+      <BoardDialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          if (!open) {
+            createBoard.reset();
+          }
+        }}
+        title={t('boards.createDialog.title')}
+        description={t('boards.createDialog.description')}
+        submitLabel={t('boards.createDialog.submit')}
+        isPending={createBoard.isPending}
+        error={createBoard.error}
+        onSubmit={({ name, description }) => {
+          createBoard.mutate(
+            { name, description: description || null },
+            {
+              onSuccess: (created) => {
+                setCreateOpen(false);
+                void navigate(`/teams/${team.id}/boards/${created.id}`);
+              },
+            },
+          );
+        }}
+      />
+
+      <RenameBoardModal
+        teamId={team.id}
+        boardSummary={boardToRename}
+        onClose={() => setBoardToRename(null)}
+      />
+
+      <ConfirmActionDialog
+        open={Boolean(boardToDelete)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setBoardToDelete(null);
+            setDeleteError(null);
+          }
+        }}
+        title={t('boards.deleteDialog.title')}
+        description={t('boards.deleteDialog.description', {
+          name: boardToDelete?.name ?? '',
+        })}
+        confirmLabel={t('boards.deleteDialog.confirm')}
+        isPending={deleteBoard.isPending}
+        errorMessage={deleteError}
+        onConfirm={() => {
+          if (!boardToDelete) {
+            return;
+          }
+          setDeleteError(null);
+          deleteBoard.mutate(boardToDelete.id, {
+            onSuccess: () => {
+              setBoardToDelete(null);
+            },
+            onError: (err) => {
+              setDeleteError(translateApiError(err, t).message);
+            },
+          });
+        }}
+      />
     </div>
   );
 }

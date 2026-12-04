@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Home, Kanban, Menu, Users, X } from 'lucide-react';
+import { Home, Menu, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router';
 import { useCurrentUser } from '@/features/auth/api/authApi';
 import { UserMenu } from '@/features/auth/components/UserMenu';
+import { SidebarBoardsSection } from '@/features/boards/components/SidebarBoardsSection';
 import { TeamSwitcher } from '@/features/teams/components/TeamSwitcher';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -79,15 +80,7 @@ function SidebarContent({ activeTeamId, onNavigate }: SidebarContentProps) {
               </NavLink>
             </div>
 
-            <section className="space-y-2 px-2.5">
-              <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-wide uppercase">
-                <Kanban className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t('nav.boards')}</span>
-              </div>
-              <p className="text-muted-foreground/85 text-xs leading-relaxed">
-                {t('sidebar.boardsPlaceholder')}
-              </p>
-            </section>
+            <SidebarBoardsSection teamId={activeTeamId} onNavigate={onNavigate} />
           </>
         )}
       </nav>
@@ -97,10 +90,14 @@ function SidebarContent({ activeTeamId, onNavigate }: SidebarContentProps) {
 
 export function AppShell() {
   const { t } = useTranslation();
-  const { teamId } = useParams<{ teamId?: string }>();
+  const { teamId, boardId } = useParams<{ teamId?: string; boardId?: string }>();
+  const location = useLocation();
   const { data: user } = useCurrentUser();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const isWideBoardWorkspace =
+    Boolean(boardId) && !location.pathname.endsWith('/settings');
 
   useEffect(() => {
     if (!mobileNavOpen) {
@@ -186,7 +183,7 @@ export function AppShell() {
           <div className="border-destructive/20 bg-destructive/5 border-b px-5 py-2.5 md:px-10">
             <div
               role="alert"
-              className="text-destructive mx-auto flex w-full max-w-4xl items-center justify-between gap-4 text-sm"
+              className="text-destructive mx-auto flex w-full max-w-5xl items-center justify-between gap-4 text-sm"
             >
               <span>{actionError}</span>
               <Button
@@ -203,8 +200,20 @@ export function AppShell() {
           </div>
         )}
 
-        <main className="flex-1 px-5 py-8 md:px-10 md:py-12">
-          <div className="mx-auto w-full max-w-4xl">
+        <main
+          className={cn(
+            'flex-1',
+            isWideBoardWorkspace
+              ? 'px-4 py-6 md:px-8 md:py-7'
+              : 'px-5 py-8 md:px-10 md:py-12',
+          )}
+        >
+          <div
+            className={cn(
+              'mx-auto w-full',
+              isWideBoardWorkspace ? 'max-w-[96rem]' : 'max-w-4xl',
+            )}
+          >
             <Outlet />
           </div>
         </main>

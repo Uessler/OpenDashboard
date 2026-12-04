@@ -47,9 +47,4 @@ class PostgresUserRepository implements UserRepository {
     public List<User> findByIds(Collection<UUID> ids) {
         return repository.findByIdIn(ids).stream().map(UserEntity::toDomain).toList();
     }
-
-    @Override
-    public boolean existsByIdsAndEmail(Collection<UUID> ids, String email) {
-        return repository.existsByIdInAndEmail(ids, email);
-    }
 }

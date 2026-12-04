@@ -26,11 +26,15 @@ public interface TeamRepository {
 
     Optional<TeamMember> findMember(UUID teamId, UUID userId);
 
+    Optional<TeamRole> findMemberRole(UUID teamId, UUID userId);
+
     List<TeamMember> findMembers(UUID teamId);
 
     void changeMemberRole(TeamMember member);
 
     void removeMember(TeamMember member);
+
+    boolean hasMemberWithEmail(UUID teamId, String email);
 
     long countMembers(UUID teamId);
 

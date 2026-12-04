@@ -1,0 +1,309 @@
+import { useState } from 'react';
+import { Columns3, List, Plus, Settings } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { useBoardTasks, useCreateTask, useMoveTask } from '@/features/tasks/api/tasksApi';
+import { CreateTaskDialog } from '@/features/tasks/components/CreateTaskDialog';
+import { TaskDetailDrawer } from '@/features/tasks/components/TaskDetailDrawer';
+import { useTeam, useTeamMembers } from '@/features/teams/api/teamsApi';
+import { ApiError, translateApiError } from '@/shared/api/problemDetail';
+import { cn } from '@/shared/lib/utils';
+import { Button } from '@/shared/ui/button';
+import { Card, CardContent } from '@/shared/ui/card';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { useBoard } from '../api/boardsApi';
+import { BoardFilterBar } from '../components/BoardFilterBar';
+import { BoardListView } from '../components/BoardListView';
+import { KanbanView } from '../components/KanbanView';
+import {
+  type BoardFilterState,
+  type BoardViewMode,
+  EMPTY_BOARD_FILTERS,
+  hasActiveFilters,
+  parseBoardSearchParams,
+  updateBoardSearchParams,
+} from '../lib/boardFilters';
+
+export function BoardPage() {
+  const { t } = useTranslation();
+  const { teamId, boardId } = useParams<{ teamId: string; boardId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [createTaskOpen, setCreateTaskOpen] = useState(false);
+
+  const { view, filters, taskId } = parseBoardSearchParams(searchParams);
+
+  const { data: team } = useTeam(teamId);
+  const { data: members } = useTeamMembers(teamId);
+  const {
+    data: board,
+    isPending: isBoardPending,
+    isError: isBoardError,
+    error: boardError,
+    refetch: refetchBoard,
+    isFetching: isRefetchingBoard,
+  } = useBoard(boardId);
+
+  const resolvedBoardId = board?.id ?? boardId ?? '';
+  const resolvedTeamId = teamId ?? board?.teamId;
+  const statusIds = board?.statuses.map((s) => s.id) ?? [];
+
+  const {
+    data: tasks,
+    isPending: isTasksPending,
+    isError: isTasksError,
+    error: tasksError,
+    refetch: refetchTasks,
+  } = useBoardTasks(board?.id, filters);
+
+  const createTask = useCreateTask(resolvedBoardId, resolvedTeamId);
+  const moveTask = useMoveTask(resolvedBoardId, statusIds);
+
+  function handleViewChange(nextView: BoardViewMode) {
+    setSearchParams((prev) => updateBoardSearchParams(prev, { view: nextView }), {
+      replace: true,
+    });
+  }
+
+  function handleFiltersChange(patch: Partial<BoardFilterState>) {
+    setSearchParams((prev) => updateBoardSearchParams(prev, { filters: patch }), {
+      replace: true,
+    });
+  }
+
+  function handleOpenTask(nextTaskId: string) {
+    setSearchParams((prev) => updateBoardSearchParams(prev, { taskId: nextTaskId }));
+  }
+
+  function handleCloseTask() {
+    setSearchParams((prev) => updateBoardSearchParams(prev, { taskId: null }), {
+      replace: true,
+    });
+  }
+
+  if (isBoardPending) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-9 w-48" />
+        </div>
+        <Skeleton className="h-14 w-full rounded-xl" />
+        <div className="flex gap-4">
+          <Skeleton className="h-80 w-76 rounded-xl" />
+          <Skeleton className="h-80 w-76 rounded-xl" />
+          <Skeleton className="h-80 w-76 rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (isBoardError || !board || (teamId && board.teamId !== teamId)) {
+    if (
+      (boardError instanceof ApiError && boardError.status === 404) ||
+      (board && teamId && board.teamId !== teamId)
+    ) {
+      return (
+        <Card className="mx-auto max-w-md">
+          <CardContent className="space-y-4 p-6 text-center">
+            <div className="space-y-1.5">
+              <h1 className="text-foreground text-base font-semibold">
+                {t('boards.workspace.notFoundTitle')}
+              </h1>
+              <p className="text-muted-foreground text-sm leading-relaxed">
+                {t('boards.workspace.notFoundDescription')}
+              </p>
+            </div>
+            <Button asChild variant="outline">
+              <Link to={resolvedTeamId ? `/teams/${resolvedTeamId}` : '/'}>
+                {t('boards.workspace.backToTeam')}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    return (
+      <Card className="mx-auto max-w-md">
+        <CardContent className="space-y-4 p-6 text-center" role="alert">
+          <p className="text-muted-foreground text-sm">
+            {translateApiError(boardError, t).message}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void refetchBoard()}
+            disabled={isRefetchingBoard}
+          >
+            {t('common.retry')}
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const taskList = tasks ?? [];
+  const memberList = members ?? [];
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-foreground truncate text-2xl font-semibold tracking-tight">
+            {board.name}
+          </h1>
+          {board.description && (
+            <p className="text-muted-foreground line-clamp-2 max-w-2xl text-sm">
+              {board.description}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* View mode toggle */}
+          <div
+            role="group"
+            aria-label={t('boards.workspace.viewSwitcherLabel')}
+            className="border-border bg-muted/60 inline-flex items-center rounded-lg border p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={view === 'board'}
+              onClick={() => handleViewChange('board')}
+              className={cn(
+                'focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                view === 'board'
+                  ? 'bg-card text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('boards.workspace.viewBoard')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'list'}
+              onClick={() => handleViewChange('list')}
+              className={cn(
+                'focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                view === 'list'
+                  ? 'bg-card text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <List className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('boards.workspace.viewList')}</span>
+            </button>
+          </div>
+
+          <Button asChild variant="outline" size="sm" className="h-9">
+            <Link to={`/teams/${resolvedTeamId}/boards/${board.id}/settings`}>
+              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('boards.workspace.settings')}</span>
+            </Link>
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            className="h-9"
+            onClick={() => setCreateTaskOpen(true)}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('boards.workspace.newTask')}</span>
+          </Button>
+        </div>
+      </header>
+
+      <BoardFilterBar
+        filters={filters}
+        statuses={board.statuses}
+        labels={board.labels}
+        members={memberList}
+        onChange={handleFiltersChange}
+      />
+
+      {isTasksPending ? (
+        <div className="flex gap-4 overflow-x-auto">
+          <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
+          <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
+          <Skeleton className="h-72 w-76 shrink-0 rounded-xl" />
+        </div>
+      ) : isTasksError ? (
+        <Card>
+          <CardContent
+            className="flex flex-col items-center gap-3 p-8 text-center"
+            role="alert"
+          >
+            <p className="text-muted-foreground text-sm">
+              {translateApiError(tasksError, t).message}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refetchTasks()}
+            >
+              {t('common.retry')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : view === 'list' ? (
+        <BoardListView
+          statuses={board.statuses}
+          tasks={taskList}
+          hasFilters={hasActiveFilters(filters)}
+          onClearFilters={() => handleFiltersChange(EMPTY_BOARD_FILTERS)}
+          onSelectTask={handleOpenTask}
+        />
+      ) : (
+        <KanbanView
+          statuses={board.statuses}
+          tasks={taskList}
+          hasFilters={hasActiveFilters(filters)}
+          moveError={moveTask.error}
+          isCreatingTask={createTask.isPending}
+          onClearFilters={() => handleFiltersChange(EMPTY_BOARD_FILTERS)}
+          onDismissMoveError={() => moveTask.reset()}
+          onSelectTask={handleOpenTask}
+          onMoveTask={(move) => {
+            moveTask.reset();
+            moveTask.mutate(move);
+          }}
+          onQuickCreate={(statusId, title, onSuccess) => {
+            createTask.mutate(
+              { title, statusId, priority: 'MEDIUM' },
+              {
+                onSuccess: () => onSuccess(),
+              },
+            );
+          }}
+        />
+      )}
+
+      <CreateTaskDialog
+        open={createTaskOpen}
+        onOpenChange={setCreateTaskOpen}
+        boardId={board.id}
+        teamId={resolvedTeamId}
+        statuses={board.statuses}
+        labels={board.labels}
+        members={memberList}
+      />
+
+      <TaskDetailDrawer
+        taskId={taskId}
+        boardId={board.id}
+        teamId={resolvedTeamId}
+        myRole={team?.myRole}
+        statuses={board.statuses}
+        labels={board.labels}
+        members={memberList}
+        boardTasks={taskList}
+        onClose={handleCloseTask}
+      />
+    </div>
+  );
+}
+
+export default BoardPage;

@@ -25,11 +25,11 @@ class SmtpNotificationSender implements NotificationSender {
     public void send(Email email) {
         var message = sender.createMimeMessage();
         try {
-            var helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
+            var helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
             helper.setFrom(from);
             helper.setTo(email.recipient());
             helper.setSubject(email.subject());
-            helper.setText(email.html(), true);
+            helper.setText(email.text(), email.html());
         } catch (MessagingException exception) {
             throw new MailPreparationException("Could not prepare email.", exception);
         }

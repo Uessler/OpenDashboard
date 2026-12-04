@@ -65,7 +65,7 @@ class InvitationService implements InvitationUseCases, InvitationDelivery {
             throw TeamErrors.forbidden();
         }
         String normalizedEmail = EmailAddress.normalize(email);
-        if (hasMemberWithEmail(teamId, normalizedEmail)) {
+        if (teams.hasMemberWithEmail(teamId, normalizedEmail)) {
             throw TeamErrors.alreadyMember();
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
@@ -130,7 +130,7 @@ class InvitationService implements InvitationUseCases, InvitationDelivery {
         if (!invitation.email().equals(EmailAddress.normalize(email))) {
             throw TeamErrors.emailMismatch();
         }
-        if (teams.findMember(teamId, actor.value()).isPresent() || hasMemberWithEmail(teamId, invitation.email())) {
+        if (teams.hasMemberWithEmail(teamId, invitation.email())) {
             throw TeamErrors.alreadyMember();
         }
         if (invitation.status() != InvitationStatus.PENDING) {
@@ -155,7 +155,8 @@ class InvitationService implements InvitationUseCases, InvitationDelivery {
                     }
                     var team = teams.findTeam(invitation.teamId()).orElseThrow(TeamErrors::notFound);
                     var inviter = users.findProfile(invitation.invitedBy()).orElseThrow(TeamErrors::notFound);
-                    return Optional.of(new Details(invitation.email(), team.name(), inviter.name(), token));
+                    return Optional.of(new Details(invitation.email(), team.name(), inviter.name(), invitation.role(),
+                            invitation.expiresAt(), token));
                 });
     }
 
@@ -163,11 +164,6 @@ class InvitationService implements InvitationUseCases, InvitationDelivery {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<Integer> reserveEmailAttempt(UUID invitationId, int limit) {
         return invitations.reserveEmailAttempt(invitationId, limit);
-    }
-
-    private boolean hasMemberWithEmail(UUID teamId, String email) {
-        var members = teams.findMembers(teamId).stream().map(TeamMember::userId).toList();
-        return users.hasProfileWithEmail(members, email);
     }
 
     private Profile actorProfile(UserId actor) {

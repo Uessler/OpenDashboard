@@ -11,7 +11,14 @@
     "save": "Salvar",
     "saving": "Salvando...",
     "close": "Fechar",
-    "loading": "Carregando..."
+    "loading": "Carregando...",
+    "delete": "Excluir",
+    "deleting": "Excluindo...",
+    "create": "Criar",
+    "creating": "Criando...",
+    "edit": "Editar",
+    "none": "Nenhum",
+    "clear": "Limpar"
   },
   "nav": {
     "home": "Início",
@@ -27,7 +34,8 @@
     "switchTeam": "Trocar de equipe",
     "createTeam": "Nova equipe",
     "noTeams": "Nenhuma equipe ainda",
-    "boardsPlaceholder": "Os quadros desta equipe aparecerão aqui em breve."
+    "createBoard": "Novo quadro",
+    "noBoards": "Nenhum quadro nesta equipe."
   },
   "language": {
     "label": "Idioma",
@@ -95,7 +103,7 @@
       "renamePlaceholder": "Nome da equipe",
       "renameSuccess": "Nome da equipe atualizado.",
       "boardsSectionTitle": "Quadros",
-      "boardsSectionDescription": "A criação e visualização de quadros kanban e em lista entra na próxima fase.",
+      "boardsSectionDescription": "Crie quadros para acompanhar entregas em kanban ou lista.",
       "membersSectionTitle": "Membros e convites",
       "membersSectionDescription": "Veja quem participa da equipe, gerencie papéis e envie convites por e-mail.",
       "notFoundTitle": "Equipe não encontrada",
@@ -161,14 +169,215 @@
       "expiresLabel": "Válido até",
       "acceptButton": "Aceitar convite",
       "accepting": "Aceitando...",
-      "loginPrompt": "Entre com a conta Google de {{email}} para aceitar este convite.",
-      "loginButton": "Entrar para aceitar",
       "wrongEmailWarning": "Você entrou como {{currentEmail}}, mas este convite foi enviado para {{inviteEmail}}.",
       "goneTitle": "Convite indisponível",
       "goneDescription": "Este convite expirou, já foi aceito ou foi revogado.",
       "notFoundTitle": "Convite não encontrado",
       "notFoundDescription": "Verifique se o link do convite está completo ou peça um novo convite.",
       "goHome": "Ir para o início"
+    }
+  },
+  "boards": {
+    "list": {
+      "title": "Quadros",
+      "createButton": "Novo quadro",
+      "emptyTitle": "Nenhum quadro criado ainda",
+      "emptyDescription": "Crie o primeiro quadro desta equipe para organizar tarefas em kanban ou lista.",
+      "taskCount_one": "{{count}} tarefa",
+      "taskCount_other": "{{count}} tarefas",
+      "updatedAt": "Atualizado em {{date}}",
+      "renameAction": "Renomear",
+      "deleteAction": "Excluir",
+      "actionsMenuLabel": "Ações do quadro {{name}}"
+    },
+    "createDialog": {
+      "title": "Novo quadro",
+      "description": "O quadro nasce com os status padrão prontos para uso.",
+      "nameLabel": "Nome do quadro",
+      "namePlaceholder": "Ex.: Sprint atual, Roadmap",
+      "descriptionLabel": "Descrição (opcional)",
+      "descriptionPlaceholder": "Objetivo ou escopo deste quadro",
+      "submit": "Criar quadro",
+      "validationNameRequired": "Informe o nome do quadro.",
+      "validationNameMaxLength": "O nome do quadro deve ter no máximo {{max}} caracteres."
+    },
+    "renameDialog": {
+      "title": "Renomear quadro",
+      "description": "Atualize o nome ou a descrição do quadro.",
+      "submit": "Salvar alterações"
+    },
+    "deleteDialog": {
+      "title": "Excluir quadro",
+      "description": "Tem certeza de que deseja excluir o quadro {{name}}? Todas as tarefas, status e etiquetas dele serão removidos permanentemente.",
+      "confirm": "Excluir quadro"
+    },
+    "workspace": {
+      "viewBoard": "Quadro",
+      "viewList": "Lista",
+      "viewSwitcherLabel": "Modo de visualização",
+      "newTask": "Nova tarefa",
+      "settings": "Configurações",
+      "notFoundTitle": "Quadro não encontrado",
+      "notFoundDescription": "Este quadro não existe ou você não tem acesso a ele.",
+      "backToTeam": "Voltar para a equipe"
+    },
+    "filters": {
+      "searchPlaceholder": "Buscar por título ou descrição...",
+      "searchLabel": "Buscar tarefas",
+      "status": "Status",
+      "assignee": "Responsável",
+      "assigneeAll": "Todos os responsáveis",
+      "assigneeMe": "Atribuídas a mim",
+      "assigneeNone": "Sem responsável",
+      "priority": "Prioridade",
+      "label": "Etiquetas",
+      "dueBy": "Prazo até",
+      "clearAll": "Limpar filtros",
+      "noLabels": "Nenhuma etiqueta neste quadro",
+      "emptyResultTitle": "Nenhuma tarefa encontrada",
+      "emptyResultDescription": "Tente ajustar ou limpar os filtros ativos."
+    },
+    "kanban": {
+      "emptyColumn": "Sem tarefas",
+      "addTaskButton": "Adicionar tarefa",
+      "quickTitlePlaceholder": "Título da tarefa...",
+      "quickTitleLabel": "Título da nova tarefa em {{status}}",
+      "quickSubmit": "Adicionar",
+      "moveTaskHandle": "Arrastar tarefa #{{number}} {{title}}",
+      "columnRegion": "Coluna {{status}}",
+      "moveError": "Não foi possível mover a tarefa. A posição anterior foi restaurada.",
+      "filteredDragHint": "Arraste desativado enquanto há filtros ativos.",
+      "dnd": {
+        "instructions": "Para pegar um card, pressione espaço. Use as setas para mover e pressione espaço novamente para soltar, ou escape para cancelar.",
+        "pickedUp": "Card #{{number}} {{title}} selecionado.",
+        "movedOverColumn": "Card #{{number}} {{title}} sobre a coluna {{status}}.",
+        "movedOverCard": "Card #{{number}} {{title}} sobre #{{overNumber}} {{overTitle}} na coluna {{status}}.",
+        "droppedInColumn": "Card #{{number}} {{title}} solto na coluna {{status}}.",
+        "droppedCancelled": "Movimentação do card #{{number}} {{title}} cancelada."
+      }
+    },
+    "listView": {
+      "columns": {
+        "title": "Título",
+        "status": "Status",
+        "priority": "Prioridade",
+        "assignee": "Responsável",
+        "dueDate": "Prazo",
+        "updatedAt": "Atualização"
+      },
+      "sortBy": "Ordenar por {{column}}",
+      "unassigned": "Sem responsável",
+      "noDueDate": "—",
+      "emptyTitle": "Nenhuma tarefa ainda",
+      "emptyDescription": "Crie uma tarefa para começar a acompanhar o trabalho neste quadro."
+    },
+    "settings": {
+      "title": "Configurações do quadro",
+      "backToBoard": "Voltar ao quadro",
+      "general": {
+        "title": "Detalhes do quadro",
+        "nameLabel": "Nome",
+        "descriptionLabel": "Descrição",
+        "saved": "Alterações salvas.",
+        "dangerTitle": "Zona de perigo",
+        "dangerDescription": "Excluir este quadro apaga permanentemente todas as tarefas, status e etiquetas."
+      },
+      "statuses": {
+        "title": "Status",
+        "description": "Arraste para reordenar as colunas do quadro. Um status só pode ser excluído quando estiver vazio.",
+        "namePlaceholder": "Nome do novo status",
+        "nameLabel": "Nome do status",
+        "categoryLabel": "Categoria",
+        "addButton": "Adicionar status",
+        "dragHandle": "Reordenar status {{name}}",
+        "moveUp": "Mover {{name}} para cima",
+        "moveDown": "Mover {{name}} para baixo",
+        "renameLabel": "Nome do status {{name}}",
+        "saveRename": "Salvar",
+        "deleteButton": "Excluir",
+        "deleteAriaLabel": "Excluir {{name}}",
+        "deleteDialogTitle": "Excluir status",
+        "deleteDialogDescription": "Tem certeza de que deseja excluir o status {{name}}?",
+        "dnd": {
+          "instructions": "Para reordenar um status, pressione espaço, mova com as setas para cima ou para baixo e pressione espaço para soltar.",
+          "pickedUp": "Status {{name}} selecionado.",
+          "movedOver": "Status {{name}} sobre {{overName}}.",
+          "dropped": "Status {{name}} movido para a nova posição.",
+          "cancelled": "Reordenação do status {{name}} cancelada."
+        },
+        "categories": {
+          "TODO": "A fazer",
+          "IN_PROGRESS": "Em andamento",
+          "DONE": "Concluído"
+        }
+      },
+      "labels": {
+        "title": "Etiquetas",
+        "description": "Crie etiquetas com cores fixas para classificar tarefas neste quadro.",
+        "nameLabel": "Nome da etiqueta",
+        "namePlaceholder": "Ex.: Bug, Design, Backend",
+        "colorLabel": "Cor",
+        "addButton": "Adicionar etiqueta",
+        "empty": "Nenhuma etiqueta criada ainda.",
+        "deleteAriaLabel": "Excluir {{name}}",
+        "deleteDialogTitle": "Excluir etiqueta",
+        "deleteDialogDescription": "Excluir a etiqueta {{name}} também a removerá de todas as tarefas.",
+        "colors": {
+          "gray": "Cinza",
+          "red": "Vermelho",
+          "orange": "Laranja",
+          "yellow": "Amarelo",
+          "green": "Verde",
+          "teal": "Turquesa",
+          "blue": "Azul",
+          "indigo": "Índigo",
+          "purple": "Roxo",
+          "pink": "Rosa"
+        }
+      }
+    }
+  },
+  "tasks": {
+    "priorities": {
+      "LOW": "Baixa",
+      "MEDIUM": "Média",
+      "HIGH": "Alta",
+      "URGENT": "Urgente"
+    },
+    "createModal": {
+      "title": "Nova tarefa",
+      "description": "Preencha os detalhes da tarefa para adicioná-la ao quadro.",
+      "submit": "Criar tarefa"
+    },
+    "fields": {
+      "title": "Título",
+      "titlePlaceholder": "O que precisa ser feito?",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Detalhes, contexto ou critérios em markdown...",
+      "status": "Status",
+      "priority": "Prioridade",
+      "assignee": "Responsável",
+      "unassigned": "Sem responsável",
+      "dueDate": "Prazo",
+      "labels": "Etiquetas",
+      "selectLabels": "Selecionar etiquetas",
+      "creator": "Criada por",
+      "createdAt": "Criada em",
+      "updatedAt": "Atualizada em",
+      "validationTitleRequired": "Informe o título da tarefa.",
+      "validationTitleMaxLength": "O título deve ter no máximo {{max}} caracteres."
+    },
+    "drawer": {
+      "loading": "Carregando tarefa...",
+      "notFound": "Esta tarefa não foi encontrada ou foi excluída.",
+      "conflictTitle": "Conflito de edição",
+      "conflictReload": "Recarregar tarefa",
+      "saved": "Salvo",
+      "deleteButton": "Excluir tarefa",
+      "deleteDialogTitle": "Excluir tarefa",
+      "deleteDialogDescription": "Tem certeza de que deseja excluir #{{number}} {{title}}? Essa ação não pode ser desfeita.",
+      "deleteConfirm": "Excluir tarefa",
+      "overdue": "Vencido"
     }
   },
   "errors": {
@@ -216,6 +425,22 @@
         "email_mismatch": "Este convite foi enviado para outro endereço de e-mail. Entre com a conta correta para aceitar.",
         "gone": "Este convite expirou, já foi utilizado ou foi revogado.",
         "rate_limited": "Limite diário de convites desta equipe atingido. Tente novamente mais tarde."
+      },
+      "board": {
+        "last_status": "O quadro precisa manter pelo menos um status."
+      },
+      "status": {
+        "not_empty": "Mova ou exclua as tarefas deste status antes de removê-lo.",
+        "order_mismatch": "A lista de status mudou. Recarregue a página e tente reordenar novamente."
+      },
+      "label": {
+        "duplicate_name": "Já existe uma etiqueta com este nome neste quadro."
+      },
+      "task": {
+        "version_conflict": "Esta tarefa foi alterada por outra pessoa. Recarregue para ver a versão mais recente.",
+        "assignee_not_member": "O responsável selecionado não faz parte desta equipe.",
+        "label_not_in_board": "Uma das etiquetas selecionadas não pertence a este quadro.",
+        "invalid_position": "Não foi possível posicionar a tarefa nessa coluna. Atualize o quadro e tente novamente."
       }
     },
     "validation": {

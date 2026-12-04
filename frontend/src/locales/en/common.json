@@ -11,7 +11,14 @@
     "save": "Save",
     "saving": "Saving...",
     "close": "Close",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "create": "Create",
+    "creating": "Creating...",
+    "edit": "Edit",
+    "none": "None",
+    "clear": "Clear"
   },
   "nav": {
     "home": "Home",
@@ -27,7 +34,8 @@
     "switchTeam": "Switch team",
     "createTeam": "New team",
     "noTeams": "No teams yet",
-    "boardsPlaceholder": "Boards for this team will appear here soon."
+    "createBoard": "New board",
+    "noBoards": "No boards in this team."
   },
   "language": {
     "label": "Language",
@@ -95,7 +103,7 @@
       "renamePlaceholder": "Team name",
       "renameSuccess": "Team name updated.",
       "boardsSectionTitle": "Boards",
-      "boardsSectionDescription": "Kanban and list boards are coming in the next phase.",
+      "boardsSectionDescription": "Create boards to track deliverables in kanban or list view.",
       "membersSectionTitle": "Members & invitations",
       "membersSectionDescription": "View team members, manage roles, and send email invitations.",
       "notFoundTitle": "Team not found",
@@ -161,14 +169,215 @@
       "expiresLabel": "Expires on",
       "acceptButton": "Accept invitation",
       "accepting": "Accepting...",
-      "loginPrompt": "Sign in with the Google account for {{email}} to accept this invitation.",
-      "loginButton": "Sign in to accept",
       "wrongEmailWarning": "You are signed in as {{currentEmail}}, but this invitation was sent to {{inviteEmail}}.",
       "goneTitle": "Invitation unavailable",
       "goneDescription": "This invitation has expired, already been accepted, or been revoked.",
       "notFoundTitle": "Invitation not found",
       "notFoundDescription": "Check that the invitation link is complete or ask for a new one.",
       "goHome": "Go to home"
+    }
+  },
+  "boards": {
+    "list": {
+      "title": "Boards",
+      "createButton": "New board",
+      "emptyTitle": "No boards yet",
+      "emptyDescription": "Create this team's first board to organize tasks in kanban or list view.",
+      "taskCount_one": "{{count}} task",
+      "taskCount_other": "{{count}} tasks",
+      "updatedAt": "Updated {{date}}",
+      "renameAction": "Rename",
+      "deleteAction": "Delete",
+      "actionsMenuLabel": "Actions for board {{name}}"
+    },
+    "createDialog": {
+      "title": "New board",
+      "description": "Your board starts with default statuses ready to use.",
+      "nameLabel": "Board name",
+      "namePlaceholder": "e.g. Current sprint, Roadmap",
+      "descriptionLabel": "Description (optional)",
+      "descriptionPlaceholder": "Goal or scope for this board",
+      "submit": "Create board",
+      "validationNameRequired": "Please enter a board name.",
+      "validationNameMaxLength": "Board name must be at most {{max}} characters."
+    },
+    "renameDialog": {
+      "title": "Rename board",
+      "description": "Update the board's name or description.",
+      "submit": "Save changes"
+    },
+    "deleteDialog": {
+      "title": "Delete board",
+      "description": "Are you sure you want to delete {{name}}? All of its tasks, statuses, and labels will be permanently removed.",
+      "confirm": "Delete board"
+    },
+    "workspace": {
+      "viewBoard": "Board",
+      "viewList": "List",
+      "viewSwitcherLabel": "View mode",
+      "newTask": "New task",
+      "settings": "Settings",
+      "notFoundTitle": "Board not found",
+      "notFoundDescription": "This board does not exist or you do not have access to it.",
+      "backToTeam": "Back to team"
+    },
+    "filters": {
+      "searchPlaceholder": "Search by title or description...",
+      "searchLabel": "Search tasks",
+      "status": "Status",
+      "assignee": "Assignee",
+      "assigneeAll": "All assignees",
+      "assigneeMe": "Assigned to me",
+      "assigneeNone": "Unassigned",
+      "priority": "Priority",
+      "label": "Labels",
+      "dueBy": "Due by",
+      "clearAll": "Clear filters",
+      "noLabels": "No labels in this board",
+      "emptyResultTitle": "No matching tasks",
+      "emptyResultDescription": "Try adjusting or clearing your active filters."
+    },
+    "kanban": {
+      "emptyColumn": "No tasks",
+      "addTaskButton": "Add task",
+      "quickTitlePlaceholder": "Task title...",
+      "quickTitleLabel": "New task title in {{status}}",
+      "quickSubmit": "Add",
+      "moveTaskHandle": "Drag task #{{number}} {{title}}",
+      "columnRegion": "Column {{status}}",
+      "moveError": "Could not move the task. The previous position has been restored.",
+      "filteredDragHint": "Dragging is disabled while filters are active.",
+      "dnd": {
+        "instructions": "To pick up a card, press space. Use arrow keys to move and press space again to drop, or escape to cancel.",
+        "pickedUp": "Picked up card #{{number}} {{title}}.",
+        "movedOverColumn": "Card #{{number}} {{title}} is over column {{status}}.",
+        "movedOverCard": "Card #{{number}} {{title}} is over #{{overNumber}} {{overTitle}} in column {{status}}.",
+        "droppedInColumn": "Dropped card #{{number}} {{title}} in column {{status}}.",
+        "droppedCancelled": "Cancelled moving card #{{number}} {{title}}."
+      }
+    },
+    "listView": {
+      "columns": {
+        "title": "Title",
+        "status": "Status",
+        "priority": "Priority",
+        "assignee": "Assignee",
+        "dueDate": "Due date",
+        "updatedAt": "Updated"
+      },
+      "sortBy": "Sort by {{column}}",
+      "unassigned": "Unassigned",
+      "noDueDate": "—",
+      "emptyTitle": "No tasks yet",
+      "emptyDescription": "Create a task to start tracking work on this board."
+    },
+    "settings": {
+      "title": "Board settings",
+      "backToBoard": "Back to board",
+      "general": {
+        "title": "Board details",
+        "nameLabel": "Name",
+        "descriptionLabel": "Description",
+        "saved": "Changes saved.",
+        "dangerTitle": "Danger zone",
+        "dangerDescription": "Deleting this board permanently removes all of its tasks, statuses, and labels."
+      },
+      "statuses": {
+        "title": "Statuses",
+        "description": "Drag to reorder board columns. A status can only be deleted when empty.",
+        "namePlaceholder": "New status name",
+        "nameLabel": "Status name",
+        "categoryLabel": "Category",
+        "addButton": "Add status",
+        "dragHandle": "Reorder status {{name}}",
+        "moveUp": "Move {{name}} up",
+        "moveDown": "Move {{name}} down",
+        "renameLabel": "Name for status {{name}}",
+        "saveRename": "Save",
+        "deleteButton": "Delete",
+        "deleteAriaLabel": "Delete {{name}}",
+        "deleteDialogTitle": "Delete status",
+        "deleteDialogDescription": "Are you sure you want to delete status {{name}}?",
+        "dnd": {
+          "instructions": "To reorder a status, press space, use up or down arrow keys to move, and press space to drop.",
+          "pickedUp": "Picked up status {{name}}.",
+          "movedOver": "Status {{name}} is over {{overName}}.",
+          "dropped": "Dropped status {{name}} in new position.",
+          "cancelled": "Cancelled reordering status {{name}}."
+        },
+        "categories": {
+          "TODO": "To do",
+          "IN_PROGRESS": "In progress",
+          "DONE": "Done"
+        }
+      },
+      "labels": {
+        "title": "Labels",
+        "description": "Create labels with fixed palette colors to categorize tasks on this board.",
+        "nameLabel": "Label name",
+        "namePlaceholder": "e.g. Bug, Design, Backend",
+        "colorLabel": "Color",
+        "addButton": "Add label",
+        "empty": "No labels created yet.",
+        "deleteAriaLabel": "Delete {{name}}",
+        "deleteDialogTitle": "Delete label",
+        "deleteDialogDescription": "Deleting label {{name}} will also remove it from all tasks.",
+        "colors": {
+          "gray": "Gray",
+          "red": "Red",
+          "orange": "Orange",
+          "yellow": "Yellow",
+          "green": "Green",
+          "teal": "Teal",
+          "blue": "Blue",
+          "indigo": "Indigo",
+          "purple": "Purple",
+          "pink": "Pink"
+        }
+      }
+    }
+  },
+  "tasks": {
+    "priorities": {
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High",
+      "URGENT": "Urgent"
+    },
+    "createModal": {
+      "title": "New task",
+      "description": "Fill in the task details to add it to this board.",
+      "submit": "Create task"
+    },
+    "fields": {
+      "title": "Title",
+      "titlePlaceholder": "What needs to get done?",
+      "description": "Description",
+      "descriptionPlaceholder": "Details, context, or criteria in markdown...",
+      "status": "Status",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "unassigned": "Unassigned",
+      "dueDate": "Due date",
+      "labels": "Labels",
+      "selectLabels": "Select labels",
+      "creator": "Created by",
+      "createdAt": "Created",
+      "updatedAt": "Updated",
+      "validationTitleRequired": "Please enter a task title.",
+      "validationTitleMaxLength": "Title must be at most {{max}} characters."
+    },
+    "drawer": {
+      "loading": "Loading task...",
+      "notFound": "This task was not found or was deleted.",
+      "conflictTitle": "Edit conflict",
+      "conflictReload": "Reload task",
+      "saved": "Saved",
+      "deleteButton": "Delete task",
+      "deleteDialogTitle": "Delete task",
+      "deleteDialogDescription": "Are you sure you want to delete #{{number}} {{title}}? This action cannot be undone.",
+      "deleteConfirm": "Delete task",
+      "overdue": "Overdue"
     }
   },
   "errors": {
@@ -216,6 +425,22 @@
         "email_mismatch": "This invitation was sent to a different email address. Sign in with the matching account to accept.",
         "gone": "This invitation has expired, already been used, or been revoked.",
         "rate_limited": "This team reached its daily invitation limit. Try again later."
+      },
+      "board": {
+        "last_status": "A board must keep at least one status."
+      },
+      "status": {
+        "not_empty": "Move or delete the tasks in this status before deleting it.",
+        "order_mismatch": "The status list changed. Reload the page and try reordering again."
+      },
+      "label": {
+        "duplicate_name": "A label with this name already exists on this board."
+      },
+      "task": {
+        "version_conflict": "This task was updated by someone else. Reload to see the latest version.",
+        "assignee_not_member": "The selected assignee is not a member of this team.",
+        "label_not_in_board": "One of the selected labels does not belong to this board.",
+        "invalid_position": "Could not place the task in that column. Refresh the board and try again."
       }
     },
     "validation": {

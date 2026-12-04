@@ -54,24 +54,33 @@ class SecurityConfiguration {
             @Value("${GOOGLE_CLIENT_SECRET:}") String googleClientSecret) throws Exception {
 
         RequestMatcher api = withDefaults().matcher("/api/**");
+        RequestMatcher devLogin = withDefaults().matcher(HttpMethod.POST, "/api/dev/login");
+        boolean devEndpoints = environment.acceptsProfiles(Profiles.of(DevLoginController.PROFILE));
         http
                 .requestCache(AbstractHttpConfigurer::disable)
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
                 .authorizeHttpRequests(auth -> {
-                    if (environment.acceptsProfiles(Profiles.of(DevLoginController.PROFILE))) {
+                    if (devEndpoints) {
+                        auth.requestMatchers(devLogin).permitAll();
                         auth.requestMatchers(HttpMethod.GET, "/v3/api-docs").permitAll();
                     }
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                            .requestMatchers(HttpMethod.POST, "/api/dev/login").permitAll()
                             .requestMatchers("/oauth2/authorization/google", "/login/oauth2/code/google",
                                     "/actuator/health").permitAll()
                             .requestMatchers(api).authenticated()
                             .anyRequest().denyAll();
                 })
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint((request, response, failure) -> writeProblem(json, request,
-                                response, HttpStatus.UNAUTHORIZED, "auth.unauthenticated", "Authentication is required."))
+                        .authenticationEntryPoint((request, response, failure) -> {
+                            if (!devEndpoints && devLogin.matches(request)) {
+                                writeProblem(json, request, response, HttpStatus.NOT_FOUND,
+                                        "resource.not_found", "Resource not found.");
+                            } else {
+                                writeProblem(json, request, response, HttpStatus.UNAUTHORIZED,
+                                        "auth.unauthenticated", "Authentication is required.");
+                            }
+                        })
                         .accessDeniedHandler((request, response, failure) -> writeProblem(json, request,
                                 response, HttpStatus.FORBIDDEN,
                                 failure instanceof CsrfException ? "auth.csrf_invalid" : "auth.forbidden",

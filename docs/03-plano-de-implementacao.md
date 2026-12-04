@@ -145,7 +145,7 @@ Critérios: seções 3 a 6 (sem subtarefas, comentários, anexos nem histórico)
 **[C]**
 - `board`: CRUD de `Board`, com os 3 status padrão criados junto, e CRUD e reordenação de `Status`. Só remove um status vazio.
 - `task`: CRUD de `Task`, `POST /api/tasks/{id}/move {statusId, beforeTaskId?, afterTaskId?}`, fractional indexing e `@Version`.
-- `GET /api/boards/{id}/tasks` com filtros: `status`, `assignee`, `priority`, `label`, `dueBefore` e `q`.
+- `GET /api/boards/{id}/tasks` com filtros: `status`, `assignee`, `priority`, `label`, `dueBy` e `q`.
 - Etiquetas por quadro.
 
 **[A]**
@@ -159,6 +159,112 @@ Critérios: seções 3 a 6 (sem subtarefas, comentários, anexos nem histórico)
 **[L]**
 - Revisão.
 - E2E: "criar quadro → criar tarefa → arrastar para Em andamento → recarregar → continua lá".
+
+### Fase 2: contrato e regras (definido pelo coordenador)
+
+**Detalhes da Fase 1 que entram primeiro [C]:**
+- O `application-dev.yml` passa a valer **só** no perfil `dev`, e não mais em todo perfil diferente de `prod`.
+- O `permitAll` de `POST /api/dev/login` vai para dentro do bloco do perfil.
+- O e-mail de convite ganha uma parte `text/plain` e mostra o nome da equipe, o papel e a data de expiração.
+- `hasMemberWithEmail` passa a fazer uma única consulta.
+
+**Permissões:** todo membro da equipe cria, edita e move quadros, status, etiquetas e tarefas. **Excluir um quadro** é só para OWNER e ADMIN. **Excluir uma tarefa** é para o criador dela, OWNER ou ADMIN. Para quem não é membro, a resposta é sempre 404.
+
+**Quadros e status:**
+
+| Método e rota | Resposta |
+|---|---|
+| `POST /api/teams/{teamId}/boards {name, description?}` | 201 `Board` |
+| `GET /api/teams/{teamId}/boards` | `BoardSummary[] {id, name, taskCount, updatedAt}` |
+| `GET /api/boards/{boardId}` | `Board {id, teamId, name, description, statuses: Status[], labels: Label[], version, createdAt, updatedAt}` |
+| `PATCH /api/boards/{boardId} {name?, description?, version}` | `Board` |
+| `DELETE /api/boards/{boardId}` | 204 (apaga também as tarefas) |
+| `POST /api/boards/{boardId}/statuses {name, category}` | 201 `Status {id, name, category, position, version}`, colocado no fim |
+| `PATCH /api/statuses/{statusId} {name?, category?, version}` | `Status` |
+| `PUT /api/boards/{boardId}/status-order {statusIds: [...]}` | `Status[]`. A lista precisa ter exatamente todos os status do quadro, senão responde 400 `status.order_mismatch` |
+| `DELETE /api/statuses/{statusId}` | 204. Se o status tiver tarefas, 409 `status.not_empty`. Se for o último status do quadro, 409 `board.last_status` |
+
+- `category` aceita `TODO`, `IN_PROGRESS` ou `DONE`.
+- Um quadro novo nasce com 3 status, com os nomes no idioma de quem criou:
+  - pt-BR: "A fazer" (TODO), "Em andamento" (IN_PROGRESS) e "Concluído" (DONE);
+  - en: "To do", "In progress" e "Done".
+
+**Etiquetas:**
+- Rotas:
+  - `GET /api/boards/{boardId}/labels`
+  - `POST /api/boards/{boardId}/labels {name, color}`
+  - `PATCH /api/labels/{id} {name?, color?}`
+  - `DELETE /api/labels/{id}` (a etiqueta também sai das tarefas)
+- `color` é uma destas chaves fixas: `gray`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`. O front transforma a chave em cor.
+- Os nomes são únicos dentro do quadro, sem diferenciar maiúsculas. Nome repetido responde 409 `label.duplicate_name`.
+
+**Tarefas:**
+
+| Método e rota | Resposta |
+|---|---|
+| `POST /api/boards/{boardId}/tasks {title, description?, statusId?, priority?, assigneeId?, dueDate?, labelIds?}` | 201 `Task`. Sem `statusId`, vai para o primeiro status. A tarefa entra no fim da coluna |
+| `GET /api/boards/{boardId}/tasks?status=&assignee=&priority=&label=&dueBy=&q=` | `TaskSummary[]` |
+| `GET /api/tasks/{taskId}` | `Task` |
+| `PATCH /api/tasks/{taskId} {title?, description?, priority?, assigneeId?, dueDate?, labelIds?, version}` | `Task`. Versão desatualizada responde 409 `task.version_conflict` |
+| `POST /api/tasks/{taskId}/move {statusId, afterTaskId?, beforeTaskId?}` | `Task` |
+| `DELETE /api/tasks/{taskId}` | 204 |
+
+- `TaskSummary` tem os campos:
+  - `id`, `number`, `title`, `statusId`, `position`, `priority`;
+  - `assignee {id, name, avatarUrl}?`, `dueDate`, `labels: Label[]`;
+  - `creatorId`, `createdAt`, `updatedAt`, `version`.
+- `Task` tem tudo do `TaskSummary`, mais `description`, `boardId` e `creator {id, name, avatarUrl}`.
+- `number` é sequencial por quadro (1, 2, 3…) e aparece na interface como `#12`. É gerado sem colisão, mesmo com criações simultâneas.
+- `priority` aceita `LOW`, `MEDIUM`, `HIGH` ou `URGENT`. O padrão é `MEDIUM`.
+- Limites: `title` de 1 a 200 caracteres. `description` em markdown, com até 20.000 caracteres.
+- **Semântica do PATCH:** campo ausente fica como está, e `null` limpa o valor (`assigneeId`, `dueDate`, `description`). `labelIds` substitui o conjunto inteiro.
+- O responsável precisa ser membro da equipe. Se não for, responde 400 `task.assignee_not_member`. Etiqueta de outro quadro responde 400 `task.label_not_in_board`.
+- **Mover:** `afterTaskId` é o card que fica logo **acima** do card movido, e `beforeTaskId` é o card logo **abaixo**. Sem nenhum dos dois, a coluna está vazia. Os dois precisam estar no `statusId` de destino, senão responde 400 `task.invalid_position`. Mover não exige `version`, mas incrementa a versão.
+- **Filtros:**
+  - `status`, `priority` e `label` podem se repetir, e valores repetidos são combinados com OU;
+  - `assignee` aceita um uuid, `me` ou `none`;
+  - `dueBy` é uma data ISO (`YYYY-MM-DD`) e é **inclusiva**: traz as tarefas com `dueDate <= dueBy`. Tarefas sem prazo ficam de fora. Na interface, aparece como "Prazo até" / "Due by";
+  - `q` busca no título e na descrição, sem diferenciar maiúsculas.
+
+  Filtros diferentes são combinados com E. O resultado vem ordenado pela posição do status e depois pela posição da tarefa.
+- **Fractional indexing:**
+  - a posição é uma string em base62, calculada no backend;
+  - a coluna `position` usa `COLLATE "C"`, para a ordenação ser byte a byte;
+  - o gerador de chaves tem testes unitários próprios;
+  - se a chave crescer demais, a coluna é rebalanceada.
+- **Eventos**, publicados já nesta fase (os listeners chegam nas Fases 3 a 5):
+  - `TaskCreated`
+  - `TaskChanged {taskId, boardId, actorId, at, changes: [{field, oldValue, newValue}]}`
+  - `TaskMoved`
+  - `TaskDeleted`
+
+**Front:**
+- **Rotas:**
+  - a home da equipe lista os quadros;
+  - o quadro fica em `/teams/:teamId/boards/:boardId`, com `?view=board|list` e os filtros na URL;
+  - o painel da tarefa abre por `?task=<id>`, então o link pode ser compartilhado;
+  - a configuração do quadro (status e etiquetas) fica em `/teams/:teamId/boards/:boardId/settings`.
+- **Sidebar:** lista os quadros da equipe ativa.
+- **Kanban:**
+  - arrastar e soltar com dnd-kit, entre colunas e dentro da mesma coluna;
+  - atualização otimista, com rollback e mensagem traduzida se der erro;
+  - criação rápida no rodapé de cada coluna;
+  - o card mostra o `#número`, o título, a prioridade, o avatar do responsável, o prazo (em vermelho se estiver vencido) e as etiquetas.
+- **Lista:**
+  - tabela com as colunas título, status, prioridade, responsável, prazo e atualização, ordenável no cliente;
+  - usa a mesma barra de filtros do kanban.
+- **Painel da tarefa:** edição de cada campo direto no painel. Ao receber 409, mostra um aviso e recarrega a tarefa.
+- **Criação de tarefa:** um modal com todos os campos. A seção de hooks entra na Fase 4.
+
+**E2E [L]:**
+- O fluxo principal: criar um quadro, ver as 3 colunas, criar uma tarefa, arrastar para "Em andamento", recarregar e conferir que ela continua lá.
+- Reordenar dentro da coluna.
+- Filtrar por prioridade na lista.
+- Configurar status:
+  - criar, renomear e reordenar;
+  - apagar um status vazio funciona;
+  - apagar um status com tarefas responde 409.
+- Quadro de outra equipe responde 404.
 
 ## Fase 3: Detalhes da tarefa
 Critérios: seção 6 (subtarefas, comentários, anexos e histórico).

@@ -18,8 +18,6 @@ interface UserJpaRepository extends Repository<UserEntity, UUID> {
 
     List<UserEntity> findByIdIn(Collection<UUID> ids);
 
-    boolean existsByIdInAndEmail(Collection<UUID> ids, String email);
-
     @Modifying
     @Query(value = """
             INSERT INTO users (id, provider, subject, email, name, avatar_url, locale)
