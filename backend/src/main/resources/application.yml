@@ -1,0 +1,40 @@
+spring:
+  config:
+    import: optional:file:../.env[.properties],optional:file:./.env[.properties]
+  application:
+    name: OpenDashboard
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/opendashboard}
+    username: ${DB_USER:opendashboard}
+    password: ${DB_PASSWORD:opendashboard}
+  flyway:
+    enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  session:
+    jdbc:
+      initialize-schema: never
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+
+springdoc:
+  paths-to-match: /api/**
+  api-docs:
+    version: OPENAPI_3_0
+  override-with-generic-response: false
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true

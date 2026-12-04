@@ -1,0 +1,99 @@
+{
+  "app": {
+    "name": "OpenDashboard",
+    "tagline": "Organize teams, boards, and tasks with clarity."
+  },
+  "common": {
+    "retry": "Try again",
+    "dismiss": "Dismiss alert"
+  },
+  "nav": {
+    "home": "Home",
+    "teams": "Teams",
+    "boards": "Boards",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "primaryLabel": "Primary navigation"
+  },
+  "sidebar": {
+    "teamsPlaceholder": "Your teams will appear here soon.",
+    "boardsPlaceholder": "Select a team to view its boards."
+  },
+  "language": {
+    "label": "Language",
+    "pt-BR": "Português (Brasil)",
+    "en": "English",
+    "short": {
+      "pt-BR": "PT",
+      "en": "EN"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in to OpenDashboard",
+      "subtitle": "Access your boards and tasks with your Google account.",
+      "googleButton": "Continue with Google",
+      "footerHint": "Sign in exclusively with a Google account.",
+      "dividerOr": "or",
+      "devSectionTitle": "Development sign-in",
+      "devBadge": "DEV",
+      "emailLabel": "Email",
+      "emailPlaceholder": "dev@opendashboard.local",
+      "nameLabel": "Name",
+      "namePlaceholder": "Your name",
+      "devSubmit": "Sign in as dev",
+      "devSubmitting": "Signing in...",
+      "validationEmailRequired": "Please enter a valid email address.",
+      "validationEmailMaxLength": "Email must be at most {{max}} characters.",
+      "validationNameRequired": "Please enter your name.",
+      "validationNameMaxLength": "Name must be at most {{max}} characters."
+    },
+    "menu": {
+      "accountLabel": "Account",
+      "logout": "Sign out",
+      "loggingOut": "Signing out...",
+      "avatarAlt": "Profile picture of {{name}}"
+    },
+    "loadingSession": "Checking your session...",
+    "sessionErrorTitle": "Unable to load your session"
+  },
+  "home": {
+    "greeting": "Hello, {{name}}",
+    "subtitle": "Your workspace is ready. Soon you will be able to manage teams, boards, and tasks right here.",
+    "accountCard": {
+      "title": "Active session",
+      "emailLabel": "Email",
+      "localeLabel": "Preferred language"
+    },
+    "upcomingCard": {
+      "title": "Coming up next",
+      "teamsTitle": "Teams & invitations",
+      "teamsDescription": "Create teams, invite teammates by email, and manage roles.",
+      "boardsTitle": "Kanban & list boards",
+      "boardsDescription": "Track work across statuses with real-time updates."
+    }
+  },
+  "errors": {
+    "unknown": "Something went wrong. Please try again.",
+    "network": "Could not reach the server. Check your connection and try again.",
+    "http": {
+      "400": "Some provided fields are invalid. Review the form and try again.",
+      "401": "Your session has expired. Please sign in again.",
+      "403": "You do not have permission to perform this action.",
+      "404": "The requested resource could not be found.",
+      "409": "This record was updated by someone else. Reload to see the latest version.",
+      "422": "The submitted data could not be processed.",
+      "429": "Too many requests. Please wait a moment and try again.",
+      "500": "Internal server error. Please try again shortly.",
+      "502": "The server is temporarily unavailable.",
+      "503": "Service temporarily unavailable."
+    },
+    "validation": {
+      "NotBlank": "This field is required.",
+      "NotNull": "This field is required.",
+      "Email": "Enter a valid email address.",
+      "Size": "Value length is outside the allowed range.",
+      "invalid": "Invalid value."
+    }
+  }
+}

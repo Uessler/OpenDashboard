@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+
+:root {
+  /* Neutrals — crisp light theme with generous whitespace */
+  --background: oklch(0.988 0.002 247.8);
+  --foreground: oklch(0.165 0.006 285.8);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.165 0.006 285.8);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.165 0.006 285.8);
+
+  /* Single refined indigo accent */
+  --primary: oklch(0.498 0.212 264.2);
+  --primary-foreground: oklch(0.99 0.002 264.2);
+
+  --secondary: oklch(0.964 0.003 264.5);
+  --secondary-foreground: oklch(0.24 0.006 285.8);
+
+  --muted: oklch(0.964 0.003 264.5);
+  --muted-foreground: oklch(0.52 0.012 285.9);
+
+  --accent: oklch(0.955 0.018 264.2);
+  --accent-foreground: oklch(0.42 0.175 264.2);
+
+  --destructive: oklch(0.555 0.205 27.3);
+  --destructive-foreground: oklch(0.99 0.002 27.3);
+
+  /* Hairline neutral borders */
+  --border: oklch(0.916 0.004 286.3);
+  --input: oklch(0.895 0.005 286.3);
+  --ring: oklch(0.498 0.212 264.2);
+
+  /* Sidebar surface */
+  --sidebar: oklch(0.995 0.001 247.8);
+  --sidebar-foreground: oklch(0.24 0.006 285.8);
+  --sidebar-border: oklch(0.922 0.004 286.3);
+
+  /* Radii & layout tokens */
+  --radius: 0.5rem;
+  --sidebar-width: 15.5rem;
+  --topbar-height: 3.5rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --radius-sm: calc(var(--radius) - 0.125rem);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 0.125rem);
+  --radius-xl: calc(var(--radius) + 0.25rem);
+
+  --font-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: var(--foreground);
+    background-color: var(--background);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}

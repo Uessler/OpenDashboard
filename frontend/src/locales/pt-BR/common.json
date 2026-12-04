@@ -1,0 +1,99 @@
+{
+  "app": {
+    "name": "OpenDashboard",
+    "tagline": "Organize equipes, quadros e tarefas com clareza."
+  },
+  "common": {
+    "retry": "Tentar novamente",
+    "dismiss": "Fechar aviso"
+  },
+  "nav": {
+    "home": "Início",
+    "teams": "Equipes",
+    "boards": "Quadros",
+    "openMenu": "Abrir menu de navegação",
+    "closeMenu": "Fechar menu de navegação",
+    "primaryLabel": "Navegação principal"
+  },
+  "sidebar": {
+    "teamsPlaceholder": "Suas equipes aparecerão aqui em breve.",
+    "boardsPlaceholder": "Selecione uma equipe para ver os quadros."
+  },
+  "language": {
+    "label": "Idioma",
+    "pt-BR": "Português (Brasil)",
+    "en": "English",
+    "short": {
+      "pt-BR": "PT",
+      "en": "EN"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Entrar no OpenDashboard",
+      "subtitle": "Acesse seus quadros e tarefas com sua conta Google.",
+      "googleButton": "Entrar com Google",
+      "footerHint": "Acesso exclusivo via conta Google.",
+      "dividerOr": "ou",
+      "devSectionTitle": "Acesso de desenvolvimento",
+      "devBadge": "DEV",
+      "emailLabel": "E-mail",
+      "emailPlaceholder": "dev@opendashboard.local",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Seu nome",
+      "devSubmit": "Entrar em modo dev",
+      "devSubmitting": "Entrando...",
+      "validationEmailRequired": "Informe um e-mail válido.",
+      "validationEmailMaxLength": "O e-mail deve ter no máximo {{max}} caracteres.",
+      "validationNameRequired": "Informe seu nome.",
+      "validationNameMaxLength": "O nome deve ter no máximo {{max}} caracteres."
+    },
+    "menu": {
+      "accountLabel": "Conta",
+      "logout": "Sair",
+      "loggingOut": "Saindo...",
+      "avatarAlt": "Foto de perfil de {{name}}"
+    },
+    "loadingSession": "Verificando sua sessão...",
+    "sessionErrorTitle": "Não foi possível carregar sua sessão"
+  },
+  "home": {
+    "greeting": "Olá, {{name}}",
+    "subtitle": "Seu espaço de trabalho está pronto. Em breve você poderá gerenciar equipes, quadros e tarefas por aqui.",
+    "accountCard": {
+      "title": "Sessão ativa",
+      "emailLabel": "E-mail",
+      "localeLabel": "Idioma preferido"
+    },
+    "upcomingCard": {
+      "title": "Próximos passos",
+      "teamsTitle": "Equipes e convites",
+      "teamsDescription": "Crie equipes, convide colegas por e-mail e defina permissões.",
+      "boardsTitle": "Quadros kanban e lista",
+      "boardsDescription": "Organize entregas por status com atualização em tempo real."
+    }
+  },
+  "errors": {
+    "unknown": "Ocorreu um erro inesperado. Tente novamente.",
+    "network": "Não foi possível conectar ao servidor. Verifique sua conexão.",
+    "http": {
+      "400": "Alguns dados informados são inválidos. Revise os campos e tente novamente.",
+      "401": "Sua sessão expirou. Faça login novamente.",
+      "403": "Você não tem permissão para executar esta ação.",
+      "404": "O recurso solicitado não foi encontrado.",
+      "409": "Este registro foi alterado por outra pessoa. Recarregue para ver a versão mais recente.",
+      "422": "Não foi possível processar os dados enviados.",
+      "429": "Muitas tentativas em sequência. Aguarde um instante e tente novamente.",
+      "500": "Erro interno no servidor. Tente novamente em instantes.",
+      "502": "O servidor está temporariamente indisponível.",
+      "503": "Serviço temporariamente indisponível."
+    },
+    "validation": {
+      "NotBlank": "Este campo é obrigatório.",
+      "NotNull": "Este campo é obrigatório.",
+      "Email": "Informe um endereço de e-mail válido.",
+      "Size": "O tamanho informado está fora do limite permitido.",
+      "invalid": "Valor inválido."
+    }
+  }
+}

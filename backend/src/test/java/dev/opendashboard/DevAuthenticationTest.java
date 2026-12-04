@@ -1,0 +1,178 @@
+package dev.opendashboard;
+
+import dev.opendashboard.identity.application.port.in.LoginWithGoogle;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.net.CookieManager;
+import java.net.HttpCookie;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@ActiveProfiles("test")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET="})
+class DevAuthenticationTest extends PostgresIntegrationTest {
+
+    private static final String LOGIN_JSON = """
+            {"email":"Ada@example.test","name":"Ada Lovelace"}
+            """;
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private JsonMapper json;
+
+    @Autowired
+    private LoginWithGoogle googleLogin;
+
+    private final CookieManager cookies = new CookieManager();
+    private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
+
+    @Test
+    void persistsLoginAcrossRequestsAndInvalidatesItOnLogout() throws Exception {
+        assertThat(get("/api/me").statusCode()).isEqualTo(401);
+        assertThat(cookie("XSRF-TOKEN").isHttpOnly()).isFalse();
+
+        var login = post("/api/dev/login", LOGIN_JSON, true);
+        assertThat(login.statusCode()).isEqualTo(200);
+        assertThat(cookie("SESSION").isHttpOnly()).isTrue();
+        var body = json.readTree(login.body());
+        assertThat(UUID.fromString(body.path("id").asText()).version()).isEqualTo(7);
+        assertThat(body.path("email").asText()).isEqualTo("ada@example.test");
+        assertThat(body.path("name").asText()).isEqualTo("Ada Lovelace");
+        assertThat(body.path("avatarUrl").isNull()).isTrue();
+        assertThat(body.path("locale").asText()).isEqualTo("pt-BR");
+
+        var me = get("/api/me");
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(me.body())).isEqualTo(body);
+
+        assertThat(post("/logout", "", false).statusCode()).isEqualTo(403);
+        assertThat(post("/logout", "", true).statusCode()).isEqualTo(204);
+        assertThat(get("/api/me").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void rejectsPostWithoutCsrfEvenAfterIssuingTheCookie() throws Exception {
+        get("/api/me");
+
+        var response = post("/api/dev/login", LOGIN_JSON, false);
+
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+        assertThat(json.readTree(response.body()).path("status").asInt()).isEqualTo(403);
+    }
+
+    @Test
+    void returnsValidationErrorsAsProblemDetail() throws Exception {
+        get("/api/me");
+
+        var response = post("/api/dev/login", """
+                {"email":"invalid","name":" "}
+                """, true);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.headers().firstValue("Content-Type").orElseThrow()).startsWith("application/problem+json");
+        var errors = json.readTree(response.body()).path("errors");
+        assertThat(errors).hasSize(2);
+        assertThat(errors).allSatisfy(error -> {
+            assertThat(error.path("field").asText()).isIn("email", "name");
+            assertThat(error.path("code").asText()).isIn("Email", "NotBlank");
+            assertThat(error.path("message").asText()).isNotBlank();
+        });
+    }
+
+    @Test
+    void upsertsGoogleProfilesBySubjectAndKeepsTheInitialLocale() {
+        var first = googleLogin.login(new LoginWithGoogle.GoogleProfile(
+                "12345", "first@example.test", "First", null, "pt-BR"));
+        var latest = googleLogin.login(new LoginWithGoogle.GoogleProfile(
+                "12345", "latest@example.test", "Latest", "https://example.test/avatar", "en"));
+
+        assertThat(latest.id()).isEqualTo(first.id());
+        assertThat(latest.email()).isEqualTo("latest@example.test");
+        assertThat(latest.name()).isEqualTo("Latest");
+        assertThat(latest.avatarUrl()).isEqualTo("https://example.test/avatar");
+        assertThat(latest.locale()).isEqualTo("pt-BR");
+    }
+
+    @Test
+    void exportOpenApi() throws Exception {
+        var response = get("/v3/api-docs");
+        assertThat(response.statusCode()).isEqualTo(200);
+        var document = json.readTree(response.body());
+        assertThat(document.at("/paths/~1api~1me/get/operationId").asText()).isEqualTo("getCurrentUser");
+        assertThat(document.at("/paths/~1api~1dev~1login/post/operationId").asText()).isEqualTo("devLogin");
+        assertThat(document.at("/paths/~1logout/post/operationId").asText()).isEqualTo("logout");
+        assertThat(document.at("/components/securitySchemes/csrf/type").asText()).isEqualTo("apiKey");
+        assertThat(document.at("/components/securitySchemes/csrf/in").asText()).isEqualTo("header");
+        assertThat(document.at("/components/securitySchemes/csrf/name").asText()).isEqualTo("X-XSRF-TOKEN");
+        assertThat(document.at("/paths/~1api~1dev~1login/post/security/0/csrf").isArray()).isTrue();
+        assertThat(document.at("/paths/~1logout/post/security/0/csrf").isArray()).isTrue();
+        assertThat(document.at("/paths/~1api~1dev~1login/post/parameters").isMissingNode()).isTrue();
+        assertThat(document.at("/paths/~1logout/post/parameters").isMissingNode()).isTrue();
+
+        assertProblemResponse(document, "/paths/~1api~1dev~1login/post/responses/400", "BadRequest");
+        assertProblemResponse(document, "/paths/~1api~1me/get/responses/401", "Unauthorized");
+        assertProblemResponse(document, "/paths/~1api~1dev~1login/post/responses/403", "Forbidden");
+        assertProblemResponse(document, "/paths/~1logout/post/responses/403", "Forbidden");
+
+        assertThat(document.at("/components/schemas/CurrentUserResponse/properties/avatarUrl/nullable")
+                .asBoolean()).isTrue();
+        assertThat(document.at("/components/schemas/ApiProblem/properties/errors/items/$ref").asText())
+                .isEqualTo("#/components/schemas/FieldError");
+        assertThat(document.at("/components/schemas/FieldError/properties/code/type").asText())
+                .isEqualTo("string");
+
+        String output = System.getProperty("opendashboard.openapi.output");
+        if (output != null) {
+            Files.writeString(Path.of(output), response.body().stripTrailing() + "\n");
+        }
+    }
+
+    private static void assertProblemResponse(JsonNode document, String responsePath, String componentName) {
+        String componentPath = "/components/responses/" + componentName;
+        assertThat(document.at(responsePath + "/$ref").asText()).isEqualTo("#" + componentPath);
+        assertThat(document.at(componentPath + "/content/application~1problem+json/schema/$ref").asText())
+                .isEqualTo("#/components/schemas/ApiProblem");
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> post(String path, String body, boolean withCsrf) throws Exception {
+        var request = request(path).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (withCsrf) {
+            request.header("X-XSRF-TOKEN", cookie("XSRF-TOKEN").getValue());
+        }
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Accept-Language", "pt-BR");
+    }
+
+    private HttpCookie cookie(String name) {
+        return cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> cookie.getName().equals(name))
+                .findFirst()
+                .orElseThrow();
+    }
+}
