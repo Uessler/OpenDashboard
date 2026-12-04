@@ -14,11 +14,13 @@ import dev.opendashboard.task.TaskCreated;
 import dev.opendashboard.task.TaskDeleted;
 import dev.opendashboard.task.TaskMoved;
 import dev.opendashboard.task.TaskPriority;
+import dev.opendashboard.task.application.TaskHistory.Reference;
 import dev.opendashboard.task.application.port.in.TaskUseCases;
 import dev.opendashboard.task.domain.Task;
 import dev.opendashboard.task.domain.TaskFilter;
 import dev.opendashboard.task.domain.port.out.TaskRepository;
 import dev.opendashboard.task.domain.port.out.TaskRepository.PositionedTask;
+import dev.opendashboard.task.domain.port.out.TaskRepository.TaskRow;
 import dev.opendashboard.team.TeamAccessPolicy;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -42,23 +44,28 @@ class TaskService implements TaskUseCases {
 
     private final TaskRepository tasks;
     private final BoardAccess boards;
+    private final TaskAccess access;
+    private final TaskHistory history;
     private final TeamAccessPolicy teams;
     private final UserDirectory users;
     private final ApplicationEventPublisher events;
 
     TaskService(TaskRepository tasks, BoardAccess boards, TeamAccessPolicy teams, UserDirectory users,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, TaskAccess access, TaskHistory history) {
         this.tasks = tasks;
         this.boards = boards;
         this.teams = teams;
         this.users = users;
         this.events = events;
+        this.access = access;
+        this.history = history;
     }
 
     @Override
     @Transactional
     public TaskView createTask(UserId actor, UUID boardId, CreateTask command) {
         var scope = boards.lockBoard(actor, boardId);
+        validateParent(command.parentId(), boardId);
         var columns = boards.orderedStatusIds(boardId);
         var statusId = command.statusId() == null ? columns.getFirst() : command.statusId();
         if (!columns.contains(statusId)) {
@@ -74,12 +81,13 @@ class TaskService implements TaskUseCases {
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         var priority = command.priority() == null ? TaskPriority.MEDIUM : command.priority();
-        var task = new Task(UuidV7.generate(), boardId, boards.nextTaskNumber(boardId), statusId, command.title().strip(),
-                command.description(), priority, command.assigneeId(), actor.value(), command.dueDate(), position, now,
-                now, 0, labelIds);
+        var task = new Task(UuidV7.generate(), boardId, command.parentId(), boards.nextTaskNumber(boardId), statusId,
+                command.title().strip(), command.description(), priority, command.assigneeId(), actor.value(),
+                command.dueDate(), position, now, now, 0, labelIds);
         tasks.addTask(task);
+        history.record(task.id(), actor, now, "created", null, null);
         events.publishEvent(new TaskCreated(task.id(), boardId, actor.value(), now));
-        return views(List.of(task), labels).getFirst();
+        return view(task, labels);
     }
 
     @Override
@@ -95,16 +103,23 @@ class TaskService implements TaskUseCases {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TaskView getTask(UserId actor, UUID taskId) {
-        UUID boardId = taskBoard(taskId);
-        boards.requireBoard(actor, boardId);
-        return views(List.of(task(taskId)), labelsById(boardId)).getFirst();
+        UUID boardId = access.requireTask(actor, taskId);
+        return view(task(taskId), labelsById(boardId));
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<TaskView> listSubtasks(UserId actor, UUID taskId) {
+        UUID boardId = access.requireTask(actor, taskId);
+        return views(tasks.findSubtasks(taskId), labelsById(boardId));
     }
 
     @Override
     @Transactional
     public TaskView updateTask(UserId actor, UUID taskId, UpdateTask command) {
-        UUID boardId = taskBoard(taskId);
-        var scope = boards.lockBoard(actor, boardId);
+        var locked = access.lockTask(actor, taskId);
+        UUID boardId = locked.boardId();
+        var scope = locked.scope();
         var existing = task(taskId);
         if (existing.version() != command.version()) {
             throw new ApiException(HttpStatus.CONFLICT, "task.version_conflict", "The task has changed.");
@@ -116,7 +131,7 @@ class TaskService implements TaskUseCases {
         }
         var labels = labelsById(boardId);
         var labelIds = command.labelIds() == null ? existing.labelIds() : checkedLabelIds(command.labelIds(), labels);
-        var updated = new Task(taskId, boardId, existing.number(), existing.statusId(),
+        var updated = new Task(taskId, boardId, existing.parentId(), existing.number(), existing.statusId(),
                 command.title() == null ? existing.title() : command.title().strip(),
                 command.description().resolve(existing.description()),
                 command.priority() == null ? existing.priority() : command.priority(), assignee, existing.creatorId(),
@@ -125,55 +140,71 @@ class TaskService implements TaskUseCases {
 
         var changes = changesBetween(existing, updated);
         if (changes.isEmpty()) {
-            return views(List.of(existing), labels).getFirst();
+            return view(existing, labels);
         }
         var saved = tasks.updateTask(updated, !labelIds.equals(existing.labelIds()));
+        history.recordChanges(saved, actor, changes, labels);
         events.publishEvent(new TaskChanged(taskId, boardId, actor.value(), saved.updatedAt(), changes));
-        return views(List.of(saved), labels).getFirst();
+        return view(saved, labels);
     }
 
     @Override
     @Transactional
     public TaskView moveTask(UserId actor, UUID taskId, UUID statusId, UUID afterTaskId, UUID beforeTaskId) {
-        UUID boardId = taskBoard(taskId);
-        boards.lockBoard(actor, boardId);
+        UUID boardId = access.lockTask(actor, taskId).boardId();
         var existing = task(taskId);
         if (!boards.orderedStatusIds(boardId).contains(statusId)) {
             throw invalidPosition();
         }
 
         var column = tasks.column(statusId).stream().filter(entry -> !entry.id().equals(taskId)).toList();
-        int previous = afterTaskId == null ? -1 : indexOf(column, afterTaskId);
-        int next = beforeTaskId == null ? column.size() : indexOf(column, beforeTaskId);
-        if (next != previous + 1) {
-            throw invalidPosition();
+        int next = column.size();
+        if (afterTaskId != null || beforeTaskId != null) {
+            int previous = afterTaskId == null ? -1 : indexOf(column, afterTaskId);
+            next = beforeTaskId == null ? column.size() : indexOf(column, beforeTaskId);
+            if (next != previous + 1) {
+                throw invalidPosition();
+            }
         }
 
         String position = positionAt(column, next);
-        var updated = new Task(taskId, boardId, existing.number(), statusId, existing.title(), existing.description(),
-                existing.priority(), existing.assigneeId(), existing.creatorId(), existing.dueDate(), position,
-                existing.createdAt(), nextUpdate(existing), existing.version(), existing.labelIds());
+        var updated = new Task(taskId, boardId, existing.parentId(), existing.number(), statusId, existing.title(),
+                existing.description(), existing.priority(), existing.assigneeId(), existing.creatorId(),
+                existing.dueDate(), position, existing.createdAt(), nextUpdate(existing), existing.version(),
+                existing.labelIds());
         var saved = tasks.updateTask(updated, false);
         events.publishEvent(new TaskMoved(taskId, boardId, actor.value(), saved.updatedAt(), existing.statusId(),
                 saved.statusId(), existing.position(), saved.position()));
         var changes = changesBetween(existing, saved);
+        var labels = labelsById(boardId);
+        if (!existing.statusId().equals(saved.statusId())) {
+            history.record(taskId, actor, saved.updatedAt(), "status",
+                    new Reference(existing.statusId(), boards.statusName(existing.statusId())),
+                    new Reference(saved.statusId(), boards.statusName(saved.statusId())));
+        }
         if (!changes.isEmpty()) {
             events.publishEvent(new TaskChanged(taskId, boardId, actor.value(), saved.updatedAt(), changes));
         }
-        return views(List.of(saved), labelsById(boardId)).getFirst();
+        return view(saved, labels);
     }
 
     @Override
     @Transactional
     public void deleteTask(UserId actor, UUID taskId) {
-        UUID boardId = taskBoard(taskId);
-        var scope = boards.lockBoard(actor, boardId);
+        var locked = access.lockTask(actor, taskId);
+        UUID boardId = locked.boardId();
+        var scope = locked.scope();
         var task = task(taskId);
         if (!scope.role().canManageTeam() && !actor.value().equals(task.creatorId())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "auth.forbidden", "Access denied.");
+            throw TaskAccess.forbidden();
         }
+        var childIds = tasks.findChildIds(taskId);
         tasks.deleteTask(taskId);
-        events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), Instant.now()));
+        Instant now = Instant.now();
+        for (UUID childId : childIds) {
+            events.publishEvent(new TaskDeleted(childId, boardId, actor.value(), now));
+        }
+        events.publishEvent(new TaskDeleted(taskId, boardId, actor.value(), now));
     }
 
     private String positionAt(List<PositionedTask> column, int index) {
@@ -229,23 +260,32 @@ class TaskService implements TaskUseCases {
         return distinct;
     }
 
-    private List<TaskView> views(List<Task> items, Map<UUID, Label> labels) {
+    private TaskView view(Task task, Map<UUID, Label> labels) {
+        return views(List.of(new TaskRow(task, tasks.getDetails(task.id()))), labels).getFirst();
+    }
+
+    private List<TaskView> views(List<TaskRow> items, Map<UUID, Label> labels) {
         if (items.isEmpty()) {
             return List.of();
         }
         var userIds = new HashSet<UUID>();
-        for (Task task : items) {
+        for (TaskRow row : items) {
+            var task = row.task();
             userIds.add(task.creatorId());
             if (task.assigneeId() != null) {
                 userIds.add(task.assigneeId());
             }
         }
         var profiles = users.findProfiles(userIds);
-        return items.stream().map(task -> new TaskView(task, person(profiles, task.assigneeId()),
-                task.labelIds().stream().map(labels::get).toList(), person(profiles, task.creatorId()))).toList();
+        return items.stream().map(row -> {
+            var task = row.task();
+            return new TaskView(task, person(profiles, task.assigneeId()),
+                    task.labelIds().stream().map(labels::get).toList(), person(profiles, task.creatorId()),
+                    row.details().parent(), row.details().counts());
+        }).toList();
     }
 
-    private static Person person(Map<UUID, Profile> profiles, UUID id) {
+    static Person person(Map<UUID, Profile> profiles, UUID id) {
         if (id == null) {
             return null;
         }
@@ -290,12 +330,16 @@ class TaskService implements TaskUseCases {
         }
     }
 
-    private UUID taskBoard(UUID taskId) {
-        return tasks.findBoardId(taskId).orElseThrow(TaskService::notFound);
+    private void validateParent(UUID parentId, UUID boardId) {
+        if (parentId != null && tasks.findTask(parentId)
+                .filter(parent -> parent.boardId().equals(boardId) && parent.parentId() == null).isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "task.invalid_parent",
+                    "The parent must be a top-level task on this board.");
+        }
     }
 
     private Task task(UUID taskId) {
-        return tasks.findTask(taskId).orElseThrow(TaskService::notFound);
+        return tasks.findTask(taskId).orElseThrow(TaskAccess::notFound);
     }
 
     private static Instant nextUpdate(Task task) {
@@ -309,9 +353,5 @@ class TaskService implements TaskUseCases {
 
     private static ApiException invalidPosition() {
         return new ApiException(HttpStatus.BAD_REQUEST, "task.invalid_position", "Invalid position in the destination status.");
-    }
-
-    private static ApiException notFound() {
-        return new ApiException(HttpStatus.NOT_FOUND, "resource.not_found", "Resource not found.");
     }
 }

@@ -3,6 +3,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { Calendar, GripVertical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/features/tasks/api/tasksApi';
+import { TaskCounters } from '@/features/tasks/components/TaskCounters';
+import { hasTaskCounters } from '@/features/tasks/lib/taskCounters';
 import { getInitials } from '@/shared/lib/initials';
 import { cn } from '@/shared/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
@@ -30,6 +32,7 @@ export function KanbanCardContent({
 }: KanbanCardContentProps) {
   const { t, i18n } = useTranslation();
   const overdue = isDueDateOverdue(task.dueDate, statusCategory);
+  const showFooter = Boolean(task.dueDate || task.assignee || hasTaskCounters(task));
 
   return (
     <article
@@ -58,6 +61,17 @@ export function KanbanCardContent({
           <span className="text-muted-foreground font-mono text-[11px] font-medium tabular-nums">
             #{task.number}
           </span>
+          {task.parentNumber !== null && (
+            <span
+              className="text-muted-foreground font-mono text-[11px] tabular-nums"
+              title={t('tasks.counters.subtaskOf', { number: task.parentNumber })}
+            >
+              <span aria-hidden="true">↳ #{task.parentNumber}</span>
+              <span className="sr-only">
+                {t('tasks.counters.subtaskOf', { number: task.parentNumber })}
+              </span>
+            </span>
+          )}
         </div>
 
         <PriorityBadge priority={task.priority} compact />
@@ -79,9 +93,9 @@ export function KanbanCardContent({
         </div>
       )}
 
-      {(task.dueDate || task.assignee) && (
+      {showFooter && (
         <div className="border-border/60 mt-3 flex items-center justify-between gap-2 border-t pt-2.5">
-          <div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {task.dueDate && (
               <span
                 className={cn(
@@ -93,10 +107,11 @@ export function KanbanCardContent({
                 <span>{formatLocalDate(task.dueDate, i18n.language)}</span>
               </span>
             )}
+            <TaskCounters task={task} />
           </div>
 
           {task.assignee && (
-            <Avatar className="h-6 w-6" title={task.assignee.name}>
+            <Avatar className="h-6 w-6 shrink-0" title={task.assignee.name}>
               {task.assignee.avatarUrl ? (
                 <AvatarImage
                   src={task.assignee.avatarUrl}

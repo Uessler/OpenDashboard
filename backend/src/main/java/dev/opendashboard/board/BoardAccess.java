@@ -15,6 +15,8 @@ public interface BoardAccess {
 
     List<UUID> orderedStatusIds(UUID boardId);
 
+    String statusName(UUID statusId);
+
     List<Label> labels(UUID boardId);
 
     long nextTaskNumber(UUID boardId);

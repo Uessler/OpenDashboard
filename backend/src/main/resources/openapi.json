@@ -8,6 +8,101 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/attachments/{attachmentId}" : {
+      "delete" : {
+        "operationId" : "deleteAttachment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "attachmentId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Attachment deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Remove an attachment as its uploader, the team owner or an admin",
+        "tags" : [ "task-details-controller" ]
+      }
+    },
+    "/api/attachments/{attachmentId}/content" : {
+      "get" : {
+        "description" : "The response uses the safe media type of the file or application/octet-stream.",
+        "operationId" : "downloadAttachment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "attachmentId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "The file",
+            "headers" : {
+              "Content-Disposition" : {
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              },
+              "Content-Security-Policy" : {
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "sandbox" ]
+                },
+                "style" : "simple"
+              },
+              "X-Content-Type-Options" : {
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "nosniff" ]
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Download an attachment",
+        "tags" : [ "task-details-controller" ]
+      }
+    },
     "/api/boards/{boardId}" : {
       "delete" : {
         "operationId" : "deleteBoard",
@@ -441,7 +536,7 @@
         "tags" : [ "task-controller" ]
       },
       "post" : {
-        "description" : "Returns task.assignee_not_member or task.label_not_in_board for invalid references.",
+        "description" : "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board.",
         "operationId" : "createTask",
         "parameters" : [ {
           "in" : "path",
@@ -492,6 +587,96 @@
         } ],
         "summary" : "Create a task at the end of a column",
         "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/comments/{commentId}" : {
+      "delete" : {
+        "operationId" : "deleteComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Comment deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Delete a comment as its author, the team owner or an admin",
+        "tags" : [ "task-details-controller" ]
+      },
+      "patch" : {
+        "description" : "A stale version returns comment.version_conflict.",
+        "operationId" : "updateComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommentPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Comment"
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Edit a comment as its author",
+        "tags" : [ "task-details-controller" ]
       }
     },
     "/api/dev/login" : {
@@ -996,9 +1181,240 @@
         "tags" : [ "task-controller" ]
       }
     },
+    "/api/tasks/{taskId}/attachments" : {
+      "get" : {
+        "operationId" : "listAttachments",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Attachment"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List attachments newest first",
+        "tags" : [ "task-details-controller" ]
+      },
+      "post" : {
+        "description" : "An empty file returns attachment.empty. At most 100 attachments may be stored per task.",
+        "operationId" : "uploadAttachment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AttachmentUploadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description" : "Attachment uploaded"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PayloadTooLarge"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Upload an attachment of up to 25 MiB",
+        "tags" : [ "task-details-controller" ]
+      }
+    },
+    "/api/tasks/{taskId}/comments" : {
+      "get" : {
+        "operationId" : "listComments",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Comment"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List comments oldest first",
+        "tags" : [ "task-details-controller" ]
+      },
+      "post" : {
+        "operationId" : "createComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommentCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Comment"
+                }
+              }
+            },
+            "description" : "Comment created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Add a comment",
+        "tags" : [ "task-details-controller" ]
+      }
+    },
+    "/api/tasks/{taskId}/history" : {
+      "get" : {
+        "operationId" : "listTaskHistory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/HistoryEntry"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List task history newest first",
+        "tags" : [ "task-details-controller" ]
+      }
+    },
     "/api/tasks/{taskId}/move" : {
       "post" : {
-        "description" : "The neighbors must bound a single position in the destination column, otherwise returns task.invalid_position.",
+        "description" : "Omit both neighbors to append. Supply only afterTaskId to place after the last task, only beforeTaskId to place before the first task, or both to place between adjacent tasks. Invalid neighbors return task.invalid_position.",
         "operationId" : "moveTask",
         "parameters" : [ {
           "in" : "path",
@@ -1049,6 +1465,46 @@
         } ],
         "summary" : "Move a task",
         "tags" : [ "task-controller" ]
+      }
+    },
+    "/api/tasks/{taskId}/subtasks" : {
+      "get" : {
+        "operationId" : "listSubtasks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TaskSummary"
+                  }
+                }
+              }
+            },
+            "description" : "Successful response"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List direct subtasks by task number",
+        "tags" : [ "task-details-controller" ]
       }
     },
     "/api/teams" : {
@@ -1664,6 +2120,16 @@
         },
         "description" : "Resource not found"
       },
+      "PayloadTooLarge" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ApiProblem"
+            }
+          }
+        },
+        "description" : "Attachment exceeds 25 MiB"
+      },
       "TooManyRequests" : {
         "content" : {
           "application/problem+json" : {
@@ -1716,6 +2182,47 @@
           "type" : {
             "type" : "string",
             "format" : "uri"
+          }
+        }
+      },
+      "Attachment" : {
+        "required" : [ "contentType", "createdAt", "fileName", "id", "size", "taskId", "uploader" ],
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "uploader" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          }
+        }
+      },
+      "AttachmentUploadRequest" : {
+        "required" : [ "file" ],
+        "type" : "object",
+        "properties" : {
+          "file" : {
+            "type" : "string",
+            "format" : "binary"
           }
         }
       },
@@ -1824,6 +2331,65 @@
           }
         }
       },
+      "Comment" : {
+        "required" : [ "author", "body", "createdAt", "editedAt", "id", "taskId", "version" ],
+        "type" : "object",
+        "properties" : {
+          "author" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "editedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "CommentCreateRequest" : {
+        "required" : [ "body" ],
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "maxLength" : 10000,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        }
+      },
+      "CommentPatchRequest" : {
+        "required" : [ "body", "version" ],
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "maxLength" : 10000,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "CreateInvitationRequest" : {
         "required" : [ "email", "role" ],
         "type" : "object",
@@ -1890,6 +2456,83 @@
             "type" : "string"
           },
           "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HistoryAttachment" : {
+        "required" : [ "fileName", "id" ],
+        "type" : "object",
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "HistoryEntry" : {
+        "required" : [ "actor", "at", "field", "id", "newValue", "oldValue" ],
+        "type" : "object",
+        "properties" : {
+          "actor" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "field" : {
+            "type" : "string",
+            "enum" : [ "created", "title", "description", "priority", "dueDate", "status", "assignee", "labels", "attachment" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "newValue" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "nullable" : true
+            }, {
+              "$ref" : "#/components/schemas/HistoryReference"
+            }, {
+              "$ref" : "#/components/schemas/HistoryAttachment"
+            }, {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/Label"
+              }
+            } ]
+          },
+          "oldValue" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "nullable" : true
+            }, {
+              "$ref" : "#/components/schemas/HistoryReference"
+            }, {
+              "$ref" : "#/components/schemas/HistoryAttachment"
+            }, {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/Label"
+              }
+            } ]
+          }
+        }
+      },
+      "HistoryReference" : {
+        "required" : [ "id", "name" ],
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
             "type" : "string"
           }
         }
@@ -2120,15 +2763,23 @@
         }
       },
       "Task" : {
-        "required" : [ "assignee", "boardId", "createdAt", "creator", "creatorId", "description", "dueDate", "id", "labels", "number", "position", "priority", "statusId", "title", "updatedAt", "version" ],
+        "required" : [ "assignee", "attachmentCount", "boardId", "commentCount", "createdAt", "creator", "creatorId", "description", "dueDate", "id", "labels", "number", "parent", "parentId", "parentNumber", "position", "priority", "statusId", "subtaskCount", "subtaskDoneCount", "title", "updatedAt", "version" ],
         "type" : "object",
         "properties" : {
           "assignee" : {
             "$ref" : "#/components/schemas/TaskAssignee"
           },
+          "attachmentCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "boardId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "commentCount" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "createdAt" : {
             "type" : "string",
@@ -2164,6 +2815,19 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "parent" : {
+            "$ref" : "#/components/schemas/TaskParent"
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "parentNumber" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
           "position" : {
             "type" : "string"
           },
@@ -2174,6 +2838,14 @@
           "statusId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "subtaskCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subtaskDoneCount" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "title" : {
             "type" : "string"
@@ -2233,6 +2905,11 @@
               "format" : "uuid"
             }
           },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
           "priority" : {
             "type" : "string",
             "default" : "MEDIUM",
@@ -2248,6 +2925,24 @@
             "type" : "string"
           }
         }
+      },
+      "TaskParent" : {
+        "required" : [ "id", "number", "title" ],
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "nullable" : true
       },
       "TaskPatchRequest" : {
         "required" : [ "version" ],
@@ -2293,11 +2988,19 @@
         }
       },
       "TaskSummary" : {
-        "required" : [ "assignee", "createdAt", "creatorId", "dueDate", "id", "labels", "number", "position", "priority", "statusId", "title", "updatedAt", "version" ],
+        "required" : [ "assignee", "attachmentCount", "commentCount", "createdAt", "creatorId", "dueDate", "id", "labels", "number", "parentId", "parentNumber", "position", "priority", "statusId", "subtaskCount", "subtaskDoneCount", "title", "updatedAt", "version" ],
         "type" : "object",
         "properties" : {
           "assignee" : {
             "$ref" : "#/components/schemas/TaskAssignee"
+          },
+          "attachmentCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "commentCount" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "createdAt" : {
             "type" : "string",
@@ -2326,6 +3029,16 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "parentNumber" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
           "position" : {
             "type" : "string"
           },
@@ -2336,6 +3049,14 @@
           "statusId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "subtaskCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subtaskDoneCount" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "title" : {
             "type" : "string"

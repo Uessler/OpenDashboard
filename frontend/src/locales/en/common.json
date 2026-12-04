@@ -376,8 +376,93 @@
       "deleteButton": "Delete task",
       "deleteDialogTitle": "Delete task",
       "deleteDialogDescription": "Are you sure you want to delete #{{number}} {{title}}? This action cannot be undone.",
+      "deleteWithSubtasksDescription_one": "Are you sure you want to delete #{{number}} {{title}}? Its {{count}} subtask will also be deleted. This action cannot be undone.",
+      "deleteWithSubtasksDescription_other": "Are you sure you want to delete #{{number}} {{title}}? All {{count}} subtasks will also be deleted. This action cannot be undone.",
       "deleteConfirm": "Delete task",
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "parentLinkLabel": "Back to parent task #{{number}} {{title}}"
+    },
+    "counters": {
+      "subtasks": "{{done}} of {{total}} subtasks done",
+      "comments_one": "{{count}} comment",
+      "comments_other": "{{count}} comments",
+      "attachments_one": "{{count}} attachment",
+      "attachments_other": "{{count}} attachments",
+      "subtaskOf": "Subtask of #{{number}}"
+    },
+    "subtasks": {
+      "title": "Subtasks",
+      "progress": "{{done}}/{{total}}",
+      "progressLabel": "Subtasks progress: {{done}} of {{total}} completed",
+      "empty": "No subtasks yet.",
+      "inputPlaceholder": "Add a subtask...",
+      "inputLabel": "New subtask title",
+      "addButton": "Add",
+      "toggleDoneLabel": "Mark subtask #{{number}} {{title}} as done",
+      "toggleTodoLabel": "Reopen subtask #{{number}} {{title}}",
+      "openLabel": "Open subtask #{{number}} {{title}}",
+      "noDoneStatusHint": "Add a done status in board settings to complete subtasks.",
+      "noTodoStatusHint": "Add a to-do status in board settings to reopen subtasks."
+    },
+    "attachments": {
+      "title": "Attachments",
+      "dropzonePrompt": "Drop files here or",
+      "chooseFileButton": "choose a file",
+      "maxSizeHint": "Up to 25 MB per file",
+      "uploading": "Uploading file...",
+      "empty": "No attachments yet.",
+      "downloadLabel": "Download {{fileName}}",
+      "deleteLabel": "Remove attachment {{fileName}}",
+      "uploadedBy": "by {{name}}",
+      "fileError": "{{fileName}}: {{message}}",
+      "deleteDialogTitle": "Remove attachment",
+      "deleteDialogDescription": "Are you sure you want to remove attachment {{fileName}}? This action cannot be undone.",
+      "deleteConfirm": "Remove attachment"
+    },
+    "activity": {
+      "title": "Activity",
+      "tabsLabel": "Activity tabs",
+      "commentsTab": "Comments",
+      "historyTab": "History"
+    },
+    "comments": {
+      "empty": "No comments yet. Be the first to comment.",
+      "inputLabel": "New comment",
+      "inputPlaceholder": "Write a comment...",
+      "submit": "Comment",
+      "submitting": "Posting...",
+      "edited": "(edited)",
+      "editLabel": "Edit comment",
+      "editInputLabel": "Edit comment text",
+      "deleteLabel": "Delete comment",
+      "deleteDialogTitle": "Delete comment",
+      "deleteDialogDescription": "Are you sure you want to delete this comment? This action cannot be undone.",
+      "deleteConfirm": "Delete comment"
+    },
+    "history": {
+      "empty": "No changes recorded yet.",
+      "created": "{{actor}} created this task",
+      "titleChanged": "{{actor}} changed the title from \"{{oldValue}}\" to \"{{newValue}}\"",
+      "descriptionAdded": "{{actor}} added a description",
+      "descriptionRemoved": "{{actor}} removed the description",
+      "descriptionUpdated": "{{actor}} updated the description",
+      "priorityChanged": "{{actor}} changed priority from {{oldValue}} to {{newValue}}",
+      "dueDateSet": "{{actor}} set due date to {{newValue}}",
+      "dueDateRemoved": "{{actor}} removed due date ({{oldValue}})",
+      "dueDateChanged": "{{actor}} changed due date from {{oldValue}} to {{newValue}}",
+      "statusChanged": "{{actor}} changed status from {{oldValue}} to {{newValue}}",
+      "assigneeSet": "{{actor}} assigned the task to {{newValue}}",
+      "assigneeRemoved": "{{actor}} unassigned {{oldValue}}",
+      "assigneeChanged": "{{actor}} changed assignee from {{oldValue}} to {{newValue}}",
+      "labelsAdded_one": "{{actor}} added label {{labels}}",
+      "labelsAdded_other": "{{actor}} added labels {{labels}}",
+      "labelsRemoved_one": "{{actor}} removed label {{labels}}",
+      "labelsRemoved_other": "{{actor}} removed labels {{labels}}",
+      "labelsAddedAndRemoved": "{{actor}} updated labels (added {{added}}; removed {{removed}})",
+      "labelsUpdated": "{{actor}} updated labels",
+      "attachmentAdded": "{{actor}} attached {{fileName}}",
+      "attachmentRemoved": "{{actor}} removed attachment {{fileName}}",
+      "genericChange": "{{actor}} updated the task"
     }
   },
   "errors": {
@@ -390,6 +475,7 @@
       "404": "The requested resource could not be found.",
       "409": "This record was updated by someone else. Reload to see the latest version.",
       "410": "This resource is no longer available.",
+      "413": "The file exceeds the 25 MB limit.",
       "422": "The submitted data could not be processed.",
       "429": "Too many requests. Please wait a moment and try again.",
       "500": "Internal server error. Please try again shortly.",
@@ -440,7 +526,16 @@
         "version_conflict": "This task was updated by someone else. Reload to see the latest version.",
         "assignee_not_member": "The selected assignee is not a member of this team.",
         "label_not_in_board": "One of the selected labels does not belong to this board.",
-        "invalid_position": "Could not place the task in that column. Refresh the board and try again."
+        "invalid_position": "Could not place the task in that column. Refresh the board and try again.",
+        "invalid_parent": "The parent task must be a top-level task on this board."
+      },
+      "comment": {
+        "version_conflict": "This comment was updated by someone else. Reload to see the latest version."
+      },
+      "attachment": {
+        "too_large": "The file exceeds the 25 MB limit.",
+        "empty": "Empty files cannot be uploaded.",
+        "limit_reached": "This task has reached the maximum limit of 100 attachments."
       }
     },
     "validation": {

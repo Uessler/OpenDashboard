@@ -46,7 +46,7 @@ export interface TranslatedApiError {
 }
 
 const KNOWN_HTTP_STATUSES = new Set([
-  400, 401, 403, 404, 409, 410, 422, 429, 500, 502, 503,
+  400, 401, 403, 404, 409, 410, 413, 422, 429, 500, 502, 503,
 ]);
 
 export function translateApiProblem(

@@ -55,6 +55,11 @@ describe('translateApiError', () => {
       { code: 'invitation.email_mismatch', status: 403 },
       { code: 'invitation.gone', status: 410 },
       { code: 'invitation.rate_limited', status: 429 },
+      { code: 'task.invalid_parent', status: 400 },
+      { code: 'comment.version_conflict', status: 409 },
+      { code: 'attachment.too_large', status: 413 },
+      { code: 'attachment.empty', status: 400 },
+      { code: 'attachment.limit_reached', status: 409 },
     ];
 
     for (const locale of ['pt-BR', 'en'] as const) {

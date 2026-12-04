@@ -25,7 +25,7 @@ export function resetUnauthorizedHandler(): void {
   unauthorizedHandler = defaultUnauthorizedHandler;
 }
 
-function resolveSameOriginBaseUrl(): string {
+export function resolveSameOriginBaseUrl(): string {
   if (
     typeof window !== 'undefined' &&
     window.location.origin &&
@@ -34,6 +34,10 @@ function resolveSameOriginBaseUrl(): string {
     return window.location.origin;
   }
   return '';
+}
+
+export function notifyUnauthorized(requestUrl: string): void {
+  unauthorizedHandler(requestUrl);
 }
 
 const csrfMiddleware: Middleware = {

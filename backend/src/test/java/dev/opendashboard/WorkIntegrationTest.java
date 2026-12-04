@@ -1,11 +1,17 @@
 package dev.opendashboard;
 
 import dev.opendashboard.shared.FractionalIndex;
+import dev.opendashboard.task.AttachmentAdded;
+import dev.opendashboard.task.AttachmentRemoved;
+import dev.opendashboard.task.CommentAdded;
+import dev.opendashboard.task.CommentDeleted;
+import dev.opendashboard.task.CommentEdited;
 import dev.opendashboard.task.TaskChanged;
 import dev.opendashboard.task.TaskCreated;
 import dev.opendashboard.task.TaskDeleted;
 import dev.opendashboard.task.TaskMoved;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -14,6 +20,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,12 +32,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
@@ -42,6 +55,14 @@ import static org.awaitility.Awaitility.await;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET="})
 class WorkIntegrationTest extends PostgresIntegrationTest {
+
+    @TempDir
+    static Path attachmentDirectory;
+
+    @DynamicPropertySource
+    static void attachments(DynamicPropertyRegistry registry) {
+        registry.add("ATTACHMENTS_DIR", () -> attachmentDirectory.toString());
+    }
 
     @LocalServerPort
     private int port;
@@ -343,12 +364,14 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         invalidMove(owner, last, Map.of("statusId", columns.get(0), "afterTaskId", middle, "beforeTaskId", first));
         invalidMove(owner, last, Map.of("statusId", columns.get(0), "afterTaskId", first));
         invalidMove(owner, last, Map.of("statusId", columns.get(0), "beforeTaskId", middle));
-        invalidMove(owner, last, Map.of("statusId", columns.get(0)));
         invalidMove(owner, first, Map.of("statusId", columns.get(1), "beforeTaskId", middle));
 
         move(owner, middle, columns.get(1), null, last);
         move(owner, first, columns.get(1), last, null);
         assertThat(ids(body(owner.get(path + "/tasks"), 200))).containsExactly(middle, last, first);
+        invalidMove(owner, first, Map.of("statusId", columns.get(1), "afterTaskId", middle));
+        move(owner, middle, columns.get(1), null, null);
+        assertThat(ids(body(owner.get(path + "/tasks"), 200))).containsExactly(last, first, middle);
     }
 
     @Test
@@ -432,6 +455,294 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
 
         String separate = boardPath(id(createBoard(owner, team, "Independent")));
         assertThat(createTask(owner, separate, Map.of("title", "First")).path("number").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void hidesEachNewTaskDetailRouteFromOtherTeams() throws Exception {
+        var owner = login("detail-owner", "en");
+        var outsider = login("detail-outsider", "en");
+        createTeam(outsider);
+        String boardPath = boardPath(id(createBoard(owner, createTeam(owner), "Private details")));
+        String path = taskPath(id(createTask(owner, boardPath, Map.of("title", "Private task"))));
+        String comment = "/api/comments/" + id(body(owner.write("POST", path + "/comments", Map.of("body", "Private")), 201));
+        String attachment = "/api/attachments/" + id(body(owner.upload(path, "private.txt", "text/plain", new byte[]{42}), 201));
+
+        hidden(outsider.get(path + "/subtasks"));
+        hidden(outsider.get(path + "/comments"));
+        hidden(outsider.write("POST", path + "/comments", Map.of("body", "Forbidden")));
+        hidden(outsider.write("POST", path + "/comments", "{"));
+        hidden(outsider.write("PATCH", comment, Map.of("body", "Forbidden", "version", 0)));
+        hidden(outsider.write("PATCH", comment, Map.of("body", " ", "version", 0)));
+        hidden(outsider.write("DELETE", comment, null));
+        hidden(outsider.get(path + "/attachments"));
+        hidden(outsider.upload(path, "blocked.txt", "text/plain", new byte[]{42}));
+        byte[] oversized = new byte[25 * 1024 * 1024 + 1];
+        hidden(outsider.upload(path, "large.txt", "text/plain", oversized));
+        hidden(outsider.upload(path, "large.txt", "text/plain", oversized, true, true));
+        hidden(outsider.get(attachment + "/content"));
+        hidden(outsider.write("DELETE", attachment, null));
+        hidden(outsider.get(path + "/history"));
+    }
+
+    @Test
+    void createsOneLevelOfSubtasksCountsProgressAndCascadesFiles() throws Exception {
+        var owner = login("subtasks-owner", "en");
+        String team = createTeam(owner);
+        var board = createBoard(owner, team, "Subtasks");
+        String boardPath = boardPath(id(board));
+        var parentTask = createTask(owner, boardPath, Map.of("title", "Parent"));
+        assertThat(parentTask.path("parentNumber").isNull()).isTrue();
+        String parent = id(parentTask);
+        String parentPath = taskPath(parent);
+        String doneStatus = id(board.path("statuses").get(2));
+        String existing = id(createTask(owner, boardPath, Map.of("title", "Already done", "statusId", doneStatus)));
+        var first = createTask(owner, boardPath, Map.of("title", "First", "parentId", parent));
+        var second = createTask(owner, boardPath, Map.of("title", "Second", "parentId", parent));
+        String firstId = id(first);
+        String secondId = id(second);
+        assertThat(first.path("parentId").asString()).isEqualTo(parent);
+        assertThat(id(first.path("parent"))).isEqualTo(parent);
+        assertThat(first.path("parent").path("title").asString()).isEqualTo("Parent");
+        assertThat(first.path("parent").path("number").asLong()).isEqualTo(1);
+        assertThat(first.path("parentNumber").asLong()).isEqualTo(parentTask.path("number").asLong());
+        assertThat(ids(body(owner.get(parentPath + "/subtasks"), 200))).containsExactly(firstId, secondId);
+
+        for (String invalidParent : List.of(firstId, UUID.randomUUID().toString(),
+                id(createTask(owner, boardPath(id(createBoard(owner, team, "Separate board"))), Map.of("title", "Other"))))) {
+            problem(owner.write("POST", boardPath + "/tasks", Map.of("title", "Invalid", "parentId", invalidParent)),
+                    400, "task.invalid_parent");
+        }
+
+        move(owner, firstId, doneStatus, null, null);
+        var doneTasks = body(owner.get(boardPath + "/tasks?status=" + doneStatus), 200);
+        assertThat(ids(doneTasks)).containsExactly(existing, firstId);
+        assertThat(doneTasks.get(0).path("parentNumber").isNull()).isTrue();
+        assertThat(doneTasks.get(1).path("parentNumber").asLong()).isEqualTo(parentTask.path("number").asLong());
+        var attachment = body(owner.upload(taskPath(firstId), "child.txt", "text/plain", new byte[]{42}), 201);
+        body(owner.write("POST", parentPath + "/comments", Map.of("body", "Progress")), 201);
+        var summary = body(owner.get(boardPath + "/tasks?status=" + id(board.path("statuses").get(0))), 200).get(0);
+        assertThat(id(summary)).isEqualTo(parent);
+        assertThat(summary.path("subtaskCount").asLong()).isEqualTo(2);
+        assertThat(summary.path("subtaskDoneCount").asLong()).isEqualTo(1);
+        assertThat(summary.path("commentCount").asLong()).isEqualTo(1);
+        assertThat(body(owner.get(parentPath), 200).path("subtaskDoneCount").asLong()).isEqualTo(1);
+        assertThat(body(owner.get(parentPath + "/subtasks"), 200).get(0).path("attachmentCount").asLong()).isEqualTo(1);
+        assertThat(storedFile(firstId, id(attachment))).exists();
+
+        empty(owner.write("DELETE", parentPath, null));
+        hidden(owner.get(taskPath(firstId)));
+        hidden(owner.get(taskPath(secondId)));
+        assertThat(events.of(TaskDeleted.class).stream().filter(event -> event.boardId().toString().equals(id(board)))
+                .map(event -> event.taskId().toString()).toList()).containsExactlyInAnyOrder(parent, firstId, secondId);
+        await().untilAsserted(() -> assertThat(storedFile(firstId, id(attachment)).getParent()).doesNotExist());
+    }
+
+    @Test
+    void validatesCommentsEnforcesPermissionsAndPublishesChanges() throws Exception {
+        var owner = login("comments-owner", "en");
+        var member = login("comments-author", "en");
+        var peer = login("comments-peer", "en");
+        var admin = login("comments-admin", "en");
+        String team = createTeam(owner);
+        addMember(team, member, "MEMBER");
+        addMember(team, peer, "MEMBER");
+        addMember(team, admin, "ADMIN");
+        String board = id(createBoard(owner, team, "Comments"));
+        String taskId = id(createTask(owner, boardPath(board), Map.of("title", "Discussion")));
+        String path = taskPath(taskId);
+        problem(member.write("POST", path + "/comments", Map.of("body", " \t\n")), 400, "request.validation_failed");
+        problem(member.write("POST", path + "/comments", Map.of("body", "x".repeat(10001))), 400, "request.validation_failed");
+        var first = body(member.write("POST", path + "/comments", Map.of("body", "**First**")), 201);
+        String emojiBody = "🙂".repeat(10000);
+        var second = body(peer.write("POST", path + "/comments", Map.of("body", emojiBody)), 201);
+        assertThat(second.path("body").asString()).isEqualTo(emojiBody);
+        problem(peer.write("PATCH", "/api/comments/" + id(second), Map.of("body", emojiBody + "🙂", "version", 0)),
+                400, "request.validation_failed");
+        String commentId = id(first);
+        String commentPath = "/api/comments/" + commentId;
+        assertThat(ids(body(owner.get(path + "/comments"), 200))).containsExactly(commentId, id(second));
+        assertThat(id(first.path("author"))).isEqualTo(member.id);
+        assertThat(first.path("editedAt").isNull()).isTrue();
+
+        problem(owner.write("PATCH", commentPath, Map.of("body", "Forbidden", "version", 0)), 403, "auth.forbidden");
+        problem(peer.write("DELETE", commentPath, null), 403, "auth.forbidden");
+        var edited = body(member.write("PATCH", commentPath, Map.of("body", "Edited", "version", 0)), 200);
+        assertThat(edited.path("body").asString()).isEqualTo("Edited");
+        assertThat(edited.path("version").asLong()).isEqualTo(1);
+        assertThat(edited.path("editedAt").asString()).isNotBlank();
+        problem(member.write("PATCH", commentPath, Map.of("body", "Stale", "version", 0)), 409, "comment.version_conflict");
+
+        empty(admin.write("DELETE", commentPath, null));
+        empty(peer.write("DELETE", "/api/comments/" + id(second), null));
+        assertThat(body(owner.get(path + "/comments"), 200).size()).isZero();
+        assertThat(values(body(owner.get(path + "/history"), 200), "field")).containsExactly("created");
+
+        UUID id = UUID.fromString(commentId);
+        UUID task = UUID.fromString(taskId);
+        UUID boardId = UUID.fromString(board);
+        assertThat(events.of(CommentAdded.class)).anySatisfy(event -> {
+            assertThat(new CommentAdded(id, task, boardId, UUID.fromString(member.id), event.at())).isEqualTo(event);
+            assertThat(event.at().toString()).isEqualTo(first.path("createdAt").asString());
+        });
+        assertThat(events.of(CommentEdited.class)).anySatisfy(event -> {
+            assertThat(new CommentEdited(id, task, boardId, UUID.fromString(member.id), event.at())).isEqualTo(event);
+            assertThat(event.at().toString()).isEqualTo(edited.path("editedAt").asString());
+        });
+        assertThat(events.of(CommentDeleted.class)).anyMatch(event -> event.commentId().equals(id)
+                && event.taskId().equals(task) && event.boardId().equals(boardId)
+                && event.actorId().equals(UUID.fromString(admin.id)) && event.at() != null);
+    }
+
+    @Test
+    void sanitizesDownloadsAndRemovesFilesAfterCommit() throws Exception {
+        var owner = login("attachments-owner", "en");
+        var member = login("attachments-uploader", "en");
+        var peer = login("attachments-peer", "en");
+        String team = createTeam(owner);
+        addMember(team, member, "MEMBER");
+        addMember(team, peer, "MEMBER");
+        String createdBoardId = id(createBoard(owner, team, "Attachments"));
+        String board = boardPath(createdBoardId);
+        String task = id(createTask(owner, board, Map.of("title", "Files")));
+        String path = taskPath(task);
+        byte[] content = "<html><p>attachment</p></html>".getBytes(StandardCharsets.UTF_8);
+        problem(member.upload(path, "missing.txt", "text/plain", new byte[0]), 400, "attachment.empty");
+        problem(member.upload(path, "large.txt", "text/plain", new byte[25 * 1024 * 1024 + 1]),
+                413, "attachment.too_large");
+        problem(member.upload(path, "above-request-limit.txt", "text/plain", new byte[28 * 1024 * 1024]),
+                413, "attachment.too_large");
+        problem(member.upload(path, "no-csrf.txt", "text/plain", content, false), 403, "auth.csrf_invalid");
+
+        var unsafe = body(member.upload(path, "../relatório.html", "text/html", content), 201);
+        var plain = body(owner.upload(path, "plain.txt", "text/plain; charset=UTF-8", content), 201);
+        String unsafeId = id(unsafe);
+        String attachmentPath = "/api/attachments/" + unsafeId;
+        assertThat(unsafe.path("fileName").asString()).isEqualTo("relatório.html");
+        assertThat(unsafe.path("contentType").asString()).isEqualTo("text/html");
+        assertThat(unsafe.path("size").asLong()).isEqualTo(content.length);
+        assertThat(id(unsafe.path("uploader"))).isEqualTo(member.id);
+        assertThat(ids(body(peer.get(path + "/attachments"), 200))).containsExactly(id(plain), unsafeId);
+        assertThat(storedFile(task, unsafeId)).hasBinaryContent(content);
+
+        var downloaded = peer.download(attachmentPath + "/content");
+        assertThat(downloaded.statusCode()).isEqualTo(200);
+        assertThat(downloaded.body()).isEqualTo(content);
+        assertThat(downloaded.headers().firstValue("Content-Disposition")).hasValueSatisfying(value ->
+                assertThat(value).startsWith("attachment;").contains("filename*=UTF-8''relat%C3%B3rio.html"));
+        assertThat(downloaded.headers().firstValue("Content-Type")).hasValue("application/octet-stream");
+        assertThat(downloaded.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
+        assertThat(downloaded.headers().firstValue("Content-Security-Policy")).hasValue("sandbox");
+        assertThat(peer.download("/api/attachments/" + id(plain) + "/content").headers().firstValue("Content-Type"))
+                .hasValue("text/plain");
+
+        problem(peer.write("DELETE", attachmentPath, null), 403, "auth.forbidden");
+        assertThat(storedFile(task, unsafeId)).exists();
+        empty(owner.write("DELETE", attachmentPath, null));
+        hidden(peer.get(attachmentPath + "/content"));
+        await().untilAsserted(() -> assertThat(storedFile(task, unsafeId)).doesNotExist());
+        var history = body(owner.get(path + "/history"), 200);
+        assertThat(values(history, "field")).containsExactly("attachment", "attachment", "attachment", "created");
+        assertThat(history.get(0).path("oldValue")).isEqualTo(history.get(2).path("newValue"));
+        assertThat(history.get(0).path("oldValue").path("fileName").asString()).isEqualTo("relatório.html");
+        assertThat(history.get(0).path("newValue").isNull()).isTrue();
+        assertThat(history.get(2).path("oldValue").isNull()).isTrue();
+
+        UUID taskId = UUID.fromString(task);
+        UUID boardId = UUID.fromString(createdBoardId);
+        UUID attachmentId = UUID.fromString(unsafeId);
+        assertThat(events.of(AttachmentAdded.class)).anySatisfy(event -> {
+            assertThat(new AttachmentAdded(attachmentId, taskId, boardId, UUID.fromString(member.id), event.at()))
+                    .isEqualTo(event);
+            assertThat(event.at().toString()).isEqualTo(unsafe.path("createdAt").asString());
+        });
+        assertThat(events.of(AttachmentRemoved.class)).anyMatch(event -> event.attachmentId().equals(attachmentId)
+                && event.taskId().equals(taskId) && event.boardId().equals(boardId)
+                && event.actorId().equals(UUID.fromString(owner.id)) && event.at() != null);
+        assertThat(events.of(TaskChanged.class)).noneMatch(event -> event.taskId().equals(taskId));
+        String lost = id(body(owner.upload(path, "lost.txt", "text/plain", content), 201));
+        Files.delete(storedFile(task, lost));
+        hidden(owner.get("/api/attachments/" + lost + "/content"));
+        assertThat(storedFile(task, id(plain))).exists();
+
+        empty(owner.write("DELETE", board, null));
+        hidden(owner.get("/api/attachments/" + id(plain) + "/content"));
+        await().untilAsserted(() -> assertThat(storedFile(task, id(plain)).getParent()).doesNotExist());
+    }
+
+    @Test
+    void clearsUploadedFileWhenTheTransactionRollsBackAndEnforcesAttachmentLimit() throws Exception {
+        var owner = login("attachment-rollback-owner", "en");
+        String board = boardPath(id(createBoard(owner, createTeam(owner), "Rollback")));
+        String task = id(createTask(owner, board, Map.of("title", "Atomic upload")));
+        String path = taskPath(task);
+        UUID taskId = UUID.fromString(task);
+        events.rollbackOnAttachmentChange.add(taskId);
+        problem(owner.upload(path, "rollback.txt", "text/plain", new byte[]{42}), 500, "internal.error");
+        assertThat(body(owner.get(path + "/attachments"), 200).size()).isZero();
+        assertThat(values(body(owner.get(path + "/history"), 200), "field")).containsExactly("created");
+        try (var files = Files.list(attachmentDirectory.resolve("tasks").resolve(task))) {
+            assertThat(files.toList()).isEmpty();
+        }
+
+        database.sql("""
+                INSERT INTO attachments (id, task_id, uploader_id, file_name, size, content_type, storage_key, created_at)
+                SELECT gen_random_uuid(), :task, :uploader, 'seed.txt', 1, 'text/plain',
+                    :prefix || seed, CURRENT_TIMESTAMP FROM generate_series(1, 99) AS seed
+                """).param("task", taskId).param("uploader", UUID.fromString(owner.id)).param("prefix", task).update();
+        body(owner.upload(path, "last.txt", "text/plain", new byte[]{42}), 201);
+        problem(owner.upload(path, "too-many.txt", "text/plain", new byte[]{42}), 409, "attachment.limit_reached");
+        assertThat(body(owner.get(path), 200).path("attachmentCount").asLong()).isEqualTo(100);
+    }
+
+    @Test
+    void historyStoresHistoricalValuesForTaskAndLabelChanges() throws Exception {
+        var owner = login("history-owner", "en");
+        var assignee = login("history-assignee", "en");
+        String team = createTeam(owner);
+        addMember(team, assignee, "MEMBER");
+        var board = createBoard(owner, team, "History");
+        String boardPath = boardPath(id(board));
+        var columns = ids(board.path("statuses"));
+        String label = id(createLabel(owner, boardPath, "Original label", "purple"));
+        String task = id(createTask(owner, boardPath, Map.of("title", "First title")));
+        String path = taskPath(task);
+        body(owner.write("PATCH", path, Map.of("title", "Second title", "description", "Markdown",
+                "priority", "URGENT", "assigneeId", assignee.id, "dueDate", "2026-12-28",
+                "labelIds", List.of(label), "version", 0)), 200);
+        move(owner, task, columns.get(1), null, null);
+        move(owner, task, columns.get(1), null, null);
+        body(owner.write("PATCH", "/api/statuses/" + columns.get(1), Map.of("name", "Renamed status", "version", 0)), 200);
+        body(owner.write("PATCH", "/api/labels/" + label, Map.of("name", "Renamed label")), 200);
+        empty(owner.write("DELETE", "/api/labels/" + label, null));
+        database.sql("DELETE FROM team_members WHERE team_id = :team AND user_id = :user")
+                .param("team", UUID.fromString(team)).param("user", UUID.fromString(assignee.id)).update();
+
+        var timeline = body(owner.get(path + "/history"), 200);
+        var fields = values(timeline, "field");
+        assertThat(fields).hasSize(9).startsWith("labels", "status").endsWith("created");
+        assertThat(fields.subList(2, 8)).containsExactlyInAnyOrder("title", "description", "priority",
+                "dueDate", "assignee", "labels");
+        var status = timeline.get(1);
+        assertThat(id(status.path("newValue"))).isEqualTo(columns.get(1));
+        assertThat(status.path("oldValue").path("name").asString()).isEqualTo("To do");
+        assertThat(status.path("newValue").path("name").asString()).isEqualTo("In progress");
+        assertThat(id(status.path("actor"))).isEqualTo(owner.id);
+        assertThat(timeline.get(0).path("oldValue").get(0).path("name").asString()).isEqualTo("Renamed label");
+        assertThat(timeline.get(0).path("newValue").size()).isZero();
+        assertThat(timeline.get(fields.lastIndexOf("labels")).path("newValue").get(0).path("name").asString())
+                .isEqualTo("Original label");
+        assertThat(timeline.get(fields.indexOf("dueDate")).path("newValue").asString()).isEqualTo("2026-12-28");
+        assertThat(timeline.get(fields.indexOf("assignee")).path("newValue").path("name").asString())
+                .isEqualTo("history-assignee");
+        var priority = timeline.get(fields.indexOf("priority"));
+        assertThat(priority.path("oldValue").asString()).isEqualTo("MEDIUM");
+        assertThat(priority.path("newValue").asString()).isEqualTo("URGENT");
+        assertThat(timeline.get(8).path("oldValue").isNull()).isTrue();
+        assertThat(timeline.get(8).path("newValue").isNull()).isTrue();
+    }
+
+    private static Path storedFile(String taskId, String attachmentId) {
+        return attachmentDirectory.resolve("tasks").resolve(taskId).resolve(attachmentId);
     }
 
     private Browser login(String name, String language) throws Exception {
@@ -537,15 +848,49 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         }
 
         HttpResponse<String> write(String method, String path, Object payload) throws Exception {
-            String csrf = cookies.getCookieStore().getCookies().stream().filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
-                    .findFirst().map(HttpCookie::getValue).orElseThrow();
-            var request = request(path).header("X-XSRF-TOKEN", csrf);
+            var request = request(path).header("X-XSRF-TOKEN", csrf());
             if (payload == null) {
                 return send(request.method(method, HttpRequest.BodyPublishers.noBody()));
             }
             String data = payload instanceof String raw ? raw : json.writeValueAsString(payload);
             return send(request.header("Content-Type", "application/json")
                     .method(method, HttpRequest.BodyPublishers.ofString(data)));
+        }
+
+        HttpResponse<String> upload(String taskPath, String fileName, String contentType, byte[] bytes)
+                throws Exception {
+            return upload(taskPath, fileName, contentType, bytes, true);
+        }
+
+        HttpResponse<String> upload(String taskPath, String fileName, String contentType, byte[] bytes,
+                boolean withCsrf) throws Exception {
+            return upload(taskPath, fileName, contentType, bytes, withCsrf, false);
+        }
+
+        HttpResponse<String> upload(String taskPath, String fileName, String contentType, byte[] bytes,
+                boolean withCsrf, boolean expectContinue) throws Exception {
+            String boundary = "OpenDashboard-boundary";
+            String part = "--" + boundary + "\r\n"
+                    + "Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n"
+                    + "Content-Type: " + contentType + "\r\n\r\n";
+            var content = HttpRequest.BodyPublishers.concat(HttpRequest.BodyPublishers.ofString(part),
+                    HttpRequest.BodyPublishers.ofByteArray(bytes),
+                    HttpRequest.BodyPublishers.ofString("\r\n--" + boundary + "--\r\n"));
+            var request = request(taskPath + "/attachments").expectContinue(expectContinue)
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary).POST(content);
+            if (withCsrf) {
+                request.header("X-XSRF-TOKEN", csrf());
+            }
+            return send(request);
+        }
+
+        HttpResponse<byte[]> download(String path) throws Exception {
+            return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        }
+
+        private String csrf() {
+            return cookies.getCookieStore().getCookies().stream().filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
+                    .findFirst().map(HttpCookie::getValue).orElseThrow();
         }
 
         private HttpRequest.Builder request(String path) {
@@ -568,9 +913,14 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
 
     static class TaskEvents {
         private final ConcurrentLinkedQueue<Object> published = new ConcurrentLinkedQueue<>();
+        private final Set<UUID> rollbackOnAttachmentChange = ConcurrentHashMap.newKeySet();
 
-        @EventListener({TaskCreated.class, TaskChanged.class, TaskMoved.class, TaskDeleted.class})
+        @EventListener({TaskCreated.class, TaskChanged.class, TaskMoved.class, TaskDeleted.class,
+                CommentAdded.class, CommentEdited.class, CommentDeleted.class, AttachmentAdded.class, AttachmentRemoved.class})
         public void record(Object event) {
+            if (event instanceof AttachmentAdded added && rollbackOnAttachmentChange.remove(added.taskId())) {
+                throw new IllegalStateException("Force rollback after the attachment is stored and recorded");
+            }
             published.add(event);
         }
 

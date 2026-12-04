@@ -36,11 +36,19 @@ spring:
         published: 5m
         processing: 5m
         resubmitted: 5m
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
+      resolve-lazily: true
   mvc:
     problemdetails:
       enabled: true
 
 server:
+  tomcat:
+    # Discard rejected bodies so the client can receive the 413 response.
+    max-swallow-size: -1
   forward-headers-strategy: framework
   servlet:
     session:

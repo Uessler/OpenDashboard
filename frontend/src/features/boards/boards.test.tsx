@@ -87,6 +87,12 @@ const TASK_1_SUMMARY: TaskSummary = {
   assignee: { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null },
   dueDate: '2026-01-01',
   labels: [LABEL_BUG],
+  parentId: null,
+  parentNumber: null,
+  subtaskCount: 0,
+  subtaskDoneCount: 0,
+  commentCount: 0,
+  attachmentCount: 0,
   creatorId: OWNER_USER.id,
   createdAt: '2026-12-01T12:00:00Z',
   updatedAt: '2026-12-02T12:00:00Z',
@@ -103,6 +109,12 @@ const TASK_2_SUMMARY: TaskSummary = {
   assignee: null,
   dueDate: null,
   labels: [],
+  parentId: null,
+  parentNumber: null,
+  subtaskCount: 0,
+  subtaskDoneCount: 0,
+  commentCount: 0,
+  attachmentCount: 0,
   creatorId: OWNER_USER.id,
   createdAt: '2026-12-01T13:00:00Z',
   updatedAt: '2026-12-03T10:00:00Z',
@@ -112,6 +124,7 @@ const TASK_2_SUMMARY: TaskSummary = {
 const TASK_1_DETAIL: Task = {
   ...TASK_1_SUMMARY,
   boardId: BOARD_ID,
+  parent: null,
   description: 'Validar headers xfwd no proxy.',
   creator: { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null },
 };
@@ -296,6 +309,13 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
           assignee: null,
           dueDate: null,
           labels: [],
+          parentId: null,
+          parentNumber: null,
+          parent: null,
+          subtaskCount: 0,
+          subtaskDoneCount: 0,
+          commentCount: 0,
+          attachmentCount: 0,
           creatorId: OWNER_USER.id,
           creator: { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null },
           createdAt: '2026-12-03T12:00:00Z',
@@ -374,6 +394,15 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
       }
       if (pathname === `/api/tasks/${TASK_1_DETAIL.id}` && method === 'GET') {
         return jsonResponse(currentTask);
+      }
+      if (
+        (pathname === `/api/tasks/${TASK_1_DETAIL.id}/subtasks` ||
+          pathname === `/api/tasks/${TASK_1_DETAIL.id}/attachments` ||
+          pathname === `/api/tasks/${TASK_1_DETAIL.id}/comments` ||
+          pathname === `/api/tasks/${TASK_1_DETAIL.id}/history`) &&
+        method === 'GET'
+      ) {
+        return jsonResponse([]);
       }
       if (pathname === `/api/tasks/${TASK_1_DETAIL.id}` && method === 'PATCH') {
         patchCount += 1;

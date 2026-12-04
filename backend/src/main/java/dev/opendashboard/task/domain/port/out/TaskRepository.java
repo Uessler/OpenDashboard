@@ -1,6 +1,7 @@
 package dev.opendashboard.task.domain.port.out;
 
 import dev.opendashboard.task.domain.Task;
+import dev.opendashboard.task.domain.TaskDetails;
 import dev.opendashboard.task.domain.TaskFilter;
 
 import java.time.Instant;
@@ -16,7 +17,13 @@ public interface TaskRepository {
 
     List<UUID> findTaskIds(UUID boardId);
 
-    List<Task> findTasks(UUID boardId, TaskFilter filter);
+    List<UUID> findChildIds(UUID taskId);
+
+    List<TaskRow> findTasks(UUID boardId, TaskFilter filter);
+
+    List<TaskRow> findSubtasks(UUID taskId);
+
+    TaskDetails getDetails(UUID taskId);
 
     Optional<String> lastPosition(UUID statusId);
 
@@ -31,6 +38,9 @@ public interface TaskRepository {
     void deleteTask(UUID taskId);
 
     List<LabelRemoval> versionTasksLosingLabel(UUID boardId, UUID labelId);
+
+    record TaskRow(Task task, TaskDetails details) {
+    }
 
     record PositionedTask(UUID id, String position) {
     }

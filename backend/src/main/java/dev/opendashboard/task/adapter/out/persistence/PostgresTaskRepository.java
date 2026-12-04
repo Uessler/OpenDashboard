@@ -2,6 +2,9 @@ package dev.opendashboard.task.adapter.out.persistence;
 
 import dev.opendashboard.task.TaskPriority;
 import dev.opendashboard.task.domain.Task;
+import dev.opendashboard.task.domain.TaskDetails;
+import dev.opendashboard.task.domain.TaskDetails.Counts;
+import dev.opendashboard.task.domain.TaskDetails.Parent;
 import dev.opendashboard.task.domain.TaskFilter;
 import dev.opendashboard.task.domain.port.out.TaskRepository;
 import jakarta.persistence.EntityManager;
@@ -21,6 +24,29 @@ import java.util.UUID;
 
 @Repository
 class PostgresTaskRepository implements TaskRepository {
+
+    private static final String DETAIL_FIELDS = """
+            parent.number AS parent_number, parent.title AS parent_title,
+            children.total AS subtask_count, children.done AS subtask_done_count,
+            (SELECT count(*) FROM comments WHERE task_id = task.id) AS comment_count,
+            (SELECT count(*) FROM attachments WHERE task_id = task.id) AS attachment_count
+            """;
+
+    private static final String DETAIL_JOINS = """
+            LEFT JOIN tasks parent ON parent.id = task.parent_id
+            CROSS JOIN LATERAL (
+                SELECT count(*) AS total, count(*) FILTER (WHERE child_status.category = 'DONE') AS done
+                FROM tasks child JOIN board_statuses child_status ON child_status.id = child.status_id
+                WHERE child.parent_id = task.id
+            ) children
+            """;
+
+    private static final String TASK_ROWS = """
+            SELECT task.*, ARRAY(
+                SELECT assignment.label_id FROM task_labels assignment
+                WHERE assignment.task_id = task.id ORDER BY assignment.label_id
+            ) AS label_ids,
+            """ + DETAIL_FIELDS + " FROM tasks task " + DETAIL_JOINS;
 
     private final JdbcClient database;
 
@@ -49,13 +75,28 @@ class PostgresTaskRepository implements TaskRepository {
     }
 
     @Override
-    public List<Task> findTasks(UUID boardId, TaskFilter filter) {
-        var sql = new StringBuilder("""
-                SELECT task.*, ARRAY(
-                    SELECT assignment.label_id FROM task_labels assignment
-                    WHERE assignment.task_id = task.id ORDER BY assignment.label_id
-                ) AS label_ids
-                FROM tasks task JOIN board_statuses status ON status.id = task.status_id
+    public List<UUID> findChildIds(UUID taskId) {
+        return database.sql("SELECT id FROM tasks WHERE parent_id = :parent ORDER BY number")
+                .param("parent", taskId).query(UUID.class).list();
+    }
+
+    @Override
+    public List<TaskRow> findSubtasks(UUID taskId) {
+        return database.sql(TASK_ROWS + " WHERE task.parent_id = :parent ORDER BY task.number")
+                .param("parent", taskId).query((row, index) -> taskRow(row)).list();
+    }
+
+    @Override
+    public TaskDetails getDetails(UUID taskId) {
+        return database.sql("SELECT task.parent_id, " + DETAIL_FIELDS + " FROM tasks task " + DETAIL_JOINS
+                        + " WHERE task.id = :task")
+                .param("task", taskId).query((row, index) -> details(row)).single();
+    }
+
+    @Override
+    public List<TaskRow> findTasks(UUID boardId, TaskFilter filter) {
+        var sql = new StringBuilder(TASK_ROWS + """
+                JOIN board_statuses status ON status.id = task.status_id
                 WHERE task.board_id = :board
                 """);
         var parameters = new LinkedHashMap<String, Object>();
@@ -95,7 +136,7 @@ class PostgresTaskRepository implements TaskRepository {
             parameters.put("query", filter.query().strip());
         }
         sql.append(" ORDER BY status.position, task.position");
-        return database.sql(sql.toString()).params(parameters).query((row, index) -> task(row)).list();
+        return database.sql(sql.toString()).params(parameters).query((row, index) -> taskRow(row)).list();
     }
 
     @Override
@@ -114,10 +155,8 @@ class PostgresTaskRepository implements TaskRepository {
     @Override
     public void addTask(Task task) {
         entities.persist(new TaskEntity(task));
-        if (!task.labelIds().isEmpty()) {
-            entities.flush();
-            insertLabels(task);
-        }
+        entities.flush();
+        insertLabels(task);
     }
 
     @Override
@@ -173,14 +212,23 @@ class PostgresTaskRepository implements TaskRepository {
                 .param("task", taskId).query(UUID.class).list();
     }
 
-    private static Task task(ResultSet row) throws SQLException {
-        return new Task(row.getObject("id", UUID.class), row.getObject("board_id", UUID.class),
-                row.getLong("number"), row.getObject("status_id", UUID.class), row.getString("title"),
+    private static TaskRow taskRow(ResultSet row) throws SQLException {
+        var task = new Task(row.getObject("id", UUID.class), row.getObject("board_id", UUID.class),
+                row.getObject("parent_id", UUID.class), row.getLong("number"), row.getObject("status_id", UUID.class), row.getString("title"),
                 row.getString("description"), TaskPriority.valueOf(row.getString("priority")),
                 row.getObject("assignee_id", UUID.class), row.getObject("creator_id", UUID.class),
                 row.getObject("due_date", LocalDate.class), row.getString("position"),
                 row.getObject("created_at", OffsetDateTime.class).toInstant(),
                 row.getObject("updated_at", OffsetDateTime.class).toInstant(), row.getLong("version"), readLabelIds(row));
+        return new TaskRow(task, details(row));
+    }
+
+    private static TaskDetails details(ResultSet row) throws SQLException {
+        var parentId = row.getObject("parent_id", UUID.class);
+        var parent = parentId == null ? null : new Parent(parentId, row.getLong("parent_number"),
+                row.getString("parent_title"));
+        return new TaskDetails(parent, new Counts(row.getLong("subtask_count"), row.getLong("subtask_done_count"),
+                row.getLong("comment_count"), row.getLong("attachment_count")));
     }
 
     private static List<UUID> readLabelIds(ResultSet row) throws SQLException {

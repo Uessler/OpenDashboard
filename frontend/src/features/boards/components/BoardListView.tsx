@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Calendar } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/features/tasks/api/tasksApi';
+import { TaskCounters } from '@/features/tasks/components/TaskCounters';
+import { hasTaskCounters } from '@/features/tasks/lib/taskCounters';
 import { formatShortDate } from '@/shared/lib/formatDate';
 import { getInitials } from '@/shared/lib/initials';
 import { cn } from '@/shared/lib/utils';
@@ -220,6 +222,7 @@ export function BoardListView({
           {sortedTasks.map((task) => {
             const statusEntry = statusMap.get(task.statusId);
             const overdue = isDueDateOverdue(task.dueDate, statusEntry?.status.category);
+            const showMetaRow = task.labels.length > 0 || hasTaskCounters(task);
 
             return (
               <TableRow key={task.id}>
@@ -229,23 +232,41 @@ export function BoardListView({
                     onClick={() => onSelectTask(task.id)}
                     className="group focus-visible:ring-ring flex w-full cursor-pointer flex-col gap-1.5 text-left focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
                   >
-                    <div className="flex items-baseline gap-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <span className="text-muted-foreground font-mono text-xs tabular-nums">
                         #{task.number}
                       </span>
+                      {task.parentNumber !== null && (
+                        <span
+                          className="text-muted-foreground font-mono text-[11px] tabular-nums"
+                          title={t('tasks.counters.subtaskOf', {
+                            number: task.parentNumber,
+                          })}
+                        >
+                          <span aria-hidden="true">↳ #{task.parentNumber}</span>
+                          <span className="sr-only">
+                            {t('tasks.counters.subtaskOf', { number: task.parentNumber })}
+                          </span>
+                        </span>
+                      )}
                       <span className="text-foreground group-hover:text-primary font-medium">
                         {task.title}
                       </span>
                     </div>
-                    {task.labels.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {task.labels.map((label) => (
-                          <LabelPill
-                            key={label.id}
-                            name={label.name}
-                            color={label.color}
-                          />
-                        ))}
+                    {showMetaRow && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {task.labels.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {task.labels.map((label) => (
+                              <LabelPill
+                                key={label.id}
+                                name={label.name}
+                                color={label.color}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <TaskCounters task={task} />
                       </div>
                     )}
                   </button>

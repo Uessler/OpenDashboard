@@ -53,7 +53,7 @@ class TaskController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "createTask", summary = "Create a task at the end of a column",
-            description = "Returns task.assignee_not_member or task.label_not_in_board for invalid references.")
+            description = "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board.")
     @ApiResponse(responseCode = "201", description = "Resource created", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
@@ -61,7 +61,7 @@ class TaskController {
             @PathVariable UUID boardId,
             @Valid @RequestBody TaskCreateRequest request) {
         var command = new CreateTask(request.title(), request.description(), request.statusId(), request.priority(),
-                request.assigneeId(), request.dueDate(), request.labelIds());
+                request.assigneeId(), request.dueDate(), request.labelIds(), request.parentId());
         return TaskResponse.from(tasks.createTask(actor, boardId, command));
     }
 
@@ -112,7 +112,7 @@ class TaskController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "moveTask", summary = "Move a task",
-            description = "The neighbors must bound a single position in the destination column, otherwise returns task.invalid_position.")
+            description = "Omit both neighbors to append. Supply only afterTaskId to place after the last task, only beforeTaskId to place before the first task, or both to place between adjacent tasks. Invalid neighbors return task.invalid_position.")
     @ApiResponse(responseCode = "200", description = "Successful response", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")

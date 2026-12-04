@@ -283,6 +283,99 @@ Critérios: seção 6 (subtarefas, comentários, anexos e histórico).
 - Revisão.
 - E2E de comentários e anexos.
 
+### Fase 3: contrato e regras (definido pelo coordenador)
+
+**Permissões:** todo membro da equipe vê, cria e comenta. **Editar um comentário** é só para o autor dele. **Apagar um comentário** é para o autor, OWNER ou ADMIN. **Remover um anexo** é para quem enviou, OWNER ou ADMIN. Para quem não é membro, a resposta é sempre 404 (inclusive no download).
+
+**Mudança no `move` da Fase 2:** sem `afterTaskId` nem `beforeTaskId`, a tarefa vai para o **fim** da coluna de destino (antes, isso só valia para coluna vazia). O resto continua como na Fase 2, sempre desconsiderando a própria tarefa movida:
+- só `afterTaskId`: ele precisa ser o **último** card da coluna (soltar no fim);
+- só `beforeTaskId`: ele precisa ser o **primeiro** card da coluna (soltar no topo);
+- os dois: precisam estar lado a lado.
+
+Um vizinho fora do status de destino, ou que não cumpra essas regras, responde 400 `task.invalid_position`.
+
+**Subtarefas:**
+- `POST /api/boards/{boardId}/tasks` passa a aceitar `parentId?`. A tarefa pai precisa estar no mesmo quadro e não pode ser subtarefa, senão responde 400 `task.invalid_parent`. O `parentId` não muda depois da criação.
+- A subtarefa é uma tarefa como as outras: tem status, número, responsável etc. e **aparece no kanban e na lista**. O card mostra `↳ #<número do pai>`.
+- `GET /api/tasks/{taskId}/subtasks` → `TaskSummary[]`, ordenado por `number`.
+- Excluir a tarefa pai exclui as subtarefas, com um `TaskDeleted` para cada uma.
+- Progresso: uma subtarefa conta como concluída quando o status dela é da categoria `DONE`.
+
+**Novos campos:**
+- `TaskSummary` ganha `parentId`, `parentNumber` (o `number` do pai, ou `null`; usado no `↳ #<número>` do card mesmo quando um filtro esconde o pai), `subtaskCount`, `subtaskDoneCount`, `commentCount` e `attachmentCount`, calculados na mesma consulta da lista, sem N+1.
+- `Task` ganha `parent {id, number, title}?`.
+
+**Comentários:**
+
+| Método e rota | Resposta |
+|---|---|
+| `GET /api/tasks/{taskId}/comments` | `Comment[]`, do mais antigo para o mais novo |
+| `POST /api/tasks/{taskId}/comments {body}` | 201 `Comment` |
+| `PATCH /api/comments/{commentId} {body, version}` | `Comment`. Versão desatualizada responde 409 `comment.version_conflict` |
+| `DELETE /api/comments/{commentId}` | 204 |
+
+- `Comment {id, taskId, author {id, name, avatarUrl}, body, createdAt, editedAt?, version}`.
+- `body` tem de 1 a 10.000 caracteres e não pode ficar vazio depois do trim. É renderizado do mesmo jeito que a descrição.
+- Eventos: `CommentAdded`, `CommentEdited` e `CommentDeleted`, todos com `{commentId, taskId, boardId, actorId, at}`.
+
+**Anexos:**
+
+| Método e rota | Resposta |
+|---|---|
+| `GET /api/tasks/{taskId}/attachments` | `Attachment[]`, do mais novo para o mais antigo |
+| `POST /api/tasks/{taskId}/attachments` (multipart, campo `file`) | 201 `Attachment` |
+| `GET /api/attachments/{attachmentId}/content` | o arquivo |
+| `DELETE /api/attachments/{attachmentId}` | 204 |
+
+- `Attachment {id, taskId, fileName, size, contentType, uploader {id, name, avatarUrl}, createdAt}`.
+- Limite de 25 MB por arquivo, conferido também no servidor. Acima disso, responde 413 `attachment.too_large`. Arquivo vazio responde 400 `attachment.empty`. No máximo 100 anexos por tarefa; acima disso, 409 `attachment.limit_reached`.
+- Port `FileStorage` (`put`, `open`, `delete`, `deleteAll(prefix)`), com adapter em disco local em `${ATTACHMENTS_DIR}` (padrão `./data/attachments`). A chave de armazenamento é `tasks/{taskId}/{attachmentId}`, gerada no backend. **O nome enviado nunca vira caminho:** ele é guardado só como metadado, sem diretórios, sem caracteres de controle e com até 255 caracteres.
+- **Download seguro**, porque o arquivo é servido na mesma origem da SPA:
+  - sempre com `Content-Disposition: attachment` e `filename*=UTF-8''…`;
+  - `X-Content-Type-Options: nosniff` e `Content-Security-Policy: sandbox`;
+  - o `Content-Type` só é repassado se estiver numa lista segura (imagens png, jpeg, gif e webp, pdf e `text/plain`). Fora dela, vai `application/octet-stream`.
+- **Consistência entre o banco e o disco:**
+  - se a transação falhar depois de gravar o arquivo, o arquivo é apagado;
+  - ao remover um anexo, o arquivo é apagado depois do commit;
+  - um listener de `TaskDeleted` apaga `tasks/{taskId}/`. Isso cobre também a exclusão do quadro e da tarefa pai.
+- `data/` fica no `.gitignore`.
+- Eventos: `AttachmentAdded` e `AttachmentRemoved`, com `{attachmentId, taskId, boardId, actorId, at}`. Anexos e comentários **não** entram no `TaskChanged`. A Fase 4 decide se o gatilho "qualquer mudança" também escuta os eventos de comentário e de anexo.
+
+**Histórico:**
+- Tabela `task_history {id, task_id, actor_id, field, old_value jsonb, new_value jsonb, at}`, com `ON DELETE CASCADE` a partir da tarefa. É gravada **na mesma transação** da mudança, dentro do módulo `task`.
+- `GET /api/tasks/{taskId}/history` → `HistoryEntry[] {id, actor {id, name, avatarUrl}, at, field, oldValue, newValue}`, do mais novo para o mais antigo.
+- Os valores são uma **foto do momento da mudança**, então o histórico continua legível mesmo depois de renomear um status ou de alguém sair da equipe:
+
+  | `field` | `oldValue` / `newValue` |
+  |---|---|
+  | `created` | `null` / `null` |
+  | `title`, `description` | string ou `null` |
+  | `priority` | `LOW` \| `MEDIUM` \| `HIGH` \| `URGENT` |
+  | `dueDate` | `YYYY-MM-DD` ou `null` |
+  | `status` | `{id, name}` |
+  | `assignee` | `{id, name}` ou `null` |
+  | `labels` | `[{id, name, color}]` |
+  | `attachment` | `{id, fileName}` ou `null` (`null` no `old` = adicionado; `null` no `new` = removido) |
+
+- Mudar só a posição dentro da mesma coluna não entra no histórico. Os comentários também não, porque já têm a própria lista.
+- O OpenAPI descreve `oldValue` e `newValue` como `oneOf` dessas formas, para o front ter tipos gerados.
+- O evento `TaskChanged` da Fase 2 continua igual.
+
+**Front:**
+- O painel da tarefa ganha as seções abaixo da descrição:
+  - **Subtarefas:** barra de progresso (`2/5`), lista com checkbox, status e responsável, e um campo para criar uma subtarefa rápida. Marcar o checkbox move a subtarefa para o primeiro status `DONE` do quadro, e desmarcar a leva para o primeiro status `TODO`, sempre para o fim da coluna. Sem status `DONE` no quadro, o checkbox fica desabilitado, com uma dica do motivo. Clicar numa subtarefa abre ela no mesmo painel (`?task=<id>`), com um link de volta para o pai.
+  - **Anexos:** área para soltar arquivos e um botão para escolher. O limite de 25 MB é conferido antes do envio, com mensagem traduzida. A lista mostra o nome, o tamanho, quem enviou, a data, o link de download e o botão de remover (só para quem pode).
+  - **Atividade:** abas "Comentários" e "Histórico". Nos comentários, dá para escrever, editar e apagar (de acordo com as permissões), e o comentário editado mostra "(editado)". O histórico é uma linha do tempo com frases traduzidas, como "Ana mudou o status de A fazer para Em andamento".
+- O card do kanban e a lista mostram os contadores que forem maiores que zero: subtarefas (`2/5`), comentários e anexos.
+- Datas relativas ("há 5 min") com `Intl.RelativeTimeFormat` no idioma atual.
+
+**E2E [L]:**
+- Comentar, editar o próprio comentário (aparece "(editado)") e apagar. Outro membro não vê os botões de editar.
+- Enviar um anexo, baixar (o conteúdo bate com o enviado) e remover. Um arquivo acima de 25 MB é recusado pelo front, e a API responde 413 quando o arquivo vai direto.
+- Criar uma subtarefa, marcar como concluída e ver o progresso no pai e no card.
+- O histórico mostra a mudança de status e de prioridade.
+- Comentários, anexos e download de outra equipe respondem 404.
+
 ## Fase 4: Hooks de notificação
 Critérios: seção 7.
 

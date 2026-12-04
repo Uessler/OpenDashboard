@@ -218,7 +218,7 @@ class BoardService implements BoardUseCases, BoardAccess {
         var boardId = boards.findBoardIdByLabel(labelId).orElseThrow(BoardService::notFound);
         lockBoard(actor, boardId);
         boards.findLabel(labelId).orElseThrow(BoardService::notFound);
-        taskChanges.removingLabel(actor, boardId, labelId);
+        taskChanges.removingLabel(actor, boardId, labelId, boards.listLabels(boardId));
         boards.deleteLabel(labelId);
     }
 
@@ -240,6 +240,11 @@ class BoardService implements BoardUseCases, BoardAccess {
     @Override
     public List<UUID> orderedStatusIds(UUID boardId) {
         return boards.listStatuses(boardId).stream().map(BoardStatus::id).toList();
+    }
+
+    @Override
+    public String statusName(UUID statusId) {
+        return boards.findStatus(statusId).orElseThrow(BoardService::notFound).name();
     }
 
     @Override

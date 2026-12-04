@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, RefreshCw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, RefreshCw, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '@/features/auth/api/authApi';
 import {
@@ -8,7 +8,6 @@ import {
   type Label,
   type Status,
 } from '@/features/boards/api/boardsApi';
-import { EMPTY_BOARD_FILTERS } from '@/features/boards/lib/boardFilters';
 import { isDueDateOverdue } from '@/features/boards/lib/dueDate';
 import { getLabelColorStyle } from '@/features/boards/lib/labelColors';
 import { PRIORITY_VALUES } from '@/features/boards/lib/priorityMeta';
@@ -45,13 +44,14 @@ import {
   type TaskPatchRequest,
   type TaskPriority,
   taskQueryKey,
-  type TaskSummary,
-  useBoardTasks,
   useDeleteTask,
   useMoveTask,
   useTask,
   useUpdateTask,
 } from '../api/tasksApi';
+import { TaskActivitySection } from './TaskActivitySection';
+import { TaskAttachmentsSection } from './TaskAttachmentsSection';
+import { TaskSubtasksSection } from './TaskSubtasksSection';
 
 const UNASSIGNED_SENTINEL = '__unassigned__';
 const MAX_TITLE_LENGTH = 200;
@@ -65,38 +65,42 @@ interface TaskDetailDrawerProps {
   statuses: Status[];
   labels: Label[];
   members: Member[];
-  boardTasks: TaskSummary[];
   onClose: () => void;
+  onSelectTask: (taskId: string) => void;
 }
 
 function TaskEditorBody({
   task,
   boardId,
   teamId,
+  currentUserId,
+  myRole,
   canDelete,
   statuses,
   labels,
   members,
-  allBoardTasks,
   conflictMessage,
   onConflict,
   onDismissConflict,
   onReload,
   onDeleted,
+  onSelectTask,
 }: {
   task: Task;
   boardId: string;
   teamId?: string;
+  currentUserId?: string;
+  myRole?: TeamRole;
   canDelete: boolean;
   statuses: Status[];
   labels: Label[];
   members: Member[];
-  allBoardTasks: TaskSummary[];
   conflictMessage: string | null;
   onConflict: (message: string) => void;
   onDismissConflict: () => void;
   onReload: () => void;
   onDeleted: () => void;
+  onSelectTask: (taskId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const titleId = useId();
@@ -168,17 +172,12 @@ function TaskEditorBody({
     }
     onDismissConflict();
     setMutationError(null);
-    const tasksInTarget = allBoardTasks.filter(
-      (item) => item.statusId === nextStatusId && item.id !== task.id,
-    );
-    const lastInTarget = tasksInTarget[tasksInTarget.length - 1];
     moveTask.mutate(
       {
         taskId: task.id,
         statusId: nextStatusId,
-        afterTaskId: lastInTarget?.id,
-        beforeTaskId: undefined,
-        targetIndex: tasksInTarget.length,
+        targetIndex: Number.MAX_SAFE_INTEGER,
+        parentId: task.parentId,
       },
       {
         onError: (err) => {
@@ -449,6 +448,41 @@ function TaskEditorBody({
 
         <Separator />
 
+        {/* Subtasks (top-level tasks only) */}
+        {!task.parentId && (
+          <>
+            <TaskSubtasksSection
+              taskId={task.id}
+              boardId={boardId}
+              teamId={teamId}
+              statuses={statuses}
+              onSelectTask={onSelectTask}
+            />
+            <Separator />
+          </>
+        )}
+
+        {/* Attachments */}
+        <TaskAttachmentsSection
+          taskId={task.id}
+          boardId={boardId}
+          currentUserId={currentUserId}
+          myRole={myRole}
+        />
+
+        <Separator />
+
+        {/* Activity (Comments & History) */}
+        <TaskActivitySection
+          taskId={task.id}
+          boardId={boardId}
+          commentCount={task.commentCount}
+          currentUserId={currentUserId}
+          myRole={myRole}
+        />
+
+        <Separator />
+
         {/* Metadata */}
         <dl className="grid gap-3 text-xs sm:grid-cols-3">
           <div className="space-y-1">
@@ -509,10 +543,18 @@ function TaskEditorBody({
           if (!open) setDeleteError(null);
         }}
         title={t('tasks.drawer.deleteDialogTitle')}
-        description={t('tasks.drawer.deleteDialogDescription', {
-          number: task.number,
-          title: task.title,
-        })}
+        description={
+          task.subtaskCount > 0
+            ? t('tasks.drawer.deleteWithSubtasksDescription', {
+                number: task.number,
+                title: task.title,
+                count: task.subtaskCount,
+              })
+            : t('tasks.drawer.deleteDialogDescription', {
+                number: task.number,
+                title: task.title,
+              })
+        }
         confirmLabel={t('tasks.drawer.deleteConfirm')}
         isPending={deleteTask.isPending}
         errorMessage={deleteError}
@@ -539,17 +581,13 @@ export function TaskDetailDrawer({
   statuses,
   labels,
   members,
-  boardTasks,
   onClose,
+  onSelectTask,
 }: TaskDetailDrawerProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { data: currentUser } = useCurrentUser();
   const { data: task, isPending, isError, error, refetch, isFetching } = useTask(taskId);
-  const { data: unfilteredBoardTasks } = useBoardTasks(
-    taskId ? boardId : undefined,
-    EMPTY_BOARD_FILTERS,
-  );
 
   const [conflictState, setConflictState] = useState<{
     taskId: string;
@@ -593,6 +631,23 @@ export function TaskDetailDrawer({
     >
       <SheetContent closeLabel={t('common.close')}>
         <SheetHeader>
+          {task?.parent && (
+            <button
+              type="button"
+              onClick={() => onSelectTask(task.parent!.id)}
+              aria-label={t('tasks.drawer.parentLinkLabel', {
+                number: task.parent.number,
+                title: task.parent.title,
+              })}
+              className="text-muted-foreground hover:text-primary focus-visible:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 self-start rounded-sm text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="shrink-0 font-mono tabular-nums">
+                #{task.parent.number}
+              </span>
+              <span className="truncate">{task.parent.title}</span>
+            </button>
+          )}
           <SheetTitle className="text-muted-foreground font-mono text-sm font-medium">
             {task ? `#${task.number}` : t('tasks.drawer.loading')}
           </SheetTitle>
@@ -633,11 +688,12 @@ export function TaskDetailDrawer({
             task={task}
             boardId={boardId}
             teamId={teamId}
+            currentUserId={currentUser?.id}
+            myRole={myRole}
             canDelete={canDelete}
             statuses={statuses}
             labels={labels}
             members={members}
-            allBoardTasks={unfilteredBoardTasks ?? boardTasks}
             conflictMessage={activeConflictMessage}
             onConflict={handleConflict}
             onDismissConflict={() => setConflictState(null)}
@@ -646,6 +702,7 @@ export function TaskDetailDrawer({
               setConflictState(null);
               onClose();
             }}
+            onSelectTask={onSelectTask}
           />
         )}
       </SheetContent>

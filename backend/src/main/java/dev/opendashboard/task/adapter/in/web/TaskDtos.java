@@ -28,7 +28,8 @@ final class TaskDtos {
                              @Schema(nullable = true) @Size(max = 20000) String description,
                              UUID statusId, @Schema(defaultValue = "MEDIUM") TaskPriority priority,
                              @Schema(nullable = true) UUID assigneeId,
-                             @Schema(nullable = true) LocalDate dueDate, List<@NotNull UUID> labelIds) {
+                             @Schema(nullable = true) LocalDate dueDate, List<@NotNull UUID> labelIds,
+                             @Schema(nullable = true) UUID parentId) {
     }
 
     static final class TaskPatchRequest {
@@ -111,36 +112,55 @@ final class TaskDtos {
         }
     }
 
+    @Schema(name = "TaskParent", nullable = true, requiredProperties = {"id", "number", "title"})
+    record TaskParentResponse(UUID id, long number, String title) {
+    }
+
     @Schema(name = "TaskSummary", requiredProperties = {"id", "number", "title", "statusId", "position",
-            "priority", "assignee", "dueDate", "labels", "creatorId", "createdAt", "updatedAt", "version"})
+            "priority", "assignee", "dueDate", "labels", "creatorId", "createdAt", "updatedAt", "version",
+            "parentId", "parentNumber", "subtaskCount", "subtaskDoneCount", "commentCount", "attachmentCount"})
     record TaskSummaryResponse(UUID id, long number, String title, UUID statusId, String position, TaskPriority priority,
                                TaskAssigneeResponse assignee,
                                @Schema(nullable = true) LocalDate dueDate, List<TaskLabelResponse> labels,
-                               UUID creatorId, Instant createdAt, Instant updatedAt, long version) {
+                               UUID creatorId, Instant createdAt, Instant updatedAt, long version,
+                               @Schema(nullable = true) UUID parentId, @Schema(nullable = true) Long parentNumber,
+                               long subtaskCount, long subtaskDoneCount, long commentCount, long attachmentCount) {
 
         static TaskSummaryResponse from(TaskView view) {
             var task = view.task();
+            var parent = view.parent();
             return new TaskSummaryResponse(task.id(), task.number(), task.title(), task.statusId(), task.position(),
                     task.priority(), TaskAssigneeResponse.from(view.assignee()), task.dueDate(),
-                    taskLabels(view), task.creatorId(), task.createdAt(), task.updatedAt(), task.version());
+                    taskLabels(view), task.creatorId(), task.createdAt(), task.updatedAt(), task.version(),
+                    parent == null ? null : parent.id(), parent == null ? null : parent.number(),
+                    view.counts().subtaskCount(), view.counts().subtaskDoneCount(), view.counts().commentCount(),
+                    view.counts().attachmentCount());
         }
     }
 
     @Schema(name = "Task", requiredProperties = {"id", "number", "title", "statusId", "position",
             "priority", "assignee", "dueDate", "labels", "creatorId", "createdAt", "updatedAt", "version",
-            "description", "boardId", "creator"})
+            "description", "boardId", "creator", "parentId", "parentNumber", "parent",
+            "subtaskCount", "subtaskDoneCount", "commentCount", "attachmentCount"})
     record TaskResponse(UUID id, long number, String title, UUID statusId, String position, TaskPriority priority,
                         TaskAssigneeResponse assignee,
                         @Schema(nullable = true) LocalDate dueDate, List<TaskLabelResponse> labels,
                         UUID creatorId, Instant createdAt, Instant updatedAt, long version,
-                        @Schema(nullable = true) String description, UUID boardId, TaskUserResponse creator) {
+                        @Schema(nullable = true) String description, UUID boardId, TaskUserResponse creator,
+                        @Schema(nullable = true) UUID parentId, @Schema(nullable = true) Long parentNumber,
+                        TaskParentResponse parent, long subtaskCount, long subtaskDoneCount, long commentCount,
+                        long attachmentCount) {
 
         static TaskResponse from(TaskView view) {
             var task = view.task();
+            var parent = view.parent() == null ? null
+                    : new TaskParentResponse(view.parent().id(), view.parent().number(), view.parent().title());
             return new TaskResponse(task.id(), task.number(), task.title(), task.statusId(), task.position(),
                     task.priority(), TaskAssigneeResponse.from(view.assignee()), task.dueDate(), taskLabels(view),
                     task.creatorId(), task.createdAt(), task.updatedAt(), task.version(), task.description(),
-                    task.boardId(), TaskUserResponse.from(view.creator()));
+                    task.boardId(), TaskUserResponse.from(view.creator()), parent == null ? null : parent.id(),
+                    parent == null ? null : parent.number(), parent, view.counts().subtaskCount(),
+                    view.counts().subtaskDoneCount(), view.counts().commentCount(), view.counts().attachmentCount());
         }
     }
 

@@ -21,6 +21,7 @@ class TaskEntity {
     @Id
     private UUID id;
     private UUID boardId;
+    private UUID parentId;
     private long number;
     private UUID statusId;
     private String title;
@@ -45,6 +46,7 @@ class TaskEntity {
     TaskEntity(Task task) {
         id = task.id();
         boardId = task.boardId();
+        parentId = task.parentId();
         number = task.number();
         creatorId = task.creatorId();
         createdAt = task.createdAt();
@@ -67,7 +69,7 @@ class TaskEntity {
     }
 
     Task toDomain(List<UUID> labels) {
-        return new Task(id, boardId, number, statusId, title, description, priority, assigneeId, creatorId, dueDate,
+        return new Task(id, boardId, parentId, number, statusId, title, description, priority, assigneeId, creatorId, dueDate,
                 position, createdAt, updatedAt, version, labels);
     }
 }

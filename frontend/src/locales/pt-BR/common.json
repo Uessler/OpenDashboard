@@ -376,8 +376,93 @@
       "deleteButton": "Excluir tarefa",
       "deleteDialogTitle": "Excluir tarefa",
       "deleteDialogDescription": "Tem certeza de que deseja excluir #{{number}} {{title}}? Essa ação não pode ser desfeita.",
+      "deleteWithSubtasksDescription_one": "Tem certeza de que deseja excluir #{{number}} {{title}}? A {{count}} subtarefa vinculada também será excluída. Essa ação não pode ser desfeita.",
+      "deleteWithSubtasksDescription_other": "Tem certeza de que deseja excluir #{{number}} {{title}}? As {{count}} subtarefas vinculadas também serão excluídas. Essa ação não pode ser desfeita.",
       "deleteConfirm": "Excluir tarefa",
-      "overdue": "Vencido"
+      "overdue": "Vencido",
+      "parentLinkLabel": "Voltar para a tarefa pai #{{number}} {{title}}"
+    },
+    "counters": {
+      "subtasks": "{{done}} de {{total}} subtarefas concluídas",
+      "comments_one": "{{count}} comentário",
+      "comments_other": "{{count}} comentários",
+      "attachments_one": "{{count}} anexo",
+      "attachments_other": "{{count}} anexos",
+      "subtaskOf": "Subtarefa de #{{number}}"
+    },
+    "subtasks": {
+      "title": "Subtarefas",
+      "progress": "{{done}}/{{total}}",
+      "progressLabel": "Progresso das subtarefas: {{done}} de {{total}} concluídas",
+      "empty": "Nenhuma subtarefa ainda.",
+      "inputPlaceholder": "Adicionar subtarefa...",
+      "inputLabel": "Título da nova subtarefa",
+      "addButton": "Adicionar",
+      "toggleDoneLabel": "Marcar subtarefa #{{number}} {{title}} como concluída",
+      "toggleTodoLabel": "Reabrir subtarefa #{{number}} {{title}}",
+      "openLabel": "Abrir subtarefa #{{number}} {{title}}",
+      "noDoneStatusHint": "Adicione um status concluído nas configurações do quadro para marcar subtarefas.",
+      "noTodoStatusHint": "Adicione um status a fazer nas configurações do quadro para reabrir subtarefas."
+    },
+    "attachments": {
+      "title": "Anexos",
+      "dropzonePrompt": "Arraste arquivos aqui ou",
+      "chooseFileButton": "escolher arquivo",
+      "maxSizeHint": "Até 25 MB por arquivo",
+      "uploading": "Enviando arquivo...",
+      "empty": "Nenhum anexo ainda.",
+      "downloadLabel": "Baixar {{fileName}}",
+      "deleteLabel": "Remover anexo {{fileName}}",
+      "uploadedBy": "por {{name}}",
+      "fileError": "{{fileName}}: {{message}}",
+      "deleteDialogTitle": "Remover anexo",
+      "deleteDialogDescription": "Tem certeza de que deseja remover o anexo {{fileName}}? Essa ação não pode ser desfeita.",
+      "deleteConfirm": "Remover anexo"
+    },
+    "activity": {
+      "title": "Atividade",
+      "tabsLabel": "Abas de atividade",
+      "commentsTab": "Comentários",
+      "historyTab": "Histórico"
+    },
+    "comments": {
+      "empty": "Nenhum comentário ainda. Seja o primeiro a comentar.",
+      "inputLabel": "Novo comentário",
+      "inputPlaceholder": "Escreva um comentário...",
+      "submit": "Comentar",
+      "submitting": "Enviando...",
+      "edited": "(editado)",
+      "editLabel": "Editar comentário",
+      "editInputLabel": "Editar texto do comentário",
+      "deleteLabel": "Excluir comentário",
+      "deleteDialogTitle": "Excluir comentário",
+      "deleteDialogDescription": "Tem certeza de que deseja excluir este comentário? Essa ação não pode ser desfeita.",
+      "deleteConfirm": "Excluir comentário"
+    },
+    "history": {
+      "empty": "Nenhuma alteração registrada ainda.",
+      "created": "{{actor}} criou esta tarefa",
+      "titleChanged": "{{actor}} alterou o título de \"{{oldValue}}\" para \"{{newValue}}\"",
+      "descriptionAdded": "{{actor}} adicionou uma descrição",
+      "descriptionRemoved": "{{actor}} removeu a descrição",
+      "descriptionUpdated": "{{actor}} atualizou a descrição",
+      "priorityChanged": "{{actor}} mudou a prioridade de {{oldValue}} para {{newValue}}",
+      "dueDateSet": "{{actor}} definiu o prazo para {{newValue}}",
+      "dueDateRemoved": "{{actor}} removeu o prazo ({{oldValue}})",
+      "dueDateChanged": "{{actor}} mudou o prazo de {{oldValue}} para {{newValue}}",
+      "statusChanged": "{{actor}} mudou o status de {{oldValue}} para {{newValue}}",
+      "assigneeSet": "{{actor}} atribuiu a tarefa para {{newValue}}",
+      "assigneeRemoved": "{{actor}} removeu o responsável {{oldValue}}",
+      "assigneeChanged": "{{actor}} mudou o responsável de {{oldValue}} para {{newValue}}",
+      "labelsAdded_one": "{{actor}} adicionou a etiqueta {{labels}}",
+      "labelsAdded_other": "{{actor}} adicionou as etiquetas {{labels}}",
+      "labelsRemoved_one": "{{actor}} removeu a etiqueta {{labels}}",
+      "labelsRemoved_other": "{{actor}} removeu as etiquetas {{labels}}",
+      "labelsAddedAndRemoved": "{{actor}} atualizou as etiquetas (adicionou {{added}}; removeu {{removed}})",
+      "labelsUpdated": "{{actor}} atualizou as etiquetas",
+      "attachmentAdded": "{{actor}} anexou {{fileName}}",
+      "attachmentRemoved": "{{actor}} removeu o anexo {{fileName}}",
+      "genericChange": "{{actor}} atualizou a tarefa"
     }
   },
   "errors": {
@@ -390,6 +475,7 @@
       "404": "O recurso solicitado não foi encontrado.",
       "409": "Este registro foi alterado por outra pessoa. Recarregue para ver a versão mais recente.",
       "410": "Este recurso não está mais disponível.",
+      "413": "O arquivo excede o limite de 25 MB.",
       "422": "Não foi possível processar os dados enviados.",
       "429": "Muitas tentativas em sequência. Aguarde um instante e tente novamente.",
       "500": "Erro interno no servidor. Tente novamente em instantes.",
@@ -440,7 +526,16 @@
         "version_conflict": "Esta tarefa foi alterada por outra pessoa. Recarregue para ver a versão mais recente.",
         "assignee_not_member": "O responsável selecionado não faz parte desta equipe.",
         "label_not_in_board": "Uma das etiquetas selecionadas não pertence a este quadro.",
-        "invalid_position": "Não foi possível posicionar a tarefa nessa coluna. Atualize o quadro e tente novamente."
+        "invalid_position": "Não foi possível posicionar a tarefa nessa coluna. Atualize o quadro e tente novamente.",
+        "invalid_parent": "A tarefa pai precisa ser uma tarefa principal deste mesmo quadro."
+      },
+      "comment": {
+        "version_conflict": "Este comentário foi alterado por outra pessoa. Recarregue para ver a versão mais recente."
+      },
+      "attachment": {
+        "too_large": "O arquivo excede o limite de 25 MB.",
+        "empty": "Não é possível enviar um arquivo vazio.",
+        "limit_reached": "Esta tarefa atingiu o limite máximo de 100 anexos."
       }
     },
     "validation": {

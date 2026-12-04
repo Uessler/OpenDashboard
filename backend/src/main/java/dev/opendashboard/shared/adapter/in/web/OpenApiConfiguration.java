@@ -41,6 +41,7 @@ class OpenApiConfiguration {
                 .addResponses("NotFound", problem("Resource not found"))
                 .addResponses("Conflict", problem("Conflict with the current state"))
                 .addResponses("Gone", problem("Invitation no longer available"))
+                .addResponses("PayloadTooLarge", problem("Attachment exceeds 25 MiB"))
                 .addResponses("TooManyRequests", problem("Invitation rate limit reached"));
 
         ModelConverters.getInstance().readAll(ApiProblem.class).forEach(components::addSchemas);

@@ -17,6 +17,7 @@ backend/.gradle/
 backend/bin/
 backend/out/
 backend/data/
+data/
 
 # Frontend
 frontend/node_modules/

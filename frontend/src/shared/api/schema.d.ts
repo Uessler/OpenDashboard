@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/api/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an attachment as its uploader, the team owner or an admin */
+        delete: operations["deleteAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attachments/{attachmentId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an attachment
+         * @description The response uses the safe media type of the file or application/octet-stream.
+         */
+        get: operations["downloadAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/boards/{boardId}": {
         parameters: {
             query?: never;
@@ -99,13 +136,34 @@ export interface paths {
         put?: never;
         /**
          * Create a task at the end of a column
-         * @description Returns task.assignee_not_member or task.label_not_in_board for invalid references.
+         * @description Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board.
          */
         post: operations["createTask"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a comment as its author, the team owner or an admin */
+        delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a comment as its author
+         * @description A stale version returns comment.version_conflict.
+         */
+        patch: operations["updateComment"];
         trace?: never;
     };
     "/api/dev/login": {
@@ -250,6 +308,62 @@ export interface paths {
         patch: operations["updateTask"];
         trace?: never;
     };
+    "/api/tasks/{taskId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List attachments newest first */
+        get: operations["listAttachments"];
+        put?: never;
+        /**
+         * Upload an attachment of up to 25 MiB
+         * @description An empty file returns attachment.empty. At most 100 attachments may be stored per task.
+         */
+        post: operations["uploadAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List comments oldest first */
+        get: operations["listComments"];
+        put?: never;
+        /** Add a comment */
+        post: operations["createComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List task history newest first */
+        get: operations["listTaskHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{taskId}/move": {
         parameters: {
             query?: never;
@@ -261,9 +375,26 @@ export interface paths {
         put?: never;
         /**
          * Move a task
-         * @description The neighbors must bound a single position in the destination column, otherwise returns task.invalid_position.
+         * @description Omit both neighbors to append. Supply only afterTaskId to place after the last task, only beforeTaskId to place before the first task, or both to place between adjacent tasks. Invalid neighbors return task.invalid_position.
          */
         post: operations["moveTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/subtasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List direct subtasks by task number */
+        get: operations["listSubtasks"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -436,6 +567,23 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        Attachment: {
+            contentType: string;
+            /** Format: date-time */
+            createdAt: string;
+            fileName: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: uuid */
+            taskId: string;
+            uploader: components["schemas"]["TaskUser"];
+        };
+        AttachmentUploadRequest: {
+            /** Format: binary */
+            file: string;
+        };
         Board: {
             /** Format: date-time */
             createdAt: string;
@@ -471,6 +619,28 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        Comment: {
+            author: components["schemas"]["TaskUser"];
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: int64 */
+            version: number;
+        };
+        CommentCreateRequest: {
+            body: string;
+        };
+        CommentPatchRequest: {
+            body: string;
+            /** Format: int64 */
+            version: number;
+        };
         CreateInvitationRequest: {
             /** Format: email */
             email: string;
@@ -494,6 +664,27 @@ export interface components {
             code?: string;
             field?: string;
             message?: string;
+        };
+        HistoryAttachment: {
+            fileName: string;
+            /** Format: uuid */
+            id: string;
+        };
+        HistoryEntry: {
+            actor: components["schemas"]["TaskUser"];
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            field: "created" | "title" | "description" | "priority" | "dueDate" | "status" | "assignee" | "labels" | "attachment";
+            /** Format: uuid */
+            id: string;
+            newValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["Label"][];
+            oldValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["Label"][];
+        };
+        HistoryReference: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         Invitation: {
             email: string;
@@ -588,8 +779,12 @@ export interface components {
         };
         Task: {
             assignee: components["schemas"]["TaskAssignee"];
+            /** Format: int64 */
+            attachmentCount: number;
             /** Format: uuid */
             boardId: string;
+            /** Format: int64 */
+            commentCount: number;
             /** Format: date-time */
             createdAt: string;
             creator: components["schemas"]["TaskUser"];
@@ -603,11 +798,20 @@ export interface components {
             labels: components["schemas"]["Label"][];
             /** Format: int64 */
             number: number;
+            parent: components["schemas"]["TaskParent"];
+            /** Format: uuid */
+            parentId: string | null;
+            /** Format: int64 */
+            parentNumber: number | null;
             position: string;
             /** @enum {string} */
             priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
             /** Format: uuid */
             statusId: string;
+            /** Format: int64 */
+            subtaskCount: number;
+            /** Format: int64 */
+            subtaskDoneCount: number;
             title: string;
             /** Format: date-time */
             updatedAt: string;
@@ -627,6 +831,8 @@ export interface components {
             /** Format: date */
             dueDate?: string | null;
             labelIds?: string[];
+            /** Format: uuid */
+            parentId?: string | null;
             /**
              * @default MEDIUM
              * @enum {string}
@@ -636,6 +842,13 @@ export interface components {
             statusId?: string;
             title: string;
         };
+        TaskParent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            title: string;
+        } | null;
         TaskPatchRequest: {
             /** Format: uuid */
             assigneeId?: string | null;
@@ -651,6 +864,10 @@ export interface components {
         };
         TaskSummary: {
             assignee: components["schemas"]["TaskAssignee"];
+            /** Format: int64 */
+            attachmentCount: number;
+            /** Format: int64 */
+            commentCount: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: uuid */
@@ -662,11 +879,19 @@ export interface components {
             labels: components["schemas"]["Label"][];
             /** Format: int64 */
             number: number;
+            /** Format: uuid */
+            parentId: string | null;
+            /** Format: int64 */
+            parentNumber: number | null;
             position: string;
             /** @enum {string} */
             priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
             /** Format: uuid */
             statusId: string;
+            /** Format: int64 */
+            subtaskCount: number;
+            /** Format: int64 */
+            subtaskDoneCount: number;
             title: string;
             /** Format: date-time */
             updatedAt: string;
@@ -748,6 +973,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
+        /** @description Attachment exceeds 25 MiB */
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
         /** @description Invitation rate limit reached */
         TooManyRequests: {
             headers: {
@@ -774,6 +1008,56 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    deleteAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachment deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Security-Policy"?: "sandbox";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getBoard: {
         parameters: {
             query?: never;
@@ -1028,6 +1312,60 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comment deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     devLogin: {
@@ -1344,6 +1682,140 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    listAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AttachmentUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Attachment uploaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+        };
+    };
+    listComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Comment created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listTaskHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryEntry"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     moveTask: {
         parameters: {
             query?: never;
@@ -1371,6 +1843,30 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSubtasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };

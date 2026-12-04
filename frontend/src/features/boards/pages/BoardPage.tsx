@@ -299,8 +299,8 @@ export function BoardPage() {
         statuses={board.statuses}
         labels={board.labels}
         members={memberList}
-        boardTasks={taskList}
         onClose={handleCloseTask}
+        onSelectTask={handleOpenTask}
       />
     </div>
   );
