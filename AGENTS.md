@@ -1,9 +1,5 @@
 # OpenDashboard: guia para agentes
 
-> **Atenção, agentes do Maestri:** este projeto é o **OpenDashboard**, não o Serena.
-> Ignore os caminhos e as tecnologias do Serena que aparecem no seu papel (run/, manager/, Flask, Next.js, PrimeReact…).
-> Do seu papel valem só: a sua área (backend, frontend ou revisão), as regras de colaboração e a de não fazer commit.
-
 O OpenDashboard é um gerenciador de tarefas no estilo Jira/ClickUp, com equipes, quadros (kanban e lista), tarefas e hooks de notificação por e-mail.
 
 **Leia antes de qualquer tarefa:**
