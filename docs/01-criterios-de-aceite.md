@@ -4,8 +4,9 @@ Gerenciador de tarefas (estilo Jira/ClickUp) com visual simples e limpo.
 
 > **Situação em 04/12/2026 (fim da Fase 6):** os itens marcados têm um teste automatizado (backend, Vitest ou E2E) ou foram verificados à mão. A suíte E2E roda com a JVM em inglês e `TZ=UTC`. Faltam:
 > - **login com uma conta Google real** (1.1 e 1.3), porque depende das credenciais OAuth do usuário;
-> - a **conferência visual** (12.1);
-> - a **primeira run verde da CI** depois da correção do locale (12.5).
+> - a **conferência visual** (12.1).
+>
+> A CI ficou verde no commit da Fase 6, com os jobs de backend, frontend, imagens Docker e E2E.
 
 ## 1. Autenticação
 - [ ] O único jeito de entrar é com uma conta Google. Qualquer conta Google pode se cadastrar.
@@ -91,7 +92,7 @@ Gerenciador de tarefas (estilo Jira/ClickUp) com visual simples e limpo.
 - [x] Desktop é a prioridade. Em mobile, o layout pode ser simplificado, mas não pode quebrar.
 - [x] A infra local (Postgres e Mailpit) sobe com `docker compose up -d`.
 - [x] Erros da API seguem o formato ProblemDetail (RFC 9457), e o front mostra mensagens traduzidas.
-- [ ] A CI roda, a cada push:
+- [x] A CI roda, a cada push:
   - os testes do backend, incluindo arquitetura e módulos;
   - lint, testes e build do front;
   - a checagem de que os tipos estão em dia com o contrato;
