@@ -161,7 +161,7 @@ export function registerTools(server: McpServer, api: Api): void {
         parentId: input.parentId,
       },
     }));
-    return detail(task);
+    return detail(task, await statusNamesOf(api, task.boardId));
   }));
 
   server.registerTool('update_task', {
@@ -193,14 +193,14 @@ export function registerTools(server: McpServer, api: Api): void {
         ...path,
         body: { ...changes, version: expected } as Schemas['TaskPatchRequest'],
       }));
-      return detail(task);
+      return detail(task, await statusNamesOf(api, task.boardId));
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         const current = await unwrap(api.GET('/api/tasks/{taskId}', path));
         return failure('Someone else changed this task first, so nothing was saved. '
           + 'Review the current values and call update_task again if the change still makes sense.', {
           code: error.code,
-          currentTask: detail(current),
+          currentTask: detail(current, await statusNamesOf(api, current.boardId)),
         });
       }
       throw error;
@@ -231,7 +231,7 @@ export function registerTools(server: McpServer, api: Api): void {
       params: { path: { taskId } },
       body: { statusId, beforeTaskId },
     }));
-    return detail(moved);
+    return detail(moved, await statusNamesOf(api, moved.boardId));
   }));
 }
 
@@ -280,6 +280,11 @@ function byPosition(a: { position: string }, b: { position: string }): number {
 
 function orderedStatuses(board: Schemas['Board']): Schemas['Status'][] {
   return [...board.statuses].sort(byPosition);
+}
+
+/** Status names for a task's board, so results say "Done" and not only a status id. */
+async function statusNamesOf(api: Api, boardId: string): Promise<Map<string, string>> {
+  return statusNameIndex(await unwrap(api.GET('/api/boards/{boardId}', { params: { path: { boardId } } })));
 }
 
 function statusNameIndex(board: Schemas['Board']): Map<string, string> {

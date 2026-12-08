@@ -40,9 +40,9 @@ Os conectores web do claude.ai e do ChatGPT exigem OAuth, que ainda não existe 
 | `get_board` | status em ordem, etiquetas e membros (para atribuir) | 2 |
 | `search_tasks` | busca por texto, status, responsável (`me`, `none` ou id), prioridade, etiqueta e prazo. `limit` padrão de 50 e máximo de 200 | 2 |
 | `get_task` | tarefa com descrição, subtarefas e os últimos 20 comentários | 4 |
-| `create_task` | cria. A prioridade padrão é `MEDIUM`, e o serviço nunca envia hooks | 1 |
-| `update_task` | muda só os campos enviados, e `null` limpa. Num conflito de versão, **não repete**: devolve a tarefa atual | 2 ou 3 |
-| `move_task` | move para um status, no fim (padrão) ou no topo (`position: "top"`) | 1 a 3 |
+| `create_task` | cria. A prioridade padrão é `MEDIUM`, e o serviço nunca envia hooks | 2 |
+| `update_task` | muda só os campos enviados, e `null` limpa. Num conflito de versão, **não repete**: devolve a tarefa atual | 2 a 4 |
+| `move_task` | move para um status, no fim (padrão) ou no topo (`position: "top"`) | 2 a 4 |
 
 **Limite de uso:** a API aceita 300 requests por minuto por token. Pela tabela, isso dá umas 75 ações por minuto no pior caso.
 

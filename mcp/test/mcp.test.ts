@@ -172,7 +172,7 @@ describe('tools', () => {
 
     const { value } = await callTool('create_task', { boardId: BOARD, title: 'Ship MCP' });
 
-    expect(value).toMatchObject({ title: 'Ship MCP', boardId: BOARD });
+    expect(value).toMatchObject({ title: 'Ship MCP', boardId: BOARD, status: { id: TODO, name: 'To do' } });
     const body = calls.find((call) => call.method === 'POST')!.body as Record<string, unknown>;
     expect(body).toMatchObject({ title: 'Ship MCP', priority: 'MEDIUM' });
     expect(body).not.toHaveProperty('hooks');
@@ -182,9 +182,10 @@ describe('tools', () => {
     routes.push(on('GET', `/api/tasks/${TASK}`, () => json(200, task())));
     routes.push(on('PATCH', `/api/tasks/${TASK}`, () => json(200, task({ title: 'New', dueDate: null, version: 4 }))));
 
-    const { isError } = await callTool('update_task', { taskId: TASK, title: 'New', dueDate: null });
+    const { isError, value } = await callTool('update_task', { taskId: TASK, title: 'New', dueDate: null });
 
     expect(isError).toBe(false);
+    expect(value).toMatchObject({ title: 'New', status: { id: TODO, name: 'To do' } });
     expect(calls.find((call) => call.method === 'PATCH')!.body).toEqual({ title: 'New', dueDate: null, version: 3 });
   });
 
@@ -195,7 +196,10 @@ describe('tools', () => {
     const { isError, value } = await callTool('update_task', { taskId: TASK, priority: 'HIGH', version: 4 });
 
     expect(isError).toBe(true);
-    expect(value.error).toMatchObject({ code: 'task.version_conflict', currentTask: { title: 'Changed by Bia', version: 5 } });
+    expect(value.error).toMatchObject({
+      code: 'task.version_conflict',
+      currentTask: { title: 'Changed by Bia', version: 5, status: { name: 'To do' } },
+    });
     expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1);
   });
 
@@ -216,7 +220,7 @@ describe('tools', () => {
 
     const { value } = await callTool('move_task', { taskId: TASK, statusId: DOING, position: 'top' });
 
-    expect(value).toMatchObject({ status: { id: DOING } });
+    expect(value).toMatchObject({ status: { id: DOING, name: 'Doing' } });
     expect(calls.find((call) => call.path.endsWith('/move'))!.body).toEqual({ statusId: DOING, beforeTaskId: FIRST });
   });
 
@@ -225,8 +229,8 @@ describe('tools', () => {
 
     await callTool('move_task', { taskId: TASK, statusId: DOING });
 
-    expect(calls.map((call) => call.method)).toEqual(['POST']);
-    expect(calls[0]!.body).toEqual({ statusId: DOING });
+    expect(calls.filter((call) => call.method !== 'GET').map((call) => call.path)).toEqual([`/api/tasks/${TASK}/move`]);
+    expect(calls.find((call) => call.method === 'POST')!.body).toEqual({ statusId: DOING });
   });
 
   it('reports a revoked token and rate limiting as tool errors', async () => {
