@@ -15,6 +15,9 @@ const TeamMembersPage = lazy(() => import('@/features/teams/pages/TeamMembersPag
 const InvitePage = lazy(() => import('@/features/teams/pages/InvitePage'));
 const BoardPage = lazy(() => import('@/features/boards/pages/BoardPage'));
 const BoardSettingsPage = lazy(() => import('@/features/boards/pages/BoardSettingsPage'));
+const AccessTokensPage = lazy(
+  () => import('@/features/access-tokens/pages/AccessTokensPage'),
+);
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 function RouteFallback() {
@@ -70,6 +73,7 @@ export function AppRoutes({ showDevLogin }: AppRoutesProps) {
                 path="/teams/:teamId/boards/:boardId/settings"
                 element={<BoardSettingsPage />}
               />
+              <Route path="/settings/access-tokens" element={<AccessTokensPage />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />

@@ -54,7 +54,7 @@ class TaskController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "createTask", summary = "Create a task at the end of a column",
             description = "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board."
-                    + " Hooks are saved atomically. Returns hook.limit_reached beyond ten hooks."
+                    + " Hooks require browser authentication and are saved atomically. Returns hook.limit_reached beyond ten hooks."
                     + HookController.VALIDATION_CODES)
     @ApiResponse(responseCode = "201", description = "Resource created", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")

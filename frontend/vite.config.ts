@@ -4,9 +4,15 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 const backendTarget = process.env.VITE_BACKEND_URL ?? 'http://localhost:8080';
+const mcpTarget = process.env.VITE_MCP_URL ?? 'http://localhost:3100';
 
 const proxyEntry = {
   target: backendTarget,
+  xfwd: true,
+};
+
+const mcpProxyEntry = {
+  target: mcpTarget,
   xfwd: true,
 };
 
@@ -36,6 +42,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': proxyEntry,
+      '^/mcp$': mcpProxyEntry,
       '/oauth2': proxyEntry,
       '/login/oauth2': proxyEntry,
       '/logout': proxyEntry,

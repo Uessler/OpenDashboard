@@ -6,6 +6,7 @@ Este guia sobe o OpenDashboard em produção com Docker. A escolha de hospedagem
 
 ```
 navegador ──HTTPS──▶ caddy (TLS) ──▶ web (nginx: SPA + proxy) ──▶ api (Spring Boot) ──▶ postgres
+cliente MCP ─HTTPS─▶ caddy ──▶ web /mcp ──▶ mcp (Node) ──▶ api
                                                                         │
                                                                         ├──▶ SMTP
                                                                         └──▶ volume de anexos
@@ -23,7 +24,8 @@ navegador ──HTTPS──▶ caddy (TLS) ──▶ web (nginx: SPA + proxy) �
 | Imagem | Origem | Porta | Observações |
 |---|---|---|---|
 | `api` | `backend/Dockerfile` | 8080 | JRE 25, usuário sem privilégios. `HEALTHCHECK` em `/actuator/health/liveness`. Anexos em `/data/attachments` |
-| `web` | `frontend/Dockerfile` | 8080 | nginx sem root. A `api` é definida por `API_UPSTREAM`. Fallback da SPA, headers de segurança e cache de assets |
+| `web` | `frontend/Dockerfile` | 8080 | nginx sem root. A `api` é definida por `API_UPSTREAM` e o `mcp` por `MCP_UPSTREAM`. Fallback da SPA, headers de segurança e cache de assets |
+| `mcp` | `mcp/Dockerfile` | 3100 | Node sem root. `HEALTHCHECK` em `/healthz`. Não guarda dados nem segredos, só precisa de `API_BASE_URL` (ADR 0008) |
 
 A CI constrói as duas imagens a cada push, sem publicar. Escolher o registry é parte da decisão de hospedagem.
 

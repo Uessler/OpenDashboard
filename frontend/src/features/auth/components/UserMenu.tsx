@@ -1,6 +1,6 @@
-import { LogOut } from 'lucide-react';
+import { KeyRound, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { translateApiError } from '@/shared/api/problemDetail';
 import { getInitials } from '@/shared/lib/initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
@@ -63,6 +63,13 @@ export function UserMenu({ user, onLogoutError }: UserMenuProps) {
             <p className="text-muted-foreground truncate text-xs">{user.email}</p>
           </div>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/settings/access-tokens">
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            <span>{t('auth.menu.connectAi')}</span>
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={handleLogout}

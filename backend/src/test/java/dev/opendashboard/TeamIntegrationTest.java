@@ -38,7 +38,8 @@ import static org.awaitility.Awaitility.await;
 
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=", "APP_BASE_URL=https://dashboard.example.test/"
+        "GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=", "APP_BASE_URL=https://dashboard.example.test/",
+        "SMTP_USERNAME=", "SMTP_PASSWORD=", "SMTP_STARTTLS=false"
 })
 class TeamIntegrationTest extends PostgresIntegrationTest {
 

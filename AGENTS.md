@@ -1,6 +1,6 @@
 # OpenDashboard: guia para agentes
 
-O OpenDashboard é um gerenciador de tarefas no estilo Jira/ClickUp, com equipes, quadros (kanban e lista), tarefas e hooks de notificação por e-mail.
+O OpenDashboard é um gerenciador de tarefas no estilo Jira/ClickUp, com equipes, quadros (kanban e lista), tarefas e hooks de notificação por e-mail. O serviço `mcp/` dá a LLMs acesso às tarefas com um token pessoal do usuário (ADR 0008).
 
 **Leia antes de qualquer tarefa:**
 1. `docs/01-criterios-de-aceite.md`: o que precisa funcionar.
@@ -13,7 +13,7 @@ O OpenDashboard é um gerenciador de tarefas no estilo Jira/ClickUp, com equipes
 
 | Agente | Área | Pode editar |
 |---|---|---|
-| **Coordenador** (Maestro) | docs, raiz, CI, contrato entre áreas | `docs/`, `AGENTS.md`, `docker-compose.yml`, `.github/`, arquivos da raiz |
+| **Coordenador** (Maestro) | docs, raiz, CI, contrato entre áreas e o serviço MCP | `docs/`, `AGENTS.md`, `docker-compose.yml`, `.github/`, `deploy/`, `mcp/`, arquivos da raiz |
 | **Codex** (backend) | API Spring | `backend/` |
 | **Antigravity** (frontend) | SPA React | `frontend/` |
 | **Lince** (revisor/QA) | revisão e testes E2E | `e2e/` (não edita código de produção) |
@@ -33,7 +33,18 @@ docker compose up -d              # postgres :5432, mailpit :1025 (SMTP) / :8025
 cd backend && ./gradlew bootRun --args='--spring.profiles.active=dev'   # API :8080
 cd backend && ./gradlew test      # inclui ArchUnit, Modulith verify e Testcontainers
 
-cd frontend && pnpm install && pnpm dev    # SPA :5173 (proxy para :8080)
+cd frontend && pnpm install && pnpm dev    # SPA :5173 (proxy para :8080 e /mcp para :3100)
+cd mcp && pnpm install && pnpm dev         # serviço MCP :3100 (veja mcp/README.md)
+```
+
+> **E-mail em dev e no E2E:** o backend importa o `.env` da raiz. Se ele tiver um SMTP real (Gmail, por exemplo), os convites e os hooks do E2E saem **de verdade** para endereços falsos, e os testes que leem o Mailpit falham. Para rodar o E2E, suba a API forçando o Mailpit (a variável de ambiente ganha do `.env`):
+>
+> ```bash
+> SMTP_HOST=localhost SMTP_PORT=1025 SMTP_STARTTLS=false SMTP_USERNAME= SMTP_PASSWORD= \
+>   ./gradlew bootRun --args='--spring.profiles.active=dev'
+> ```
+
+```bash
 cd frontend && pnpm lint && pnpm test && pnpm build
 cd backend && ./gradlew generateOpenApiDocs   # atualiza backend/src/main/resources/openapi.json
 cd frontend && pnpm gen:api       # regenera src/shared/api/schema.d.ts a partir desse openapi.json

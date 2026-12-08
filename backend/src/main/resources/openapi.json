@@ -163,10 +163,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "Read a board",
         "tags" : [ "board-controller" ]
@@ -337,10 +342,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "List a board's labels",
         "tags" : [ "board-controller" ]
@@ -605,16 +615,21 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "List and filter a board's tasks",
         "tags" : [ "task-controller" ]
       },
       "post" : {
-        "description" : "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board. Hooks are saved atomically. Returns hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.",
+        "description" : "Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board. Hooks require browser authentication and are saved atomically. Returns hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.",
         "operationId" : "createTask",
         "parameters" : [ {
           "in" : "path",
@@ -660,11 +675,16 @@
           },
           "409" : {
             "$ref" : "#/components/responses/Conflict"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "csrf" : [ ],
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "Create a task at the end of a column",
         "tags" : [ "task-controller" ]
@@ -1083,10 +1103,15 @@
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthorized"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "Read the current user",
         "tags" : [ "me-controller" ]
@@ -1133,6 +1158,112 @@
         } ],
         "summary" : "Update the current user's language",
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/me/access-tokens" : {
+      "get" : {
+        "operationId" : "listAccessTokens",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AccessToken"
+                  }
+                }
+              }
+            },
+            "description" : "Active personal access tokens"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "List active personal access tokens, newest first",
+        "tags" : [ "access-token-controller" ]
+      },
+      "post" : {
+        "description" : "The full token is returned only here. At most 20 active tokens per user.",
+        "operationId" : "createAccessToken",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateAccessTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedAccessToken"
+                }
+              }
+            },
+            "description" : "Created personal access token"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Create a personal access token",
+        "tags" : [ "access-token-controller" ]
+      }
+    },
+    "/api/me/access-tokens/{id}" : {
+      "delete" : {
+        "operationId" : "revokeAccessToken",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Token revoked"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Revoke a personal access token",
+        "tags" : [ "access-token-controller" ]
       }
     },
     "/api/statuses/{statusId}" : {
@@ -1288,10 +1419,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "Read a task",
         "tags" : [ "task-controller" ]
@@ -1343,11 +1479,16 @@
           },
           "409" : {
             "$ref" : "#/components/responses/Conflict"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "csrf" : [ ],
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "Update a task",
         "tags" : [ "task-controller" ]
@@ -1483,10 +1624,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "List comments oldest first",
         "tags" : [ "task-details-controller" ]
@@ -1729,11 +1875,16 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "csrf" : [ ],
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "Move a task",
         "tags" : [ "task-controller" ]
@@ -1770,10 +1921,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "List direct subtasks by task number",
         "tags" : [ "task-details-controller" ]
@@ -1798,10 +1954,15 @@
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthorized"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "List the current user's teams",
         "tags" : [ "team-controller" ]
@@ -1875,10 +2036,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "Read a team",
         "tags" : [ "team-controller" ]
@@ -2111,10 +2277,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "List a team's members",
         "tags" : [ "team-controller" ]
@@ -2261,10 +2432,15 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
           }
         },
         "security" : [ {
           "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
         } ],
         "summary" : "List a team's boards",
         "tags" : [ "board-controller" ]
@@ -2342,6 +2518,25 @@
   },
   "components" : {
     "responses" : {
+      "AccessTokenRateLimited" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ApiProblem"
+            }
+          }
+        },
+        "description" : "Personal access token rate limit reached",
+        "headers" : {
+          "Retry-After" : {
+            "description" : "Seconds until the limit resets",
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        }
+      },
       "BadRequest" : {
         "content" : {
           "application/problem+json" : {
@@ -2424,6 +2619,36 @@
       }
     },
     "schemas" : {
+      "AccessToken" : {
+        "required" : [ "createdAt", "expiresAt", "id", "lastUsedAt", "name", "prefix" ],
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastUsedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "prefix" : {
+            "type" : "string"
+          }
+        }
+      },
       "ApiProblem" : {
         "required" : [ "code" ],
         "type" : "object",
@@ -2680,6 +2905,24 @@
           }
         }
       },
+      "CreateAccessTokenRequest" : {
+        "required" : [ "name" ],
+        "type" : "object",
+        "properties" : {
+          "expiresInDays" : {
+            "type" : "integer",
+            "description" : "Validity in days. Omit or send null for no expiration.",
+            "format" : "int32",
+            "nullable" : true,
+            "enum" : [ 30, 90, 365 ]
+          },
+          "name" : {
+            "maxLength" : 80,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        }
+      },
       "CreateInvitationRequest" : {
         "required" : [ "email", "role" ],
         "type" : "object",
@@ -2693,6 +2936,40 @@
           "role" : {
             "type" : "string",
             "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
+          }
+        }
+      },
+      "CreatedAccessToken" : {
+        "required" : [ "createdAt", "expiresAt", "id", "lastUsedAt", "name", "prefix", "token" ],
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastUsedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "prefix" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string",
+            "description" : "Secret shown only once."
           }
         }
       },
@@ -3606,6 +3883,12 @@
       }
     },
     "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "OpenDashboard PAT",
+        "description" : "Personal access token, with the odp_ prefix.",
+        "scheme" : "bearer",
+        "type" : "http"
+      },
       "csrf" : {
         "description" : "Send the value of the XSRF-TOKEN cookie with this request.",
         "in" : "header",

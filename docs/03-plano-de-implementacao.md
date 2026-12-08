@@ -687,3 +687,168 @@ Critérios: seções 8 e 11.
   - backup do Postgres e dos anexos;
   - um checklist antes de subir.
 - A escolha de hospedagem e de provedor de e-mail e de arquivos fica com o usuário.
+
+## Fase 7: Acesso de LLMs por MCP (ADR 0008)
+
+**Objetivo:** uma LLM conectada com um token pessoal lista equipes, quadros e tarefas e **cria, edita e move tarefas** em nome do usuário. Tudo que ela faz aparece no histórico como feito pelo próprio usuário.
+
+**Donos nesta fase:** **[C]** Codex (backend), **[A]** Antigravity (frontend), **[M]** coordenador (serviço `mcp/`, compose e docs) e **[L]** Lince (revisão e E2E).
+
+### Contrato da API (definido pelo coordenador)
+
+**Tokens pessoais [C]:** só com a sessão do navegador. Com token, todas estas rotas respondem 403 `auth.token_scope`.
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/me/access-tokens` | | `200 AccessToken[]`, os ativos, do mais novo para o mais velho |
+| `POST /api/me/access-tokens` | `{name: string(1..80), expiresInDays?: 30 \| 90 \| 365 \| null}` (null = não expira) | `201 CreatedAccessToken` |
+| `DELETE /api/me/access-tokens/{id}` | | `204` (revoga). O token de outra pessoa responde 404 |
+
+- **Tipos:**
+  - `AccessToken = {id, name, prefix, createdAt, lastUsedAt: Instant|null, expiresAt: Instant|null}`;
+  - `CreatedAccessToken = AccessToken & {token}`.
+- **Prefixo:** `odp_` mais os 6 primeiros caracteres do segredo, por exemplo `odp_a1B2c3`.
+- **Limite:** 20 tokens ativos por usuário. Acima disso, 400 `access_token.limit_reached`.
+- **Último uso:** `lastUsedAt` é gravado no máximo uma vez por minuto por token, para não escrever no banco a cada request.
+
+**Autenticação por token [C]:**
+- **Header `Authorization: Bearer odp_…`:**
+  - autentica pelo token e **ignora a sessão do cookie**;
+  - não exige CSRF;
+  - não cria sessão nem devolve `Set-Cookie`.
+- **Respostas de erro:**
+  - token desconhecido, revogado ou expirado: `401 auth.invalid_token`, com `WWW-Authenticate: Bearer`;
+  - outro esquema no header `Authorization`: segue o fluxo normal da sessão.
+- **Escopo:** com token, só estas rotas passam. Qualquer outra responde 403 `auth.token_scope`.
+  - `GET /api/me`
+  - `GET /api/teams`, `GET /api/teams/{id}`, `GET /api/teams/{id}/members`
+  - `GET /api/teams/{teamId}/boards`, `GET /api/boards/{boardId}`, `GET /api/boards/{boardId}/labels`
+  - `GET` e `POST /api/boards/{boardId}/tasks`
+  - `GET` e `PATCH /api/tasks/{taskId}`, `POST /api/tasks/{taskId}/move`
+  - `GET /api/tasks/{taskId}/subtasks`, `GET /api/tasks/{taskId}/comments`
+- **Limite de uso:** 300 requests por minuto por token, em memória e com teto de memória (descarta janelas antigas). Acima disso, `429 auth.rate_limited`, com `Retry-After`. Uma ferramenta do MCP pode fazer até 4 requests, então isso dá cerca de 75 ações por minuto.
+- **Migration:** `V9__personal_access_tokens.sql`, com a tabela `personal_access_tokens`:
+  - colunas `id`, `user_id` (FK), `name`, `token_hash` (`bytea`, único), `prefix`, `created_at`, `last_used_at`, `expires_at` e `revoked_at`;
+  - índice por `user_id`.
+- **Testes:**
+  - token válido lê e altera;
+  - token de outra equipe recebe 404;
+  - token revogado ou expirado recebe 401;
+  - rota fora do escopo recebe 403, incluindo `DELETE /api/tasks/{id}` e as rotas de tokens;
+  - POST com token e sem CSRF passa;
+  - cookie de sessão junto com token inválido recebe 401, e não usa a sessão;
+  - nenhum `Set-Cookie` na resposta;
+  - o histórico registra o usuário dono do token;
+  - o limite de 300 por minuto responde 429.
+- Atualize o `openapi.json`, com o esquema de segurança `bearerAuth` documentado.
+
+### Serviço `mcp/` [M]
+- Node 26, TypeScript strict, pnpm, `@modelcontextprotocol/sdk` (Streamable HTTP, stateless, respostas JSON), openapi-fetch e Vitest.
+- **Rotas:**
+  - `POST /mcp`:
+    - sem `Authorization: Bearer odp_…`, responde 401 com `WWW-Authenticate: Bearer`;
+    - com o header, repassa-o à API em cada chamada.
+  - `GET /mcp` e `DELETE /mcp`: 405;
+  - `GET /healthz`: 200.
+- **Variáveis:** `API_BASE_URL` (padrão `http://localhost:8080`) e `PORT` (padrão 3100).
+- **Ferramentas** (nomes e descrições em inglês, para a LLM):
+
+| Ferramenta | Entrada | Faz |
+|---|---|---|
+| `get_me` | | o usuário do token |
+| `list_teams` | | equipes e o papel do usuário em cada uma |
+| `list_boards` | `teamId` | quadros da equipe |
+| `get_board` | `boardId` | status (id, nome, categoria), etiquetas e membros da equipe (para atribuir) |
+| `search_tasks` | `boardId`, `text?`, `statusIds?`, `assignee?` (`me`, `none` ou id), `priorities?`, `labelIds?`, `dueBy?`, `limit?` (padrão 50, máximo 200) | tarefas resumidas |
+| `get_task` | `taskId` | tarefa com subtarefas e os últimos 20 comentários |
+| `create_task` | `boardId`, `title`, `description?`, `statusId?`, `priority?`, `assigneeId?`, `dueDate?`, `labelIds?`, `parentId?` | cria |
+| `update_task` | `taskId`, os campos a mudar (`null` limpa `description`, `assigneeId` e `dueDate`) e `version?` | sem `version`, lê a atual logo antes do PATCH. **Num 409, não repete:** devolve `isError` com os valores atuais da tarefa, para a LLM decidir |
+| `move_task` | `taskId`, `statusId`, `position?` (`top` ou `bottom`, padrão `bottom`) | move. `top` usa a primeira tarefa do status como `beforeTaskId` |
+
+- Leituras com `readOnlyHint`. Erros da API voltam como resultado `isError`, com o `code` e o `detail` do ProblemDetail.
+- **O token nunca aparece em log.**
+- **Entrega:**
+  - `mcp/Dockerfile` (Node sem root, `HEALTHCHECK`);
+  - serviço `mcp` no `deploy/compose.prod.yml`;
+  - `MCP_UPSTREAM` no `web`;
+  - `mcp/README.md`.
+
+**Frontend [A]:**
+- **Proxy de `/mcp`:**
+  - no `vite.config.ts`, para `VITE_MCP_URL`, com padrão `http://localhost:3100`;
+  - no `nginx.conf`, para `${MCP_UPSTREAM}`, com padrão `http://mcp:3100`, e `NGINX_ENVSUBST_FILTER` incluindo a variável. Sem buffering, como no SSE.
+- **Tela "Conectar uma IA"** (`/settings/access-tokens`), com link no menu do usuário:
+  - **lista:** nome, prefixo, criado em, último uso ("nunca" quando vazio), expira em e o botão **Revogar** (com confirmação);
+  - **criar:** nome e expiração (30, 90 ou 365 dias, ou "não expira"; o padrão é 90);
+  - **o token criado aparece uma vez,** com o botão copiar e o aviso "não será mostrado de novo", mais as instruções prontas com a URL da origem atual:
+    - Claude Code: `claude mcp add --transport http opendashboard <origem>/mcp --header "Authorization: Bearer <token>"`;
+    - JSON genérico (`mcpServers` com `url` e `headers`) para Cursor e VS Code.
+  - estados de carregando, vazio e erro;
+  - i18n pt-BR e en;
+  - tipos gerados do contrato.
+
+**QA [L]:**
+- Revisão, com prioridade para:
+  - o escopo do token;
+  - a sessão ignorada com Bearer;
+  - o token fora dos logs;
+  - o CSRF intacto para o navegador.
+- **E2E:**
+  - criar o token pela tela;
+  - com o cliente do SDK MCP contra `/mcp`: `list_teams` → `create_task` → `move_task` → `update_task`;
+  - conferir no quadro que a tarefa mudou e que o histórico mostra o usuário;
+  - revogar e ver 401.
+
+### Decisões da revisão da equipe (08/12/2026)
+Estas decisões valem sobre o texto acima quando os dois divergirem.
+
+**Backend [C]:**
+- **Cadeia própria para token:** um `SecurityFilterChain` com `@Order` antes da atual e `securityMatcher` pelo header `Authorization: Bearer odp_…`, em qualquer rota.
+  - Configuração da cadeia:
+    - `STATELESS`;
+    - só `RequestAttributeSecurityContextRepository`;
+    - request cache e CSRF desligados.
+  - **Escopo:** `authorizeHttpRequests` com método e caminho exatos (PathPattern) e `denyAll` no resto, que responde `403 auth.token_scope`. Isso inclui logout, dev-login, SSE e gestão de tokens.
+  - Testes com HEAD, OPTIONS e barra final.
+- **O token ganha sempre:** token inválido, expirado ou revogado responde `401 auth.invalid_token`, mesmo com cookie válido.
+  - Nenhum `Set-Cookie` em nenhuma resposta dessa cadeia, nem nos erros (nem `XSRF-TOKEN`, nem `JSESSIONID`).
+  - Um header com mais de um `Authorization` também responde 401.
+- **Principal:** o UUID do dono (o `CurrentUserResolver` já aceita) e uma autoridade exclusiva `ACCESS_TOKEN`.
+- **Ganchos (bloqueante):** `POST /api/boards/{id}/tasks` com token e `hooks` preenchido responde `403 auth.token_scope`, e a tarefa não é criada. Tem teste de regressão.
+- **Token ativo:** não revogado e não expirado, conferido no banco **a cada request**, sem cache. A revogação vale na hora.
+- **Detalhes da emissão:**
+  - a criação é serializada por usuário, para o limite de 20 valer;
+  - `lastUsedAt` é atualizado de forma condicional;
+  - a resposta da criação leva `Cache-Control: no-store`.
+- **OpenAPI:** `bearerAuth` aparece como alternativa só nas operações do escopo. As escritas do navegador continuam com sessão e CSRF.
+- **Testes a mais:**
+  - cookie do usuário A com o token de B (vale B);
+  - CSRF continua obrigatório sem token.
+- **E2E:** o `e2e` cleanup apaga os `personal_access_tokens` dos usuários de teste.
+
+**Serviço MCP [M]:**
+- **Contrato de erro:**
+  - `POST /mcp` sem `Authorization: Bearer odp_…`: HTTP 401;
+  - token revogado ou inválido: HTTP 200 com o resultado `isError` e o código `auth.invalid_token`. O MCP só confere o prefixo e não chama a API à toa.
+- **Erros da API:**
+  - um 429 vira `isError` com `retryAfter`;
+  - um 409 no `update_task` vira `isError` com a tarefa atual.
+- `search_tasks` aplica o `limit` no próprio MCP, já que a API não pagina.
+
+**Frontend [A]:**
+- `frontend/Dockerfile`:
+  - `ENV MCP_UPSTREAM=http://mcp:3100`;
+  - `NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|MCP_UPSTREAM)$`.
+- `location = /mcp` no nginx. O `mcp` sempre sobe no compose, porque sem ele o nginx não inicia.
+- O token recém-criado fica só em estado local efêmero, nunca no cache do TanStack Query.
+- Os snippets ficam fora de texto literal no JSX (regra do i18n), num `<pre>` com rolagem própria.
+
+**QA [L]:**
+- O E2E fica em `e2e/tests/mcp.spec.ts`, com `@modelcontextprotocol/sdk` no `e2e/package.json` e o MCP em `:3100` nos pré-requisitos.
+- A sequência é:
+  1. dev-login;
+  2. criar o token pela tela, lendo o campo e não a área de transferência;
+  3. `list_teams` → `get_board` → `create_task` → `move_task(top)` → `update_task`;
+  4. conferir o quadro e o histórico com o nome do usuário;
+  5. conferir que o token de outra equipe recebe 404 em `get_task`;
+  6. revogar pela tela e conferir o erro.

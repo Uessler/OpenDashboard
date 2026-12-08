@@ -39,7 +39,8 @@ OpenDashboard/
 ├── docs/
 ├── docker-compose.yml          # postgres, mailpit
 ├── backend/                    # Gradle (Kotlin DSL), um único módulo
-└── frontend/                   # Vite
+├── frontend/                   # Vite
+└── mcp/                        # serviço MCP para LLMs, em Node e TypeScript (ADR 0008)
 ```
 
 ## Backend: módulos (Modulith) × hexagonal

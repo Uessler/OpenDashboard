@@ -14,7 +14,8 @@ RUN pnpm build
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 
 ENV API_UPSTREAM=http://api:8080
-ENV NGINX_ENVSUBST_FILTER=^API_UPSTREAM$
+ENV MCP_UPSTREAM=http://mcp:3100
+ENV NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|MCP_UPSTREAM)$
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html

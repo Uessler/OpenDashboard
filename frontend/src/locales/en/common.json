@@ -82,6 +82,7 @@
     "menu": {
       "accountLabel": "Account",
       "accountSuffix": ", account",
+      "connectAi": "Connect an AI",
       "logout": "Sign out",
       "loggingOut": "Signing out...",
       "avatarAlt": "Profile picture of {{name}}"
@@ -555,6 +556,71 @@
     "statusValue": "{{name}} ({{category}})",
     "hookToggleValue": "{{summary}} — {{state}}"
   },
+  "accessTokens": {
+    "title": "Connect an AI",
+    "subtitle": "Create personal tokens to connect AI assistants via MCP. They act on your behalf to read teams, boards, and tasks, and create, edit, or move tasks.",
+    "create": {
+      "title": "Create new token",
+      "description": "Name where this token will be used and choose when it expires.",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. Claude Code, Cursor",
+      "expirationLabel": "Expiration",
+      "expirationOptions": {
+        "30": "30 days",
+        "90": "90 days",
+        "365": "365 days",
+        "never": "Never expires"
+      },
+      "submit": "Create token",
+      "submitting": "Creating...",
+      "validationNameRequired": "Enter a token name.",
+      "validationNameMaxLength": "Name must be at most {{max}} characters."
+    },
+    "created": {
+      "title": "Token created: {{name}}",
+      "warning": "Copy this token now — it will not be shown again.",
+      "tokenLabel": "Personal access token"
+    },
+    "copy": {
+      "button": "Copy",
+      "copied": "Copied!",
+      "failed": "Could not copy automatically. Select the text and copy it manually.",
+      "tokenTargetSuffix": ", token",
+      "claudeTargetSuffix": ", Claude Code command",
+      "jsonTargetSuffix": ", JSON configuration"
+    },
+    "list": {
+      "title": "Active tokens",
+      "description": "You can keep up to 20 active tokens. Revoke any token you no longer need.",
+      "empty": "You have not created any personal access tokens yet.",
+      "neverUsed": "never",
+      "noExpiration": "Never expires",
+      "revokeButton": "Revoke",
+      "revokeTargetSuffix": ", {{name}}",
+      "columns": {
+        "name": "Name",
+        "prefix": "Prefix",
+        "createdAt": "Created",
+        "lastUsedAt": "Last used",
+        "expiresAt": "Expires",
+        "actions": "Actions"
+      }
+    },
+    "instructions": {
+      "title": "How to configure your AI",
+      "descriptionWithToken": "The examples below already include the newly created token and this server's MCP endpoint.",
+      "descriptionPlaceholder": "Use one of the examples below in your MCP client, replacing the placeholder with your generated token.",
+      "tokenPlaceholder": "<your-token>",
+      "claudeCodeTitle": "Claude Code",
+      "jsonTitle": "Cursor and VS Code (JSON)"
+    },
+    "revokeDialog": {
+      "title": "Revoke token",
+      "description": "Any client using \"{{name}}\" will lose access immediately. This action cannot be undone.",
+      "confirm": "Revoke",
+      "revoking": "Revoking..."
+    }
+  },
   "errors": {
     "unknown": "Something went wrong. Please try again.",
     "network": "Could not reach the server. Check your connection and try again.",
@@ -576,7 +642,13 @@
       "auth": {
         "csrf_invalid": "Your security session has expired or is invalid. Reload the page and try again.",
         "forbidden": "You do not have permission to perform this action.",
-        "unauthenticated": "Your session has expired. Please sign in again."
+        "unauthenticated": "Your session has expired. Please sign in again.",
+        "invalid_token": "Invalid, revoked, or expired access token.",
+        "token_scope": "This action is not allowed with a personal access token.",
+        "rate_limited": "Access token rate limit reached. Wait a moment and try again."
+      },
+      "access_token": {
+        "limit_reached": "You have reached the maximum limit of 20 active tokens. Revoke a token before creating another."
       },
       "internal": {
         "error": "Internal server error. Please try again shortly."

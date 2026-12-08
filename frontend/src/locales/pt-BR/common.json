@@ -82,6 +82,7 @@
     "menu": {
       "accountLabel": "Conta",
       "accountSuffix": ", conta",
+      "connectAi": "Conectar uma IA",
       "logout": "Sair",
       "loggingOut": "Saindo...",
       "avatarAlt": "Foto de perfil de {{name}}"
@@ -555,6 +556,71 @@
     "statusValue": "{{name}} ({{category}})",
     "hookToggleValue": "{{summary}} — {{state}}"
   },
+  "accessTokens": {
+    "title": "Conectar uma IA",
+    "subtitle": "Crie tokens pessoais para conectar assistentes de IA via MCP. Eles agem em seu nome para ler equipes, quadros e tarefas, e criar, editar ou mover tarefas.",
+    "create": {
+      "title": "Criar novo token",
+      "description": "Dê um nome para identificar onde o token será usado e escolha quando ele expira.",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Ex.: Claude Code, Cursor",
+      "expirationLabel": "Expiração",
+      "expirationOptions": {
+        "30": "30 dias",
+        "90": "90 dias",
+        "365": "365 dias",
+        "never": "Não expira"
+      },
+      "submit": "Criar token",
+      "submitting": "Criando...",
+      "validationNameRequired": "Informe um nome para o token.",
+      "validationNameMaxLength": "O nome deve ter no máximo {{max}} caracteres."
+    },
+    "created": {
+      "title": "Token criado: {{name}}",
+      "warning": "Copie este token agora — ele não será mostrado de novo.",
+      "tokenLabel": "Token pessoal"
+    },
+    "copy": {
+      "button": "Copiar",
+      "copied": "Copiado!",
+      "failed": "Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.",
+      "tokenTargetSuffix": ", token",
+      "claudeTargetSuffix": ", comando do Claude Code",
+      "jsonTargetSuffix": ", configuração JSON"
+    },
+    "list": {
+      "title": "Tokens ativos",
+      "description": "Você pode manter até 20 tokens ativos. Revogue imediatamente qualquer token que não use mais.",
+      "empty": "Você ainda não criou nenhum token pessoal.",
+      "neverUsed": "nunca",
+      "noExpiration": "Não expira",
+      "revokeButton": "Revogar",
+      "revokeTargetSuffix": ", {{name}}",
+      "columns": {
+        "name": "Nome",
+        "prefix": "Prefixo",
+        "createdAt": "Criado em",
+        "lastUsedAt": "Último uso",
+        "expiresAt": "Expira em",
+        "actions": "Ações"
+      }
+    },
+    "instructions": {
+      "title": "Como configurar sua IA",
+      "descriptionWithToken": "Os exemplos abaixo já incluem o token recém-criado e o endereço MCP deste servidor.",
+      "descriptionPlaceholder": "Use um dos exemplos abaixo no seu cliente MCP substituindo o marcador pelo token gerado.",
+      "tokenPlaceholder": "<seu-token>",
+      "claudeCodeTitle": "Claude Code",
+      "jsonTitle": "Cursor e VS Code (JSON)"
+    },
+    "revokeDialog": {
+      "title": "Revogar token",
+      "description": "Qualquer cliente usando \"{{name}}\" perderá o acesso imediatamente. Esta ação não pode ser desfeita.",
+      "confirm": "Revogar",
+      "revoking": "Revogando..."
+    }
+  },
   "errors": {
     "unknown": "Ocorreu um erro inesperado. Tente novamente.",
     "network": "Não foi possível conectar ao servidor. Verifique sua conexão.",
@@ -576,7 +642,13 @@
       "auth": {
         "csrf_invalid": "Sessão de segurança expirada ou inválida. Recarregue a página e tente novamente.",
         "forbidden": "Você não tem permissão para executar esta ação.",
-        "unauthenticated": "Sua sessão expirou. Faça login novamente."
+        "unauthenticated": "Sua sessão expirou. Faça login novamente.",
+        "invalid_token": "Token de acesso inválido, revogado ou expirado.",
+        "token_scope": "Esta ação não é permitida com um token pessoal de acesso.",
+        "rate_limited": "Limite de requisições do token atingido. Aguarde um instante e tente novamente."
+      },
+      "access_token": {
+        "limit_reached": "Você atingiu o limite máximo de 20 tokens ativos. Revogue um token antes de criar outro."
       },
       "internal": {
         "error": "Erro interno no servidor. Tente novamente em instantes."

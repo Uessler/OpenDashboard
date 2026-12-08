@@ -1,5 +1,7 @@
 package dev.opendashboard.identity.adapter.in.web;
 
+import dev.opendashboard.identity.AccessTokenAuthority;
+import dev.opendashboard.identity.application.port.in.AuthenticateAccessToken;
 import dev.opendashboard.shared.ApiException;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
@@ -14,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
@@ -21,6 +25,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
@@ -44,6 +49,33 @@ class SecurityConfiguration {
         return new DelegatingSecurityContextRepository(
                 new RequestAttributeSecurityContextRepository(),
                 new HttpSessionSecurityContextRepository());
+    }
+
+    @Bean
+    @Order(1)
+    SecurityFilterChain accessTokenSecurityFilterChain(HttpSecurity http, AuthenticateAccessToken tokens, JsonMapper json)
+            throws Exception {
+        var contexts = new RequestAttributeSecurityContextRepository();
+        return http
+                .securityMatcher(AccessTokenAuthenticationFilter::matches)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .securityContext(context -> context.securityContextRepository(contexts))
+                .requestCache(AbstractHttpConfigurer::disable)
+                .csrf(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .addFilterAfter(new AccessTokenAuthenticationFilter(tokens, contexts, json),
+                        SecurityContextHolderFilter.class)
+                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(AccessTokenScope.matchers())
+                        .hasAuthority(AccessTokenAuthority.ACCESS_TOKEN)
+                        .anyRequest().denyAll())
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint((request, response, failure) ->
+                                AccessTokenAuthenticationFilter.invalidToken(json, request, response))
+                        .accessDeniedHandler((request, response, failure) -> writeProblem(json, request, response,
+                                HttpStatus.FORBIDDEN, "auth.token_scope",
+                                "Personal access token scope does not allow this action.")))
+                .build();
     }
 
     @Bean
@@ -110,7 +142,7 @@ class SecurityConfiguration {
         return http.build();
     }
 
-    private static void writeProblem(JsonMapper json, HttpServletRequest request, HttpServletResponse response,
+    static void writeProblem(JsonMapper json, HttpServletRequest request, HttpServletResponse response,
             HttpStatus status, String code, String detail) throws IOException {
         var problem = ApiException.problem(status, code, detail);
         problem.setInstance(ApiException.requestInstance(request.getRequestURI()));

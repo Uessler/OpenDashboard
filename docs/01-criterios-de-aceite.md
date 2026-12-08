@@ -97,3 +97,9 @@ Gerenciador de tarefas (estilo Jira/ClickUp) com visual simples e limpo.
   - lint, testes e build do front;
   - a checagem de que os tipos estão em dia com o contrato;
   - os testes E2E.
+
+## 13. Acesso de LLMs (MCP)
+- [x] O usuário cria, vê e revoga tokens pessoais de acesso numa tela própria. O token completo aparece uma única vez.
+- [x] Uma LLM conectada a `/mcp` com o token lista equipes, quadros e tarefas e cria, edita e move tarefas. O histórico mostra o próprio usuário como autor.
+- [x] O token só alcança as rotas do escopo do MCP. Ele não apaga nada, não administra a equipe e não cria outros tokens.
+- [x] O token revogado ou expirado deixa de funcionar na hora. O token nunca aparece em log, e o banco guarda só o hash.

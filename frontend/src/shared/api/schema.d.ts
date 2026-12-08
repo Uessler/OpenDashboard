@@ -170,7 +170,7 @@ export interface paths {
         put?: never;
         /**
          * Create a task at the end of a column
-         * @description Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board. Hooks are saved atomically. Returns hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.
+         * @description Returns task.assignee_not_member or task.label_not_in_board for invalid references, or task.invalid_parent unless the parent is a top-level task on this board. Hooks require browser authentication and are saved atomically. Returns hook.limit_reached beyond ten hooks. Returns hook.target_status_required, hook.invalid_status or hook.recipient_not_member for invalid configuration.
          */
         post: operations["createTask"];
         delete?: never;
@@ -321,6 +321,44 @@ export interface paths {
         head?: never;
         /** Update the current user's language */
         patch: operations["updateCurrentUserLocale"];
+        trace?: never;
+    };
+    "/api/me/access-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active personal access tokens, newest first */
+        get: operations["listAccessTokens"];
+        put?: never;
+        /**
+         * Create a personal access token
+         * @description The full token is returned only here. At most 20 active tokens per user.
+         */
+        post: operations["createAccessToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/access-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a personal access token */
+        delete: operations["revokeAccessToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/statuses/{statusId}": {
@@ -637,6 +675,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccessToken: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            name: string;
+            prefix: string;
+        };
         ApiProblem: {
             code: string;
             detail?: string;
@@ -731,11 +781,34 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        CreateAccessTokenRequest: {
+            /**
+             * Format: int32
+             * @description Validity in days. Omit or send null for no expiration.
+             * @enum {integer|null}
+             */
+            expiresInDays?: 30 | 90 | 365 | null;
+            name: string;
+        };
         CreateInvitationRequest: {
             /** Format: email */
             email: string;
             /** @enum {string} */
             role: "OWNER" | "ADMIN" | "MEMBER";
+        };
+        CreatedAccessToken: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            name: string;
+            prefix: string;
+            /** @description Secret shown only once. */
+            token: string;
         };
         CurrentUserResponse: {
             avatarUrl: string | null;
@@ -1085,6 +1158,17 @@ export interface components {
         };
     };
     responses: {
+        /** @description Personal access token rate limit reached */
+        AccessTokenRateLimited: {
+            headers: {
+                /** @description Seconds until the limit resets */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
         /** @description Invalid request */
         BadRequest: {
             headers: {
@@ -1237,6 +1321,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     deleteBoard: {
@@ -1363,6 +1448,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     createLabel: {
@@ -1487,6 +1573,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     createTask: {
@@ -1518,6 +1605,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     deleteComment: {
@@ -1779,6 +1867,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     updateCurrentUserLocale: {
@@ -1807,6 +1896,78 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listAccessTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active personal access tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessToken"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAccessToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccessTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Created personal access token */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAccessToken"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    revokeAccessToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     deleteStatus: {
@@ -1886,6 +2047,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     deleteTask: {
@@ -1940,6 +2102,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     listAttachments: {
@@ -2020,6 +2183,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     createComment: {
@@ -2160,6 +2324,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     listSubtasks: {
@@ -2184,6 +2349,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     listTeams: {
@@ -2205,6 +2371,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     createTeam: {
@@ -2256,6 +2423,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     updateTeam: {
@@ -2391,6 +2559,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     removeTeamMember: {
@@ -2472,6 +2641,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
         };
     };
     createBoard: {

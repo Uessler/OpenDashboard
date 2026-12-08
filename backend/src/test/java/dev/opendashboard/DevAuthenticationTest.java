@@ -181,6 +181,20 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
         assertThat(document.at("/components/securitySchemes/csrf/type").asText()).isEqualTo("apiKey");
         assertThat(document.at("/components/securitySchemes/csrf/in").asText()).isEqualTo("header");
         assertThat(document.at("/components/securitySchemes/csrf/name").asText()).isEqualTo("X-XSRF-TOKEN");
+        assertThat(document.at("/components/securitySchemes/bearerAuth/scheme").asString()).isEqualTo("bearer");
+        assertThat(document.at("/paths/~1api~1me/get/security/1/bearerAuth").isArray()).isTrue();
+        var taskCreationSecurity = document.at("/paths/~1api~1boards~1{boardId}~1tasks/post/security");
+        assertThat(taskCreationSecurity.get(0).path("session").isArray()).isTrue();
+        assertThat(taskCreationSecurity.get(0).path("csrf").isArray()).isTrue();
+        assertThat(taskCreationSecurity.get(1).path("bearerAuth").isArray()).isTrue();
+        assertThat(taskCreationSecurity.get(1).has("csrf")).isFalse();
+        var tokenCreationSecurity = document.at("/paths/~1api~1me~1access-tokens/post/security");
+        assertThat(tokenCreationSecurity).hasSize(1);
+        assertThat(tokenCreationSecurity.get(0).path("session").isArray()).isTrue();
+        assertThat(tokenCreationSecurity.get(0).path("csrf").isArray()).isTrue();
+        assertThat(document.at("/paths/~1api~1tasks~1{taskId}/delete/security")).hasSize(1);
+        assertThat(document.at("/components/schemas/CreateAccessTokenRequest/properties/expiresInDays/enum"))
+                .hasSize(3).allSatisfy(value -> assertThat(value.asInt()).isIn(30, 90, 365));
         assertThat(document.at("/paths/~1api~1dev~1login/post/security/0/csrf").isArray()).isTrue();
         assertThat(document.at("/paths/~1logout/post/security/0/csrf").isArray()).isTrue();
         assertThat(document.at("/paths/~1api~1dev~1login/post/parameters").isMissingNode()).isTrue();

@@ -62,6 +62,30 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  mcp:
+    name: MCP service (types, contract, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: mcp/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm gen:api
+      - name: Generated API types are up to date
+        run: git diff --exit-code -- src/api/schema.d.ts
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
   images:
     name: Docker images (build only)
     runs-on: ubuntu-latest
@@ -82,10 +106,17 @@ jobs:
           push: false
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+      - name: MCP image
+        uses: docker/build-push-action@v6
+        with:
+          context: mcp
+          push: false
+          cache-from: type=gha,scope=mcp
+          cache-to: type=gha,mode=max,scope=mcp
 
   e2e:
     name: E2E (Playwright)
-    needs: [backend, frontend]
+    needs: [backend, frontend, mcp]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -117,6 +148,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             frontend/pnpm-lock.yaml
+            mcp/pnpm-lock.yaml
             e2e/pnpm-lock.yaml
 
       - name: Start backend (dev profile)
@@ -145,6 +177,17 @@ jobs:
           done
           cat ../frontend.log; exit 1
 
+      - name: Start MCP service
+        working-directory: mcp
+        run: |
+          pnpm install --frozen-lockfile
+          nohup pnpm dev > ../mcp.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3100/healthz > /dev/null && exit 0
+            sleep 1
+          done
+          cat ../mcp.log; exit 1
+
       - name: Run Playwright
         working-directory: e2e
         env:
@@ -164,3 +207,4 @@ jobs:
             e2e/test-results
             backend.log
             frontend.log
+            mcp.log
