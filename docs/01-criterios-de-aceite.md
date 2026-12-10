@@ -125,3 +125,5 @@ Gerenciador de tarefas (estilo Jira/ClickUp) com visual simples e limpo.
 - [x] Mostra as últimas atividades da equipe e quanto já andou cada quadro.
 - [x] No quadro, "Minhas tarefas" filtra sem impedir de arrastar.
 - [x] No quadro, tarefas finalizadas sem mudança há mais de 2 semanas ficam recolhidas, com um botão para mostrar.
+- [x] Em Minhas tarefas, aparecem todas as tarefas abertas atribuídas a mim, com o status de cada uma e filtros por atrasadas, em andamento e a fazer.
+- [x] Também aparecem as tarefas abertas que criei e estão sem responsável, e dá para atribuí-las a mim ali.

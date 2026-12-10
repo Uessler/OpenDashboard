@@ -94,6 +94,60 @@ function countMoves(page: Page): () => number {
 // =====================================================================
 
 test.describe('Início (fase 10)', () => {
+  test('Minhas tarefas: filtros, status de cada uma e as criadas por mim sem responsável', async ({ browser }) => {
+    const { owner, member, team, board, todo, doing, done } = await setup(browser, 'filtros');
+    const page = owner.page;
+    const today = await browserToday(page);
+    const mine = (title: string, statusId: string, dueDate?: string) =>
+      createAssignedTaskApi(page, board.id, owner.id, { title, statusId, dueDate });
+    await mine('E2E F vencida', doing, addDays(today, -2));
+    await mine('E2E F andando', doing);
+    await mine('E2E F parada', todo);
+    await createTaskApi(page, board.id, { title: 'E2E F solta', statusId: doing });
+    await createTaskApi(page, board.id, { title: 'E2E F solta 2', statusId: todo });
+    await createTaskApi(page, board.id, { title: 'E2E F solta pronta', statusId: done });
+    await createTaskApi(member.page, board.id, { title: 'E2E F solta de outro', statusId: todo });
+
+    await page.goto(`/teams/${team.id}`);
+    const tasks = homeCard(page, HOME_RX.myTasks);
+    expect(await myTaskGroups(tasks)).toEqual([
+      ['Atrasadas', ['E2E F vencida']],
+      ['Em andamento', ['E2E F andando']],
+      ['A fazer', ['E2E F parada']],
+      ['Criadas por mim, sem responsável', ['E2E F solta', 'E2E F solta 2']], // só as minhas e abertas
+    ]);
+    // O status aparece; o nome do quadro não, porque há um só.
+    const row = tasks.getByRole('listitem').filter({ hasText: 'E2E F andando' });
+    await expect(row).toContainText('Em andamento');
+    await expect(row).not.toContainText(board.name);
+
+    // Filtros: não escondem as sem responsável.
+    const filter = (name: string) => tasks.getByRole('button', { name, exact: true });
+    await filter('Em andamento 2').click();
+    await expect(filter('Em andamento 2')).toHaveAttribute('aria-pressed', 'true');
+    expect((await myTaskGroups(tasks)).map(([, titles]) => titles)).toEqual([
+      ['E2E F vencida'],
+      ['E2E F andando'],
+      ['E2E F solta', 'E2E F solta 2'],
+    ]);
+    // Um filtro que esvazia volta para Todas.
+    await filter('Atrasadas 1').click();
+    await completeButton(tasks, 'E2E F vencida').click();
+    await expect(filter('Todas 2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(filter('Atrasadas 1')).toHaveCount(0);
+
+    // Atribuir a mim: sobe para a lista de cima, e o servidor concorda.
+    await tasks.getByRole('button', { name: /^Atribuir a mim #\d+ E2E F solta$/ }).click();
+    await expect(filter('Todas 3')).toBeVisible();
+    expect((await myTaskGroups(tasks)).at(-1)).toEqual(['Criadas por mim, sem responsável', ['E2E F solta 2']]);
+    expect((await homeApi(page, team.id)).unassignedTasks.count).toBe(1);
+
+    await expectNoSeriousA11yViolations(page, 'Início, minhas tarefas');
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expectNoHorizontalScroll(page, 'Início, minhas tarefas');
+    await closeAll(owner, member);
+  });
+
   test('Minhas tarefas: grupos de todos os quadros, concluir (um clique só, mesmo com duplo), desfazer e erro', async ({
     browser,
   }) => {

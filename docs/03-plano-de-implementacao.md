@@ -984,3 +984,13 @@ HomeActivity { id, kind, actor {id,name,avatarUrl}, at, taskId, taskNumber, task
 - Os números da equipe vêm do relatório de andamento que já existe (`/reports/progress`, da segunda-feira até hoje).
 
 **Front:** ver a seção 16 dos critérios.
+
+### Fase 10.1: Minhas tarefas
+
+`TeamHome` ganha `unassignedTasks { count, tasks: MyTask[] ≤100 }`: tarefas abertas (status não finalizado) da equipe, **criadas por quem consulta e sem responsável**. Mesma forma, ordem e limite de `myTasks`, e as mesmas regras de acesso. `myTasks` não muda. Nenhuma tarefa aparece nas duas listas.
+
+Na tela, dentro do mesmo bloco "Minhas tarefas":
+- **Filtros** no topo, um por vez, com a quantidade: Todas, Atrasadas, Em andamento, A fazer. Contam só as tarefas atribuídas a mim. Atrasada é prazo anterior a hoje; Em andamento e A fazer vêm de `started`, com ou sem prazo. Um filtro sem tarefas não aparece; Todas aparece sempre que houver tarefas. Se o filtro escolhido esvaziar, volta para Todas.
+- **Grupos** como hoje (Atrasadas, Hoje, Próximos 7 dias, Em andamento, A fazer), com a quantidade ao lado do nome. Mostra até 20 tarefas antes de "Ver mais".
+- **Linha**: círculo de finalizar, número e título; abaixo, o status atual, o prazo e a prioridade (exceto Média). O nome do quadro só aparece se as tarefas listadas forem de mais de um quadro. O prazo aparece em qualquer grupo.
+- **Criadas por mim, sem responsável**: abaixo, as `unassignedTasks`, com o botão "Atribuir a mim" em cada uma, que a leva para a lista de cima. A seção some quando vazia.

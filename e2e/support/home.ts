@@ -6,6 +6,7 @@ import type { TaskSummary } from './boards';
 
 export interface TeamHome {
   myTasks: { count: number; tasks: { taskId: string; taskTitle: string; started: boolean; finishStatusId: string | null }[] };
+  unassignedTasks: { count: number; tasks: { taskTitle: string }[] };
   boards: { boardId: string; name: string; notStarted: number; inProgress: number; finished: number }[];
   activity: { kind: 'HISTORY' | 'COMMENT'; field: string | null; taskTitle: string }[];
 }
@@ -60,7 +61,7 @@ export async function myTaskGroups(card: Locator): Promise<[string, string[]][]>
     [...root.querySelectorAll('h3')]
       .filter((h) => h.nextElementSibling?.tagName === 'UL')
       .map((h) => [
-        h.textContent!.trim(),
+        (h.firstElementChild ?? h).textContent!.trim(), // sem a quantidade
         [...h.nextElementSibling!.querySelectorAll('li a span:last-child')].map((s) => s.textContent!.trim()),
       ]),
   );
