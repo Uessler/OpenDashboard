@@ -176,8 +176,8 @@ class TaskDetailsService implements TaskDetailsUseCases {
         access.requireTask(actor, attachment.taskId());
         String type = SAFE_DOWNLOAD_TYPES.contains(attachment.contentType())
                 ? attachment.contentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
-        var content = files.open(attachment.storageKey()).orElseThrow(TaskAccess::notFound);
-        return new Download(attachment.fileName(), type, attachment.size(), content);
+        return new Download(attachment.fileName(), type, attachment.size(),
+                () -> files.open(attachment.storageKey()).orElseThrow(TaskAccess::notFound));
     }
 
     @Override

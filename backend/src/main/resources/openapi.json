@@ -44,9 +44,16 @@
     },
     "/api/attachments/{attachmentId}/content" : {
       "get" : {
-        "description" : "The response uses the safe media type of the file or application/octet-stream.",
+        "description" : "The response uses the safe media type of the file or application/octet-stream. Private caches must revalidate every use. Team access is checked on every request.",
         "operationId" : "downloadAttachment",
         "parameters" : [ {
+          "description" : "An ETag, a comma-separated list of ETags, or *.",
+          "in" : "header",
+          "name" : "If-None-Match",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "in" : "path",
           "name" : "attachmentId",
           "required" : true,
@@ -67,6 +74,13 @@
             },
             "description" : "The file",
             "headers" : {
+              "Cache-Control" : {
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "private, no-cache" ]
+                },
+                "style" : "simple"
+              },
               "Content-Disposition" : {
                 "schema" : {
                   "type" : "string"
@@ -80,10 +94,36 @@
                 },
                 "style" : "simple"
               },
+              "ETag" : {
+                "description" : "Strong ETag containing the quoted attachment UUID.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              },
               "X-Content-Type-Options" : {
                 "schema" : {
                   "type" : "string",
                   "enum" : [ "nosniff" ]
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not modified",
+            "headers" : {
+              "Cache-Control" : {
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "private, no-cache" ]
+                },
+                "style" : "simple"
+              },
+              "ETag" : {
+                "description" : "Strong ETag containing the quoted attachment UUID.",
+                "schema" : {
+                  "type" : "string"
                 },
                 "style" : "simple"
               }

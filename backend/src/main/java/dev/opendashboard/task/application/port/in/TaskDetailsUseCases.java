@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public interface TaskDetailsUseCases {
 
@@ -40,7 +41,7 @@ public interface TaskDetailsUseCases {
                       Instant createdAt) {
     }
 
-    record Download(String fileName, String contentType, long size, InputStream content) {
+    record Download(String fileName, String contentType, long size, Supplier<InputStream> openContent) {
     }
 
     record HistoryEntry(UUID id, Person actor, Instant at, String field, Object oldValue, Object newValue) {

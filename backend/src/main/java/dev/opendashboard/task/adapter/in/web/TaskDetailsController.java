@@ -13,6 +13,7 @@ import dev.opendashboard.task.application.port.in.TaskDetailsUseCases;
 import dev.opendashboard.task.application.port.in.TaskUseCases;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -22,6 +23,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ContentDisposition;
+import org.springframework.http.ETag;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -41,6 +44,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -52,6 +56,8 @@ import java.util.UUID;
 class TaskDetailsController {
 
     private static final String ACTOR = "taskDetailsActor";
+    private static final String ATTACHMENT_CACHE_CONTROL = "private, no-cache";
+    private static final String ATTACHMENT_ETAG = "Strong ETag containing the quoted attachment UUID.";
 
     private final TaskDetailsUseCases details;
     private final TaskUseCases tasks;
@@ -163,23 +169,53 @@ class TaskDetailsController {
 
     @GetMapping("/attachments/{attachmentId}/content")
     @Operation(operationId = "downloadAttachment", summary = "Download an attachment",
-            description = "The response uses the safe media type of the file or application/octet-stream.")
+            description = "The response uses the safe media type of the file or application/octet-stream. "
+                    + "Private caches must revalidate every use. Team access is checked on every request.",
+            parameters = @Parameter(name = HttpHeaders.IF_NONE_MATCH, in = ParameterIn.HEADER,
+                    description = "An ETag, a comma-separated list of ETags, or *.",
+                    schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "200", description = "The file", headers = {
+            @Header(name = HttpHeaders.ETAG, description = ATTACHMENT_ETAG, schema = @Schema(type = "string")),
+            @Header(name = HttpHeaders.CACHE_CONTROL,
+                    schema = @Schema(type = "string", allowableValues = ATTACHMENT_CACHE_CONTROL)),
             @Header(name = "Content-Disposition", schema = @Schema(type = "string")),
             @Header(name = "X-Content-Type-Options", schema = @Schema(type = "string", allowableValues = "nosniff")),
             @Header(name = "Content-Security-Policy", schema = @Schema(type = "string", allowableValues = "sandbox"))
     }, content = @Content(mediaType = "*/*", schema = @Schema(type = "string", format = "binary")))
-    ResponseEntity<InputStreamResource> downloadAttachment(@ModelAttribute(value = ACTOR, binding = false) @Parameter(hidden = true) UserId actor,
-            @PathVariable UUID attachmentId) {
+    @ApiResponse(responseCode = "304", description = "Not modified", content = @Content, headers = {
+            @Header(name = HttpHeaders.ETAG, description = ATTACHMENT_ETAG, schema = @Schema(type = "string")),
+            @Header(name = HttpHeaders.CACHE_CONTROL,
+                    schema = @Schema(type = "string", allowableValues = ATTACHMENT_CACHE_CONTROL))
+    })
+    ResponseEntity<InputStreamResource> downloadAttachment(
+            @ModelAttribute(value = ACTOR, binding = false) @Parameter(hidden = true) UserId actor,
+            @PathVariable UUID attachmentId, @Parameter(hidden = true) HttpServletRequest request) {
         var file = details.downloadAttachment(actor, attachmentId);
+        var etag = new ETag(attachmentId.toString(), false);
+        // Check after authorizing but before opening a stream that MVC might never write.
+        if (matchesIfNoneMatch(request, etag)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .eTag(etag.formattedTag())
+                    .header(HttpHeaders.CACHE_CONTROL, ATTACHMENT_CACHE_CONTROL)
+                    .build();
+        }
+
         var fileName = ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build();
         return ResponseEntity.ok()
+                .eTag(etag.formattedTag())
+                .header(HttpHeaders.CACHE_CONTROL, ATTACHMENT_CACHE_CONTROL)
                 .contentType(MediaType.parseMediaType(file.contentType()))
                 .contentLength(file.size())
                 .headers(headers -> headers.setContentDisposition(fileName))
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "sandbox")
-                .body(new InputStreamResource(file.content()));
+                .body(new InputStreamResource(file.openContent().get()));
+    }
+
+    private static boolean matchesIfNoneMatch(HttpServletRequest request, ETag current) {
+        return Collections.list(request.getHeaders(HttpHeaders.IF_NONE_MATCH)).stream()
+                .flatMap(value -> ETag.parse(value).stream())
+                .anyMatch(candidate -> candidate.isWildcard() || candidate.compare(current, false));
     }
 
     @DeleteMapping("/attachments/{attachmentId}")

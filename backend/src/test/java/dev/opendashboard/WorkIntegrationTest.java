@@ -10,6 +10,7 @@ import dev.opendashboard.task.TaskChanged;
 import dev.opendashboard.task.TaskCreated;
 import dev.opendashboard.task.TaskDeleted;
 import dev.opendashboard.task.TaskMoved;
+import dev.opendashboard.task.domain.port.out.FileStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -50,6 +52,8 @@ import java.util.concurrent.Future;
 import static java.util.concurrent.Executors.newFixedThreadPool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -78,6 +82,9 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private TaskEvents events;
+
+    @MockitoSpyBean
+    private FileStorage storage;
 
     @Test
     void hidesEveryBoardStatusLabelAndTaskRouteFromOtherTeams() throws Exception {
@@ -637,6 +644,8 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         var downloaded = peer.download(attachmentPath + "/content");
         assertThat(downloaded.statusCode()).isEqualTo(200);
         assertThat(downloaded.body()).isEqualTo(content);
+        assertThat(downloaded.headers().firstValue("ETag")).hasValue('"' + unsafeId + '"');
+        assertThat(downloaded.headers().allValues("Cache-Control")).containsExactly("private, no-cache");
         assertThat(downloaded.headers().firstValue("Content-Disposition")).hasValueSatisfying(value ->
                 assertThat(value).startsWith("attachment;").contains("filename*=UTF-8''relat%C3%B3rio.html"));
         assertThat(downloaded.headers().firstValue("Content-Type")).hasValue("application/octet-stream");
@@ -681,6 +690,49 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         empty(owner.write("DELETE", board, null));
         hidden(owner.get("/api/attachments/" + id(plain) + "/content"));
         await().untilAsserted(() -> assertThat(storedFile(task, id(plain)).getParent()).doesNotExist());
+    }
+
+    @Test
+    void revalidatesAttachmentsAfterCheckingAccessWithoutOpeningStorage() throws Exception {
+        var owner = login("attachment-cache-owner", "en");
+        var outsider = login("attachment-cache-outsider", "en");
+        createTeam(outsider);
+        String board = boardPath(id(createBoard(owner, createTeam(owner), "Cache")));
+        String task = id(createTask(owner, board, Map.of("title", "Files")));
+        byte[] content = {1, 2, 3};
+        String attachment = id(body(owner.upload(taskPath(task), "preview.png", "image/png", content), 201));
+        String attachmentPath = "/api/attachments/" + attachment;
+        String contentPath = attachmentPath + "/content";
+        String etag = '"' + attachment + '"';
+
+        for (String validator : List.of(etag, "W/" + etag, "\"different\", W/" + etag, "*")) {
+            assertAttachmentNotModified(owner.download(contentPath, validator), etag);
+        }
+        assertAttachmentNotModified(owner.download(contentPath, "\"different\"", etag), etag);
+        assertThat(outsider.download(contentPath, etag).statusCode()).isEqualTo(404);
+        assertThat(new Browser("en").download(contentPath, etag).statusCode()).isEqualTo(401);
+        String storageKey = "tasks/" + task + "/" + attachment;
+        verify(storage, never()).open(storageKey);
+
+        var downloaded = owner.download(contentPath, "\"different\"");
+        assertThat(downloaded.statusCode()).isEqualTo(200);
+        assertThat(downloaded.body()).isEqualTo(content);
+        assertThat(downloaded.headers().firstValue("Content-Type")).hasValue("image/png");
+        verify(storage).open(storageKey);
+
+        Files.delete(storedFile(task, attachment));
+        assertAttachmentNotModified(owner.download(contentPath, etag), etag);
+        verify(storage).open(storageKey);
+        hidden(owner.get(contentPath));
+        empty(owner.write("DELETE", attachmentPath, null));
+        assertThat(owner.download(contentPath, etag).statusCode()).isEqualTo(404);
+    }
+
+    private static void assertAttachmentNotModified(HttpResponse<byte[]> response, String etag) {
+        assertThat(response.statusCode()).isEqualTo(304);
+        assertThat(response.body()).isEmpty();
+        assertThat(response.headers().firstValue("ETag")).hasValue(etag);
+        assertThat(response.headers().allValues("Cache-Control")).containsExactly("private, no-cache");
     }
 
     @Test
@@ -1012,8 +1064,12 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
             return send(request);
         }
 
-        HttpResponse<byte[]> download(String path) throws Exception {
-            return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> download(String path, String... validators) throws Exception {
+            var request = request(path).GET();
+            for (String validator : validators) {
+                request.header("If-None-Match", validator);
+            }
+            return client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
         }
 
         private String csrf() {

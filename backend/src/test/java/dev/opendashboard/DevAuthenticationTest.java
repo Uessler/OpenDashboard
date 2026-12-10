@@ -173,6 +173,14 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
         assertThat(document.at("/paths/~1api~1me/get/operationId").asText()).isEqualTo("getCurrentUser");
         assertThat(document.at("/paths/~1api~1dev~1login/post/operationId").asText()).isEqualTo("devLogin");
         assertThat(document.at("/paths/~1logout/post/operationId").asText()).isEqualTo("logout");
+        var attachmentResponses = document.at("/paths/~1api~1attachments~1{attachmentId}~1content/get/responses");
+        assertThat(attachmentResponses.at("/200/content/*~1*/schema/format").asString()).isEqualTo("binary");
+        for (String status : new String[]{"200", "304"}) {
+            var headers = attachmentResponses.path(status).path("headers");
+            assertThat(headers.at("/ETag/schema/type").asString()).isEqualTo("string");
+            assertThat(headers.at("/Cache-Control/schema/enum/0").asString()).isEqualTo("private, no-cache");
+        }
+        assertThat(attachmentResponses.at("/304/content").isMissingNode()).isTrue();
         assertThat(document.at("/paths/~1api~1me/patch/operationId").asText()).isEqualTo("updateCurrentUserLocale");
         assertThat(document.at("/paths/~1api~1teams/post/security/0/session").isArray()).isTrue();
         assertThat(document.at("/paths/~1api~1teams/post/security/0/csrf").isArray()).isTrue();

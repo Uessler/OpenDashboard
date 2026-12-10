@@ -30,7 +30,7 @@ export interface paths {
         };
         /**
          * Download an attachment
-         * @description The response uses the safe media type of the file or application/octet-stream.
+         * @description The response uses the safe media type of the file or application/octet-stream. Private caches must revalidate every use. Team access is checked on every request.
          */
         get: operations["downloadAttachment"];
         put?: never;
@@ -1275,7 +1275,10 @@ export interface operations {
     downloadAttachment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description An ETag, a comma-separated list of ETags, or *. */
+                "If-None-Match"?: string;
+            };
             path: {
                 attachmentId: string;
             };
@@ -1286,14 +1289,27 @@ export interface operations {
             /** @description The file */
             200: {
                 headers: {
+                    "Cache-Control"?: "private, no-cache";
                     "Content-Disposition"?: string;
                     "Content-Security-Policy"?: "sandbox";
+                    /** @description Strong ETag containing the quoted attachment UUID. */
+                    ETag?: string;
                     "X-Content-Type-Options"?: "nosniff";
                     [name: string]: unknown;
                 };
                 content: {
                     "*/*": string;
                 };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    "Cache-Control"?: "private, no-cache";
+                    /** @description Strong ETag containing the quoted attachment UUID. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
