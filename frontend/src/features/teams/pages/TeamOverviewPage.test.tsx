@@ -877,11 +877,11 @@ describe('TeamOverviewPage (Phase 10 Home dashboard)', () => {
     await user.click(within(myTasksCard).getByRole('button', { name: 'Ver mais' }));
     expect(within(myTasksCard).getByText('Tarefa pendente 22')).toBeInTheDocument();
 
-    // Filters show accurate counts; selecting Atrasadas filters list; finishing last overdue returns to Todas
+    // Filters show accurate counts; selecting Atrasadas filters list; finishing last overdue returns to Minhas
     const filterGroup = within(myTasksCard).getByRole('group', {
       name: 'Filtrar minhas tarefas',
     });
-    const allBtn = within(filterGroup).getByRole('button', { name: /Todas\s*22/ });
+    const allBtn = within(filterGroup).getByRole('button', { name: /Minhas\s*22/ });
     const overdueBtn = within(filterGroup).getByRole('button', {
       name: /Atrasadas\s*1/,
     });
@@ -897,13 +897,13 @@ describe('TeamOverviewPage (Phase 10 Home dashboard)', () => {
       }),
     );
 
-    // Filter "Atrasadas" emptied -> disappears and active filter falls back to "Todas"
+    // Filter "Atrasadas" emptied -> disappears and active filter falls back to "Minhas"
     await waitFor(() => {
       expect(
         within(filterGroup).queryByRole('button', { name: /Atrasadas/ }),
       ).not.toBeInTheDocument();
       expect(
-        within(filterGroup).getByRole('button', { name: /Todas\s*21/ }),
+        within(filterGroup).getByRole('button', { name: /Minhas\s*21/ }),
       ).toHaveAttribute('aria-pressed', 'true');
       expect(within(myTasksCard).getByText('Tarefa pendente 2')).toBeInTheDocument();
     });
@@ -1028,10 +1028,13 @@ describe('TeamOverviewPage (Phase 10 Home dashboard)', () => {
 
     const view = renderApp([`/teams/${TEAM_ID}`]);
 
-    // Section appears with link to task, board name (2 boards total), NO finish circle, and WCAG-compliant button
-    expect(
-      await screen.findByText('Criadas por mim, sem responsável'),
-    ).toBeInTheDocument();
+    // Unassigned tasks only show in their own tab: link to task, NO finish circle, and WCAG-compliant button
+    const unassignedTab = await screen.findByRole('button', {
+      name: 'Sem responsável 1',
+    });
+    expect(screen.queryByText('Ajustar filtro')).not.toBeInTheDocument();
+    await user.click(unassignedTab);
+    expect(unassignedTab).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('link', { name: '#21 Ajustar filtro' })).toHaveAttribute(
       'href',
       `/teams/${TEAM_ID}/boards/${BOARD_2_ID}/tasks/task-un-21`,
@@ -1056,12 +1059,12 @@ describe('TeamOverviewPage (Phase 10 Home dashboard)', () => {
       expect(homeFetchCount).toBeGreaterThan(fetchesBeforeConflict);
     });
 
-    // Success moves task to top list, removes Sem responsável section, and moves focus sensibly
+    // Success moves task to top list, removes the emptied Sem responsável tab, and moves focus sensibly
     patchStatus = 200;
     await user.click(assignBtn);
     await waitFor(() => {
       expect(
-        screen.queryByText('Criadas por mim, sem responsável'),
+        screen.queryByRole('button', { name: /^Sem responsável/ }),
       ).not.toBeInTheDocument();
       const movedFinishBtn = screen.getByRole('button', {
         name: 'Finalizar #21 Ajustar filtro',

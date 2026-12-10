@@ -459,6 +459,7 @@ export function TeamOverviewPage() {
       teamId={team.id}
       tasks={homeMyTasks}
       unassignedTasks={homeUnassignedTasks}
+      unassignedCount={homeQuery.data.unassignedTasks?.count}
       currentUserId={currentUser?.id}
     />
   ) : null;

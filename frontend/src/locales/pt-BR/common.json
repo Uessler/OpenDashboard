@@ -134,12 +134,12 @@
         "dueOverdue_other": "atrasada há {{count}} dias",
         "filtersLabel": "Filtrar minhas tarefas",
         "filters": {
-          "all": "Todas",
+          "all": "Minhas",
           "overdue": "Atrasadas",
           "inProgress": "Em andamento",
-          "todo": "A fazer"
+          "todo": "A fazer",
+          "unassigned": "Sem responsável"
         },
-        "unassignedTitle": "Criadas por mim, sem responsável",
         "assignToMe": "Atribuir a mim",
         "assignToMeAriaLabel": "Atribuir a mim #{{number}} {{title}}",
         "groups": {

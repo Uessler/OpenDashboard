@@ -31,6 +31,9 @@ import {
   resolveUndoMoveNeighbors,
 } from '../lib/teamHome';
 
+/** The "my tasks" filters plus the tab with the team's unassigned tasks. */
+type HomeTab = MyTaskFilterKey | 'unassigned';
+
 const PAGE_SIZE = 20;
 const UNDO_TIMEOUT_MS = 6_000;
 
@@ -48,6 +51,7 @@ interface HomeMyTasksSectionProps {
   teamId: string;
   tasks: HomeMyTask[];
   unassignedTasks?: HomeMyTask[];
+  unassignedCount?: number;
   currentUserId?: string;
 }
 
@@ -55,6 +59,7 @@ export function HomeMyTasksSection({
   teamId,
   tasks,
   unassignedTasks = [],
+  unassignedCount = unassignedTasks.length,
   currentUserId,
 }: HomeMyTasksSectionProps) {
   const { t, i18n } = useTranslation();
@@ -63,7 +68,7 @@ export function HomeMyTasksSection({
   const quickMove = useQuickMoveTask(teamId);
   const assignTaskToMe = useAssignTaskToMe(teamId);
 
-  const [selectedFilter, setSelectedFilter] = useState<MyTaskFilterKey>('all');
+  const [selectedFilter, setSelectedFilter] = useState<HomeTab>('all');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   // Tracks tasks hidden immediately after completion while waiting for `/home` to refresh.
   // Tied to `baseTasks` so any fresh `/home` fetch clears it automatically (reopened tasks reappear).
@@ -118,27 +123,32 @@ export function HomeMyTasksSection({
   );
 
   const filterCounts = useMemo(
-    () => countMyTaskFilters(remainingTasks),
-    [remainingTasks],
+    (): Record<HomeTab, number> => ({
+      ...countMyTaskFilters(remainingTasks),
+      unassigned: unassignedCount,
+    }),
+    [remainingTasks, unassignedCount],
   );
 
   if (selectedFilter !== 'all' && filterCounts[selectedFilter] === 0) {
     setSelectedFilter('all');
   }
-  const activeFilter: MyTaskFilterKey =
+  const activeFilter: HomeTab =
     selectedFilter !== 'all' && filterCounts[selectedFilter] === 0
       ? 'all'
       : selectedFilter;
 
   const visibleFilterKeys = useMemo(() => {
-    if (remainingTasks.length === 0) {
+    if (filterCounts.all === 0 && filterCounts.unassigned === 0) {
       return [];
     }
-    return MY_TASK_FILTER_ORDER.filter((key) => key === 'all' || filterCounts[key] > 0);
-  }, [filterCounts, remainingTasks.length]);
+    const tabs: HomeTab[] = [...MY_TASK_FILTER_ORDER, 'unassigned'];
+    return tabs.filter((key) => key === 'all' || filterCounts[key] > 0);
+  }, [filterCounts]);
 
   const filteredTasks = useMemo(
-    () => filterMyTasks(remainingTasks, activeFilter),
+    () =>
+      activeFilter === 'unassigned' ? [] : filterMyTasks(remainingTasks, activeFilter),
     [activeFilter, remainingTasks],
   );
 
@@ -179,8 +189,9 @@ export function HomeMyTasksSection({
   }, [allGroups, filteredTasks.length, visibleLimit]);
 
   const showBoardName = useMemo(
-    () => hasMultipleBoards([...filteredTasks, ...unassignedTasks]),
-    [filteredTasks, unassignedTasks],
+    () =>
+      hasMultipleBoards(activeFilter === 'unassigned' ? unassignedTasks : filteredTasks),
+    [activeFilter, filteredTasks, unassignedTasks],
   );
 
   const unassignedTaskIds = useMemo(
@@ -474,7 +485,10 @@ export function HomeMyTasksSection({
   }
 
   const todayIso = getTodayIsoLocalDate();
-  const hasMore = totalFiltered > flatVisibleIds.length;
+  const showingUnassigned = activeFilter === 'unassigned';
+  const hasMore = showingUnassigned
+    ? unassignedTasks.length > visibleLimit
+    : totalFiltered > flatVisibleIds.length;
   const isCurrentUndoPending = undoNotice ? undoingIds.has(undoNotice.taskId) : false;
 
   return (
@@ -541,7 +555,112 @@ export function HomeMyTasksSection({
           </div>
         )}
 
-        {visibleGroups.length === 0 ? (
+        {showingUnassigned ? (
+          <ul
+            aria-label={t('teams.home.myTasks.filters.unassigned')}
+            className="divide-border/60 divide-y"
+          >
+            {unassignedTasks.slice(0, visibleLimit).map((task) => {
+              const isAssigning = assigningIds.has(task.taskId);
+              const dueLabel = task.dueDate
+                ? formatHomeDueDate(task.dueDate, t, i18n.language)
+                : null;
+              const isOverdue = isMyTaskOverdue(task, todayIso);
+
+              return (
+                <li
+                  key={task.taskId}
+                  className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-2.5 first:pt-1 last:pb-1"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                      <Link
+                        to={getTaskPagePath(teamId, task.boardId, task.taskId)}
+                        className="text-foreground hover:text-primary focus-visible:ring-ring inline-flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
+                          #{task.taskNumber}
+                        </span>{' '}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {task.taskTitle}
+                        </span>
+                      </Link>
+                      {task.parentNumber !== null && (
+                        <span
+                          className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums"
+                          title={t('tasks.counters.subtaskOf', {
+                            number: task.parentNumber,
+                          })}
+                        >
+                          <span aria-hidden="true">
+                            {t('tasks.counters.subtaskBadge', {
+                              number: task.parentNumber,
+                            })}
+                          </span>
+                          <span className="sr-only">
+                            {t('tasks.counters.subtaskOf', {
+                              number: task.parentNumber,
+                            })}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <span className="truncate">{task.statusName}</span>
+                      {showBoardName && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate">{task.boardName}</span>
+                        </>
+                      )}
+                      {dueLabel && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={cn(
+                              'tabular-nums',
+                              isOverdue && 'font-medium text-red-700',
+                            )}
+                          >
+                            {dueLabel}
+                          </span>
+                        </>
+                      )}
+                      {task.priority !== 'MEDIUM' && (
+                        <PriorityBadge priority={task.priority} compact />
+                      )}
+                    </div>
+                  </div>
+
+                  {currentUserId && (
+                    <Button
+                      ref={(node) => {
+                        if (node) {
+                          assignFocusRefs.current.set(task.taskId, node);
+                        } else {
+                          assignFocusRefs.current.delete(task.taskId);
+                        }
+                      }}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isAssigning}
+                      aria-label={t('teams.home.myTasks.assignToMeAriaLabel', {
+                        number: task.taskNumber,
+                        title: task.taskTitle,
+                      })}
+                      onClick={() => void handleAssignToMe(task)}
+                      className="h-7 shrink-0 px-2.5 text-xs"
+                    >
+                      {t('teams.home.myTasks.assignToMe')}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : visibleGroups.length === 0 ? (
           <p className="text-muted-foreground py-4 text-sm">
             {t('teams.home.myTasks.empty')}
           </p>
@@ -710,117 +829,6 @@ export function HomeMyTasksSection({
             >
               {t('teams.home.myTasks.undo')}
             </Button>
-          </div>
-        )}
-
-        {unassignedTasks.length > 0 && (
-          <div className="border-border/70 space-y-2 border-t pt-4">
-            <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
-              <span>{t('teams.home.myTasks.unassignedTitle')}</span>{' '}
-              <span className="font-normal tabular-nums">{unassignedTasks.length}</span>
-            </h3>
-
-            <ul className="divide-border/60 divide-y">
-              {unassignedTasks.map((task) => {
-                const isAssigning = assigningIds.has(task.taskId);
-                const dueLabel = task.dueDate
-                  ? formatHomeDueDate(task.dueDate, t, i18n.language)
-                  : null;
-                const isOverdue = isMyTaskOverdue(task, todayIso);
-
-                return (
-                  <li
-                    key={task.taskId}
-                    className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-2.5 first:pt-1 last:pb-1"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                        <Link
-                          to={getTaskPagePath(teamId, task.boardId, task.taskId)}
-                          className="text-foreground hover:text-primary focus-visible:ring-ring inline-flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
-                        >
-                          <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
-                            #{task.taskNumber}
-                          </span>{' '}
-                          <span className="min-w-0 [overflow-wrap:anywhere]">
-                            {task.taskTitle}
-                          </span>
-                        </Link>
-                        {task.parentNumber !== null && (
-                          <span
-                            className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums"
-                            title={t('tasks.counters.subtaskOf', {
-                              number: task.parentNumber,
-                            })}
-                          >
-                            <span aria-hidden="true">
-                              {t('tasks.counters.subtaskBadge', {
-                                number: task.parentNumber,
-                              })}
-                            </span>
-                            <span className="sr-only">
-                              {t('tasks.counters.subtaskOf', {
-                                number: task.parentNumber,
-                              })}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                        <span className="truncate">{task.statusName}</span>
-                        {showBoardName && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="truncate">{task.boardName}</span>
-                          </>
-                        )}
-                        {dueLabel && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className={cn(
-                                'tabular-nums',
-                                isOverdue && 'font-medium text-red-700',
-                              )}
-                            >
-                              {dueLabel}
-                            </span>
-                          </>
-                        )}
-                        {task.priority !== 'MEDIUM' && (
-                          <PriorityBadge priority={task.priority} compact />
-                        )}
-                      </div>
-                    </div>
-
-                    {currentUserId && (
-                      <Button
-                        ref={(node) => {
-                          if (node) {
-                            assignFocusRefs.current.set(task.taskId, node);
-                          } else {
-                            assignFocusRefs.current.delete(task.taskId);
-                          }
-                        }}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isAssigning}
-                        aria-label={t('teams.home.myTasks.assignToMeAriaLabel', {
-                          number: task.taskNumber,
-                          title: task.taskTitle,
-                        })}
-                        onClick={() => void handleAssignToMe(task)}
-                        className="h-7 shrink-0 px-2.5 text-xs"
-                      >
-                        {t('teams.home.myTasks.assignToMe')}
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
           </div>
         )}
       </CardContent>

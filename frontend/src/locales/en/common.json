@@ -134,12 +134,12 @@
         "dueOverdue_other": "overdue by {{count}} days",
         "filtersLabel": "Filter my tasks",
         "filters": {
-          "all": "All",
+          "all": "Mine",
           "overdue": "Overdue",
           "inProgress": "In progress",
-          "todo": "To do"
+          "todo": "To do",
+          "unassigned": "Unassigned"
         },
-        "unassignedTitle": "Created by me, unassigned",
         "assignToMe": "Assign to me",
         "assignToMeAriaLabel": "Assign to me #{{number}} {{title}}",
         "groups": {
