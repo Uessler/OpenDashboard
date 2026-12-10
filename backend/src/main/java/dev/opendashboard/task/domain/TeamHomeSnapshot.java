@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-public record TeamHomeSnapshot(MyTasks myTasks, List<Board> boards, List<Activity> activity) {
+public record TeamHomeSnapshot(MyTasks myTasks, MyTasks unassignedTasks, List<Board> boards, List<Activity> activity) {
 
     public record MyTasks(long count, List<MyTask> tasks) {
     }

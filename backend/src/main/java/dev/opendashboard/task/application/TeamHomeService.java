@@ -31,7 +31,7 @@ class TeamHomeService implements TeamHomeQuery {
         teams.requireMember(teamId, actor);
         var snapshot = homes.read(teamId, actor.value());
         var actors = users.findProfiles(snapshot.activity().stream().map(TeamHomeSnapshot.Activity::actorId).distinct().toList());
-        return new Home(snapshot.myTasks(), snapshot.boards(), snapshot.activity().stream()
+        return new Home(snapshot.myTasks(), snapshot.unassignedTasks(), snapshot.boards(), snapshot.activity().stream()
                 .map(event -> new Activity(event.id(), event.kind(), TaskService.person(actors, event.actorId()),
                         event.at(), event.taskId(), event.taskNumber(), event.taskTitle(), event.boardId(), event.boardName(),
                         event.field(), event.oldValue(), event.newValue()))

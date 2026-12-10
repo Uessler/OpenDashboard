@@ -14,7 +14,7 @@ public interface TeamHomeQuery {
 
     Home home(UserId actor, UUID teamId);
 
-    record Home(MyTasks myTasks, List<Board> boards, List<Activity> activity) {
+    record Home(MyTasks myTasks, MyTasks unassignedTasks, List<Board> boards, List<Activity> activity) {
     }
 
     record Activity(UUID id, ActivityKind kind, Person actor, Instant at, UUID taskId, long taskNumber,

@@ -4806,7 +4806,7 @@
         }
       },
       "TeamHome" : {
-        "required" : [ "activity", "boards", "myTasks" ],
+        "required" : [ "activity", "boards", "myTasks", "unassignedTasks" ],
         "type" : "object",
         "properties" : {
           "activity" : {
@@ -4822,6 +4822,9 @@
             }
           },
           "myTasks" : {
+            "$ref" : "#/components/schemas/MyTasks"
+          },
+          "unassignedTasks" : {
             "$ref" : "#/components/schemas/MyTasks"
           }
         }

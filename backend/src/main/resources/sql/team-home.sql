@@ -8,8 +8,8 @@ WITH
         %1$s
     ),
     selected_tasks AS (
-        SELECT t.id, t.number, t.board_id, t.status_id, t.created_at, t.assignee_id, t.due_date, t.priority,
-               s.done, s.not_started
+        SELECT t.id, t.number, t.board_id, t.status_id, t.created_at, t.assignee_id, t.creator_id,
+               t.due_date, t.priority, s.done, s.not_started
         FROM tasks t
         JOIN statuses s ON s.board_id = t.board_id AND s.id = t.status_id
     ),
@@ -19,16 +19,44 @@ WITH
         WHERE done
         ORDER BY board_id, counts_as_delivery DESC, position
     ),
-    my_open AS (
-        SELECT t.*, CASE t.priority WHEN 'URGENT' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END AS priority_order
+    open_tasks AS (
+        SELECT t.*,
+               CASE WHEN t.assignee_id = :actor THEN 'myTasks' ELSE 'unassignedTasks' END AS source,
+               CASE t.priority WHEN 'URGENT' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END AS priority_order
         FROM selected_tasks t
-        WHERE t.assignee_id = :actor AND NOT t.done
+        WHERE NOT t.done
+          AND (t.assignee_id = :actor OR (t.assignee_id IS NULL AND t.creator_id = :actor))
     ),
-    my_top AS (
-        SELECT *
-        FROM my_open
-        ORDER BY due_date NULLS LAST, not_started, priority_order, number, board_id
-        LIMIT 100
+    open_counts AS (
+        SELECT source, count(*) AS total
+        FROM open_tasks
+        GROUP BY source
+    ),
+    task_lists AS (
+        SELECT jsonb_object_agg(list.name, jsonb_build_object(
+            'count', coalesce(counts.total, 0), 'tasks', coalesce(top.tasks, '[]')
+        )) AS payload
+        FROM (VALUES ('myTasks'), ('unassignedTasks')) list(name)
+        LEFT JOIN open_counts counts ON counts.source = list.name
+        CROSS JOIN LATERAL (
+            SELECT jsonb_agg(jsonb_build_object(
+                'taskId', entry.id, 'taskNumber', entry.number, 'taskTitle', task.title, 'parentNumber', parent.number,
+                'boardId', entry.board_id, 'boardName', board.name, 'statusId', entry.status_id, 'statusName', status.name,
+                'started', NOT entry.not_started, 'priority', entry.priority, 'dueDate', entry.due_date, 'finishStatusId', finish.id
+            ) ORDER BY entry.due_date NULLS LAST, entry.not_started, entry.priority_order, entry.number, entry.board_id) AS tasks
+            FROM (
+                SELECT *
+                FROM open_tasks
+                WHERE source = list.name
+                ORDER BY due_date NULLS LAST, not_started, priority_order, number, board_id
+                LIMIT 100
+            ) entry
+            JOIN tasks task ON task.id = entry.id
+            JOIN selected_boards board ON board.id = entry.board_id
+            JOIN statuses status ON status.id = entry.status_id AND status.board_id = entry.board_id
+            LEFT JOIN tasks parent ON parent.id = task.parent_id AND parent.board_id = entry.board_id
+            LEFT JOIN finish_statuses finish ON finish.board_id = entry.board_id
+        ) top
     ),
     board_totals AS (
         SELECT t.board_id,
@@ -67,23 +95,7 @@ WITH
         ORDER BY at DESC, id DESC, kind
         LIMIT 30
     )
-SELECT jsonb_build_object(
-    'myTasks', jsonb_build_object(
-        'count', (SELECT count(*) FROM my_open),
-        'tasks', coalesce((
-            SELECT jsonb_agg(jsonb_build_object(
-                'taskId', mine.id, 'taskNumber', mine.number, 'taskTitle', task.title, 'parentNumber', parent.number,
-                'boardId', mine.board_id, 'boardName', board.name, 'statusId', mine.status_id, 'statusName', status.name,
-                'started', NOT mine.not_started, 'priority', mine.priority, 'dueDate', mine.due_date, 'finishStatusId', finish.id
-            ) ORDER BY mine.due_date NULLS LAST, mine.not_started, mine.priority_order, mine.number, mine.board_id)
-            FROM my_top mine
-            JOIN tasks task ON task.id = mine.id
-            JOIN selected_boards board ON board.id = mine.board_id
-            JOIN statuses status ON status.id = mine.status_id AND status.board_id = mine.board_id
-            LEFT JOIN tasks parent ON parent.id = task.parent_id AND parent.board_id = mine.board_id
-            LEFT JOIN finish_statuses finish ON finish.board_id = mine.board_id
-        ), '[]')
-    ),
+SELECT (SELECT payload FROM task_lists) || jsonb_build_object(
     'boards', coalesce((
         SELECT jsonb_agg(jsonb_build_object(
             'boardId', board.id, 'name', board.name, 'notStarted', coalesce(totals.not_started, 0),

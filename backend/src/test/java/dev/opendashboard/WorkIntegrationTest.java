@@ -1616,6 +1616,9 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         homeTask(owner, mainPath, "Member canceled", canceled, member.id, "URGENT", "2024-05-01");
 
         var home = body(member.get(homePath(team)), 200);
+        assertThat(home.path("unassignedTasks").path("count").asLong()).isZero();
+        assertThat(home.path("unassignedTasks").path("tasks").isArray()).isTrue();
+        assertThat(home.path("unassignedTasks").path("tasks")).isEmpty();
         var myTasks = home.path("myTasks");
         assertThat(myTasks.path("count").asLong()).isEqualTo(11);
         var rows = myTasks.path("tasks");
@@ -1739,6 +1742,47 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void listsOnlyOpenUnassignedTasksCreatedByTheRequesterOnTheSelectedTeam() throws Exception {
+        var owner = login("home-unassigned-owner", "en");
+        var member = login("home-unassigned-member", "en");
+        String team = createTeam(owner);
+        addMember(team, member, "MEMBER");
+        var board = createBoard(owner, team, "Shared board");
+        String path = boardPath(id(board));
+        String started = id(board.path("statuses").get(1));
+        String finished = id(board.path("statuses").get(2));
+
+        var noDue = createTask(member, path, Map.of("title", "Unscheduled", "statusId", started, "priority", "URGENT"));
+        var toDo = createTask(member, path, Map.of("title", "To do", "dueDate", "2024-05-01", "priority", "URGENT"));
+        var inProgress = createTask(member, path,
+                Map.of("title", "In progress", "statusId", started, "dueDate", "2024-05-01", "priority", "LOW"));
+        var assigned = createTask(member, path, Map.of("title", "Assigned to me", "assigneeId", member.id));
+        createTask(member, path, Map.of("title", "Assigned to someone else", "assigneeId", owner.id));
+        createTask(member, path, Map.of("title", "Finished", "statusId", finished));
+        var byOwner = createTask(owner, path, Map.of("title", "Created by someone else"));
+        var foreignBoard = createBoard(member, createTeam(member), "Another team");
+        createTask(member, boardPath(id(foreignBoard)), Map.of("title", "Unassigned from another team"));
+
+        String endpoint = homePath(team);
+        var home = body(member.get(endpoint), 200);
+        var unassigned = home.path("unassignedTasks");
+        assertThat(unassigned.path("count").asLong()).isEqualTo(3);
+        assertThat(values(unassigned.path("tasks"), "taskId")).containsExactly(id(inProgress), id(toDo), id(noDue));
+        assertThat(values(unassigned.path("tasks"), "started")).containsExactly("true", "false", "true");
+        assertThat(values(unassigned.path("tasks"), "finishStatusId")).containsOnly(finished);
+        assertThat(values(home.path("myTasks").path("tasks"), "taskId")).containsExactly(id(assigned));
+        var ownerTasks = body(owner.get(endpoint), 200).path("unassignedTasks");
+        assertThat(ownerTasks.path("count").asLong()).isEqualTo(1);
+        assertThat(values(ownerTasks.path("tasks"), "taskId")).containsExactly(id(byOwner));
+
+        body(member.write("PATCH", taskPath(id(inProgress)), Map.of("assigneeId", member.id, "version", 0)), 200);
+        var after = body(member.get(endpoint), 200);
+        assertThat(after.path("unassignedTasks").path("count").asLong()).isEqualTo(2);
+        assertThat(values(after.path("unassignedTasks").path("tasks"), "taskId")).containsExactly(id(toDo), id(noDue));
+        assertThat(values(after.path("myTasks").path("tasks"), "taskId")).containsExactly(id(inProgress), id(assigned));
+    }
+
+    @Test
     void limitsMyTasksAndActivityAcrossALargeHistory() throws Exception {
         var owner = login("home-limit-owner", "en");
         String team = createTeam(owner);
@@ -1750,9 +1794,10 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         database.sql("""
                 INSERT INTO tasks (id, board_id, number, status_id, title, priority, creator_id, assignee_id, position,
                                    created_at, updated_at)
-                SELECT gen_random_uuid(), :board, n, :status, 'Backlog', 'MEDIUM', :owner, :owner, 'z' || n || 'a',
+                SELECT gen_random_uuid(), :board, n, :status, 'Backlog', 'MEDIUM', :owner,
+                       CASE WHEN n <= 106 THEN :owner END, 'z' || n || 'a',
                        TIMESTAMPTZ '2024-01-01 00:00Z', TIMESTAMPTZ '2024-01-01 00:00Z'
-                FROM generate_series(2, 106) AS seq(n)
+                FROM generate_series(2, 212) AS seq(n)
                 """).param("board", UUID.fromString(id(board))).param("status", UUID.fromString(status))
                 .param("owner", ownerId).update();
         database.sql("""
@@ -1778,6 +1823,11 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         assertThat(myTasks).hasSize(100);
         assertThat(myTasks.valueStream().mapToInt(row -> row.path("taskNumber").asInt()).toArray())
                 .containsExactly(IntStream.rangeClosed(1, 100).toArray());
+        assertThat(home.path("unassignedTasks").path("count").asLong()).isEqualTo(106);
+        var unassigned = home.path("unassignedTasks").path("tasks");
+        assertThat(unassigned).hasSize(100);
+        assertThat(unassigned.valueStream().mapToInt(row -> row.path("taskNumber").asInt()).toArray())
+                .containsExactly(IntStream.rangeClosed(107, 206).toArray());
         var activity = home.path("activity");
         assertThat(activity).hasSize(30);
         assertThat(activity.get(0).path("kind").asString()).isEqualTo("COMMENT");

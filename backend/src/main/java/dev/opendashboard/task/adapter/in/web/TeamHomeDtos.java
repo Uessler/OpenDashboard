@@ -19,11 +19,12 @@ final class TeamHomeDtos {
     private TeamHomeDtos() {
     }
 
-    @Schema(name = "TeamHome", requiredProperties = {"myTasks", "boards", "activity"})
-    record TeamHomeResponse(MyTasksResponse myTasks, List<HomeBoardResponse> boards, List<HomeActivityResponse> activity) {
+    @Schema(name = "TeamHome", requiredProperties = {"myTasks", "unassignedTasks", "boards", "activity"})
+    record TeamHomeResponse(MyTasksResponse myTasks, MyTasksResponse unassignedTasks,
+                            List<HomeBoardResponse> boards, List<HomeActivityResponse> activity) {
 
         static TeamHomeResponse from(TeamHomeQuery.Home home) {
-            return new TeamHomeResponse(MyTasksResponse.from(home.myTasks()),
+            return new TeamHomeResponse(MyTasksResponse.from(home.myTasks()), MyTasksResponse.from(home.unassignedTasks()),
                     home.boards().stream().map(HomeBoardResponse::from).toList(),
                     home.activity().stream().map(HomeActivityResponse::from).toList());
         }
