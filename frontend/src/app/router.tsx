@@ -16,6 +16,7 @@ const InvitePage = lazy(() => import('@/features/teams/pages/InvitePage'));
 const BoardPage = lazy(() => import('@/features/boards/pages/BoardPage'));
 const BoardSettingsPage = lazy(() => import('@/features/boards/pages/BoardSettingsPage'));
 const TaskPage = lazy(() => import('@/features/tasks/pages/TaskPage'));
+const ReportsPage = lazy(() => import('@/features/reports/pages/ReportsPage'));
 const AccessTokensPage = lazy(
   () => import('@/features/access-tokens/pages/AccessTokensPage'),
 );
@@ -69,6 +70,7 @@ export function AppRoutes({ showDevLogin }: AppRoutesProps) {
               <Route path="/teams/new" element={<CreateTeamPage />} />
               <Route path="/teams/:teamId" element={<TeamOverviewPage />} />
               <Route path="/teams/:teamId/members" element={<TeamMembersPage />} />
+              <Route path="/teams/:teamId/reports" element={<ReportsPage />} />
               <Route path="/teams/:teamId/boards/:boardId" element={<BoardPage />} />
               <Route
                 path="/teams/:teamId/boards/:boardId/tasks/:taskId"

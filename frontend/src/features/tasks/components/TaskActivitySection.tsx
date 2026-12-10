@@ -118,6 +118,7 @@ function MarkdownModeTabs({
 interface TaskActivitySectionProps {
   taskId: string;
   boardId: string;
+  teamId?: string;
   commentCount: number;
   currentUserId?: string;
   myRole?: TeamRole;
@@ -126,6 +127,7 @@ interface TaskActivitySectionProps {
 export function TaskActivitySection({
   taskId,
   boardId,
+  teamId,
   commentCount,
   currentUserId,
   myRole,
@@ -155,9 +157,9 @@ export function TaskActivitySection({
   const commentsQuery = useTaskComments(taskId, activeTab === 'comments');
   const historyQuery = useTaskHistory(taskId, activeTab === 'history');
 
-  const createComment = useCreateComment(boardId, taskId);
+  const createComment = useCreateComment(boardId, taskId, teamId);
   const updateComment = useUpdateComment(taskId);
-  const deleteComment = useDeleteComment(boardId, taskId);
+  const deleteComment = useDeleteComment(boardId, taskId, teamId);
 
   const comments = commentsQuery.data ?? [];
   const historyEntries = historyQuery.data ?? [];

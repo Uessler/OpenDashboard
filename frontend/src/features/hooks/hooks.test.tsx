@@ -43,6 +43,7 @@ const STATUS_TODO = {
   id: '01950000-0000-7000-8000-000000000401',
   name: 'A fazer',
   category: 'TODO' as const,
+  countsAsDelivery: true,
   position: 'a0',
   version: 0,
 };
@@ -51,6 +52,7 @@ const STATUS_DOING = {
   id: '01950000-0000-7000-8000-000000000402',
   name: 'Em andamento',
   category: 'IN_PROGRESS' as const,
+  countsAsDelivery: true,
   position: 'a1',
   version: 0,
 };
@@ -59,6 +61,7 @@ const STATUS_DONE = {
   id: '01950000-0000-7000-8000-000000000403',
   name: 'Concluído',
   category: 'DONE' as const,
+  countsAsDelivery: true,
   position: 'a2',
   version: 0,
 };
@@ -122,6 +125,7 @@ const TASK_DETAIL: Task = {
   description: 'Notificar equipe ao concluir.',
   parent: null,
   creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -413,6 +417,14 @@ describe('Phase 4: notification hooks in create modal and task drawer', () => {
         );
         return new Response(null, { status: 204 });
       }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
+      }
       if (
         pathname.endsWith('/subtasks') ||
         pathname.endsWith('/attachments') ||
@@ -544,6 +556,14 @@ describe('Phase 4: notification hooks in create modal and task drawer', () => {
       if (pathname === `/api/tasks/${TASK_ID}/hooks`) {
         hooksRequested();
         return jsonResponse({ code: 'hook.forbidden', status: 403 }, 403);
+      }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
       }
       if (
         pathname.endsWith('/subtasks') ||

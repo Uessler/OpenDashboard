@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { teamReportsPrefixKey } from '@/features/reports/api/reportsApi';
 import {
   taskAttachmentsQueryKey,
   taskCommentsQueryKey,
   taskHistoryQueryKey,
   taskQueryKey,
   taskSubtasksQueryKey,
+  taskTimeQueryKey,
 } from '@/features/tasks/api/tasksApi';
 import { notifyUnauthorized, resolveSameOriginBaseUrl } from '@/shared/api/client';
 import type { components } from '@/shared/api/schema';
@@ -177,11 +179,13 @@ export function useBoardEvents({
       enqueueInvalidation(boardTasksPrefixKey(boardId!), false);
       if (teamIdRef.current) {
         enqueueInvalidation(teamBoardsQueryKey(teamIdRef.current), false);
+        enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
       }
       const openTaskId = activeTaskIdRef.current;
       if (openTaskId) {
         enqueueInvalidation(taskQueryKey(openTaskId), true);
         enqueueInvalidation(taskSubtasksQueryKey(openTaskId), false);
+        enqueueInvalidation(taskTimeQueryKey(openTaskId), false);
         enqueueInvalidation(taskCommentsQueryKey(openTaskId), false);
         enqueueInvalidation(taskAttachmentsQueryKey(openTaskId), false);
         enqueueInvalidation(taskHistoryQueryKey(openTaskId), false);
@@ -251,6 +255,9 @@ export function useBoardEvents({
     function handleTaskEvent(type: BoardEventType, event: MessageEvent<string>) {
       const data = parseJsonData<TaskEventData>(event.data);
       enqueueInvalidation(boardTasksPrefixKey(boardId!), false);
+      if (teamIdRef.current) {
+        enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+      }
       if (!data) {
         return;
       }
@@ -261,6 +268,9 @@ export function useBoardEvents({
       if (data.parentId) {
         enqueueInvalidation(taskQueryKey(data.parentId), true);
         enqueueInvalidation(taskSubtasksQueryKey(data.parentId), false);
+        if (type === 'task.deleted') {
+          enqueueInvalidation(taskTimeQueryKey(data.parentId), false);
+        }
       }
       if ((type === 'task.created' || type === 'task.deleted') && teamIdRef.current) {
         enqueueInvalidation(teamBoardsQueryKey(teamIdRef.current), false);
@@ -273,6 +283,9 @@ export function useBoardEvents({
     ) {
       const data = parseJsonData<TaskActivityEventData>(event.data);
       enqueueInvalidation(boardTasksPrefixKey(boardId!), false);
+      if (teamIdRef.current) {
+        enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+      }
       if (!data) {
         return;
       }
@@ -285,12 +298,31 @@ export function useBoardEvents({
       }
     }
 
+    function handleTaskTimeChanged(event: MessageEvent<string>) {
+      const data = parseJsonData<TaskEventData>(event.data);
+      if (teamIdRef.current) {
+        enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+      }
+      if (!data) {
+        return;
+      }
+      enqueueInvalidation(taskTimeQueryKey(data.taskId), false);
+      enqueueInvalidation(taskQueryKey(data.taskId), true);
+      enqueueInvalidation(taskHistoryQueryKey(data.taskId), false);
+      if (data.parentId) {
+        enqueueInvalidation(taskTimeQueryKey(data.parentId), false);
+        enqueueInvalidation(taskQueryKey(data.parentId), true);
+        enqueueInvalidation(taskHistoryQueryKey(data.parentId), false);
+      }
+    }
+
     function handleBoardUpdated(event: MessageEvent<string>) {
       const data = parseJsonData<BoardEventData>(event.data);
       const targetBoardId = data?.boardId ?? boardId!;
       enqueueInvalidation(boardQueryKey(targetBoardId), true);
       if (teamIdRef.current) {
         enqueueInvalidation(teamBoardsQueryKey(teamIdRef.current), false);
+        enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
       }
     }
 
@@ -301,6 +333,9 @@ export function useBoardEvents({
       if (teamIdRef.current) {
         void queryClient.invalidateQueries({
           queryKey: teamBoardsQueryKey(teamIdRef.current),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: teamReportsPrefixKey(teamIdRef.current),
         });
       }
       onBoardDeletedRef.current?.();
@@ -348,6 +383,10 @@ export function useBoardEvents({
           'task.attachments_changed',
           event as MessageEvent<string>,
         );
+      });
+
+      source.addEventListener('task.time_changed', (event) => {
+        handleTaskTimeChanged(event as MessageEvent<string>);
       });
 
       source.addEventListener('board.updated', (event) => {

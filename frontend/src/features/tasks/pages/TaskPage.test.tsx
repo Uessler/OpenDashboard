@@ -26,6 +26,7 @@ const STATUS_TODO = {
   id: '01950000-0000-7000-8000-000000000401',
   name: 'A fazer',
   category: 'TODO' as const,
+  countsAsDelivery: true,
   position: 'a0',
   version: 0,
 };
@@ -34,6 +35,7 @@ const STATUS_DOING = {
   id: '01950000-0000-7000-8000-000000000402',
   name: 'Em andamento',
   category: 'IN_PROGRESS' as const,
+  countsAsDelivery: true,
   position: 'a1',
   version: 0,
 };
@@ -42,6 +44,7 @@ const STATUS_DONE = {
   id: '01950000-0000-7000-8000-000000000403',
   name: 'Concluído',
   category: 'DONE' as const,
+  countsAsDelivery: true,
   position: 'a2',
   version: 0,
 };
@@ -111,6 +114,7 @@ const PARENT_TASK: Task = {
   description: 'Descrição da tarefa principal',
   parent: null,
   creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 const SUBTASK_DETAIL: Task = {
@@ -123,6 +127,7 @@ const SUBTASK_DETAIL: Task = {
     title: 'Entregar página cheia',
   },
   creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -242,6 +247,14 @@ function setupCommonMocks(
     }
     if (pathname === `/api/tasks/${PARENT_TASK_ID}/subtasks`) {
       return jsonResponse([SUBTASK_SUMMARY]);
+    }
+    if (pathname.endsWith('/time-entries')) {
+      return jsonResponse({
+        entries: [],
+        ownMinutes: 0,
+        subtaskMinutes: 0,
+        totalMinutes: 0,
+      });
     }
     if (
       pathname.endsWith('/subtasks') ||

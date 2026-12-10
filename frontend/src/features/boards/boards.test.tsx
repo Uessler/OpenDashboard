@@ -39,6 +39,7 @@ const STATUS_TODO = {
   id: '01950000-0000-7000-8000-000000000401',
   name: 'A fazer',
   category: 'TODO' as const,
+  countsAsDelivery: true,
   position: 'a0',
   version: 0,
 };
@@ -47,6 +48,7 @@ const STATUS_DOING = {
   id: '01950000-0000-7000-8000-000000000402',
   name: 'Em andamento',
   category: 'IN_PROGRESS' as const,
+  countsAsDelivery: true,
   position: 'a1',
   version: 0,
 };
@@ -55,6 +57,7 @@ const STATUS_DONE = {
   id: '01950000-0000-7000-8000-000000000403',
   name: 'Concluído',
   category: 'DONE' as const,
+  countsAsDelivery: true,
   position: 'a2',
   version: 0,
 };
@@ -127,6 +130,7 @@ const TASK_1_DETAIL: Task = {
   parent: null,
   description: 'Validar headers xfwd no proxy.',
   creator: { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -319,6 +323,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
           attachmentCount: 0,
           creatorId: OWNER_USER.id,
           creator: { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null },
+          timeSpentMinutes: 0,
           createdAt: '2026-12-03T12:00:00Z',
           updatedAt: '2026-12-03T12:00:00Z',
           version: 0,
@@ -395,6 +400,17 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
       }
       if (pathname === `/api/tasks/${TASK_1_DETAIL.id}` && method === 'GET') {
         return jsonResponse(currentTask);
+      }
+      if (
+        pathname === `/api/tasks/${TASK_1_DETAIL.id}/time-entries` &&
+        method === 'GET'
+      ) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
       }
       if (
         (pathname === `/api/tasks/${TASK_1_DETAIL.id}/subtasks` ||
@@ -591,6 +607,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
           id: '01950000-0000-7000-8000-000000000499',
           name: body.name,
           category: body.category,
+          countsAsDelivery: true,
           position: 'a3',
           version: 0,
         };
@@ -659,7 +676,9 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     await user.type(screen.getByLabelText('Nome do status'), 'Revisão');
     await user.click(screen.getByRole('button', { name: 'Adicionar status' }));
     const renameInput = await screen.findByLabelText('Nome do status Revisão');
-    expect(createdStatusPayloads).toEqual([{ name: 'Revisão', category: 'IN_PROGRESS' }]);
+    expect(createdStatusPayloads).toEqual([
+      { name: 'Revisão', category: 'IN_PROGRESS', countsAsDelivery: true },
+    ]);
     await user.clear(renameInput);
     await user.type(renameInput, 'QA{Enter}');
     expect(await screen.findByLabelText('Nome do status QA')).toBeInTheDocument();
@@ -779,6 +798,110 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
       expect(doingToggle).toHaveAttribute('aria-pressed', 'false');
     });
     expect(doingInput.value).toBe('Em revisão local');
+  });
+
+  it('shows countsAsDelivery toggle only on DONE statuses, saves immediately, and opens ConflictDialog on 409', async () => {
+    const user = userEvent.setup();
+    let boardState: Board = {
+      ...BASE_BOARD,
+      statuses: [...BASE_BOARD.statuses],
+    };
+    const patchCalls: Array<{
+      statusId: string;
+      body: {
+        name?: string;
+        category?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+        countsAsDelivery?: boolean;
+        version: number;
+      };
+    }> = [];
+    let failNextWithConflict = false;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, method, request } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(OWNER_USER);
+      if (pathname === '/api/teams') return jsonResponse([TEAM_OWNER]);
+      if (pathname === `/api/teams/${TEAM_ID}`) return jsonResponse(TEAM_OWNER);
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/boards/${BOARD_ID}` && method === 'GET') {
+        return jsonResponse(boardState);
+      }
+      if (pathname.startsWith('/api/statuses/') && method === 'PATCH') {
+        const statusId = pathname.split('/').pop()!;
+        const body = (await request?.json()) as {
+          name?: string;
+          category?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+          countsAsDelivery?: boolean;
+          version: number;
+        };
+        patchCalls.push({ statusId, body });
+        if (failNextWithConflict) {
+          failNextWithConflict = false;
+          return jsonResponse({ code: 'resource.version_conflict', status: 409 }, 409);
+        }
+        const current = boardState.statuses.find((s) => s.id === statusId)!;
+        const nextStatus = {
+          ...current,
+          name: body.name ?? current.name,
+          category: body.category ?? current.category,
+          countsAsDelivery: body.countsAsDelivery ?? current.countsAsDelivery,
+          version: current.version + 1,
+        };
+        boardState = {
+          ...boardState,
+          statuses: boardState.statuses.map((s) => (s.id === statusId ? nextStatus : s)),
+        };
+        return jsonResponse(nextStatus);
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}/settings`]);
+
+    // Help text explains "Conta como entrega"
+    expect(
+      await screen.findByText(
+        /Desmarque 'Conta como entrega' em status como Cancelado\./,
+      ),
+    ).toBeInTheDocument();
+
+    // Non-DONE statuses do NOT show "Conta como entrega"
+    expect(
+      screen.queryByRole('button', { name: 'Conta como entrega: A fazer' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Conta como entrega: Em andamento' }),
+    ).not.toBeInTheDocument();
+
+    // DONE status shows "Conta como entrega" pressed=true
+    const deliveryToggle = screen.getByRole('button', {
+      name: 'Conta como entrega: Concluído',
+    });
+    expect(deliveryToggle).toHaveAttribute('aria-pressed', 'true');
+
+    // Clicking saves immediately with countsAsDelivery: false
+    await user.click(deliveryToggle);
+    await waitFor(() => {
+      expect(patchCalls).toHaveLength(1);
+      expect(patchCalls[0]).toEqual({
+        statusId: STATUS_DONE.id,
+        body: {
+          name: 'Concluído',
+          category: 'DONE',
+          countsAsDelivery: false,
+          version: 0,
+        },
+      });
+      expect(deliveryToggle).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    // 409 on toggle opens ConflictDialog with attempted value
+    failNextWithConflict = true;
+    await user.click(deliveryToggle);
+    expect(
+      await screen.findByText('Outra pessoa salvou antes de você'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Concluído: Conta como entrega')).toBeInTheDocument();
   });
 
   it('collapses and expands kanban columns, preserves composer draft, manages focus, and persists per board', async () => {

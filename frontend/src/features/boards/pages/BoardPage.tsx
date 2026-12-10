@@ -59,7 +59,7 @@ export function BoardPage() {
   } = useBoardTasks(board?.id, filters);
 
   const createTask = useCreateTask(resolvedBoardId, resolvedTeamId);
-  const moveTask = useMoveTask(resolvedBoardId, statusIds);
+  const moveTask = useMoveTask(resolvedBoardId, statusIds, resolvedTeamId);
 
   const handleBoardDeleted = useCallback(() => {
     void navigate(resolvedTeamId ? `/teams/${resolvedTeamId}` : '/', {

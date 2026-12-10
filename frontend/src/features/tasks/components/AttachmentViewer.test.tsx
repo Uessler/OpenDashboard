@@ -47,6 +47,7 @@ const STATUS_TODO = {
   id: '01950000-0000-7000-8000-000000000401',
   name: 'A fazer',
   category: 'TODO' as const,
+  countsAsDelivery: true,
   position: 'a0',
   version: 0,
 };
@@ -91,6 +92,7 @@ const TASK_DETAIL: Task = {
   description: null,
   parent: null,
   creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 const ATT_IMAGE: Attachment = {
@@ -224,6 +226,14 @@ function setupMocks(
     if (pathname === `/api/tasks/${TASK_ID}`) return jsonResponse(TASK_DETAIL);
     if (pathname === `/api/tasks/${TASK_ID}/attachments`) {
       return jsonResponse(attachments);
+    }
+    if (pathname.endsWith('/time-entries')) {
+      return jsonResponse({
+        entries: [],
+        ownMinutes: 0,
+        subtaskMinutes: 0,
+        totalMinutes: 0,
+      });
     }
     if (
       pathname.endsWith('/subtasks') ||

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { teamReportsPrefixKey } from '@/features/reports/api/reportsApi';
 import { apiClient } from '@/shared/api/client';
 import { ApiError, isApiProblem } from '@/shared/api/problemDetail';
 import type { components } from '@/shared/api/schema';
@@ -88,7 +89,10 @@ export function useCreateBoard(teamId: string) {
     },
     onSuccess: async (board) => {
       queryClient.setQueryData(boardQueryKey(board.id), board);
-      await queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
+        queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+      ]);
     },
   });
 }
@@ -115,7 +119,10 @@ export function useUpdateBoard(teamId: string) {
     },
     onSuccess: async (board) => {
       queryClient.setQueryData(boardQueryKey(board.id), board);
-      await queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
+        queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+      ]);
     },
   });
 }
@@ -140,6 +147,9 @@ export function useDeleteBoard(teamId: string) {
         queryKey: teamBoardsQueryKey(teamId),
         exact: true,
       });
+      void queryClient.invalidateQueries({
+        queryKey: teamReportsPrefixKey(teamId),
+      });
       setTimeout(() => {
         queryClient.removeQueries({ queryKey: boardQueryKey(boardId), type: 'inactive' });
       }, 0);
@@ -147,7 +157,7 @@ export function useDeleteBoard(teamId: string) {
   });
 }
 
-export function useCreateStatus(boardId: string) {
+export function useCreateStatus(boardId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -165,15 +175,23 @@ export function useCreateStatus(boardId: string) {
       return data;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: boardQueryKey(boardId),
-        exact: true,
-      });
+      const invalidations: Promise<unknown>[] = [
+        queryClient.invalidateQueries({
+          queryKey: boardQueryKey(boardId),
+          exact: true,
+        }),
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }
 
-export function useUpdateStatus(boardId: string) {
+export function useUpdateStatus(boardId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -197,15 +215,23 @@ export function useUpdateStatus(boardId: string) {
       return data;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: boardQueryKey(boardId),
-        exact: true,
-      });
+      const invalidations: Promise<unknown>[] = [
+        queryClient.invalidateQueries({
+          queryKey: boardQueryKey(boardId),
+          exact: true,
+        }),
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }
 
-export function useReorderStatuses(boardId: string) {
+export function useReorderStatuses(boardId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -252,15 +278,21 @@ export function useReorderStatuses(boardId: string) {
       );
     },
     onSettled: async () => {
-      await Promise.all([
+      const invalidations: Promise<unknown>[] = [
         queryClient.invalidateQueries({ queryKey: boardQueryKey(boardId), exact: true }),
         queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) }),
-      ]);
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }
 
-export function useDeleteStatus(boardId: string) {
+export function useDeleteStatus(boardId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -273,10 +305,18 @@ export function useDeleteStatus(boardId: string) {
       }
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: boardQueryKey(boardId),
-        exact: true,
-      });
+      const invalidations: Promise<unknown>[] = [
+        queryClient.invalidateQueries({
+          queryKey: boardQueryKey(boardId),
+          exact: true,
+        }),
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }

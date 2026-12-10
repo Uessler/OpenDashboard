@@ -9,6 +9,7 @@ import { TaskHooksSection } from '@/features/hooks/components/TaskHooksSection';
 import type { Member, TeamRole } from '@/features/teams/api/teamsApi';
 import { ConfirmActionDialog } from '@/features/teams/components/ConfirmActionDialog';
 import { isVersionConflictError, translateApiError } from '@/shared/api/problemDetail';
+import { formatDuration } from '@/shared/lib/duration';
 import { formatShortDate } from '@/shared/lib/formatDate';
 import { getInitials } from '@/shared/lib/initials';
 import { cn } from '@/shared/lib/utils';
@@ -38,6 +39,7 @@ import {
 import { TaskActivitySection } from './TaskActivitySection';
 import { TaskAttachmentsSection } from './TaskAttachmentsSection';
 import { TaskSubtasksSection } from './TaskSubtasksSection';
+import { TaskTimeSection } from './TaskTimeSection';
 
 const UNASSIGNED_SENTINEL = '__unassigned__';
 const MAX_TITLE_LENGTH = 200;
@@ -111,8 +113,8 @@ export function TaskEditorBody({
   );
 
   const statusIds = statuses.map((s) => s.id);
-  const updateTask = useUpdateTask(boardId, task.id);
-  const moveTask = useMoveTask(boardId, statusIds);
+  const updateTask = useUpdateTask(boardId, task.id, teamId);
+  const moveTask = useMoveTask(boardId, statusIds, teamId);
   const deleteTask = useDeleteTask(boardId, teamId);
 
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
@@ -346,7 +348,9 @@ export function TaskEditorBody({
       </div>
 
       <div className="space-y-1.5">
-        <FormLabel>{t('tasks.fields.assignee')}</FormLabel>
+        <div className="flex min-h-5 items-center justify-between gap-2">
+          <FormLabel>{t('tasks.fields.assignee')}</FormLabel>
+        </div>
         <Select
           value={task.assignee?.id ?? UNASSIGNED_SENTINEL}
           onValueChange={(value) => {
@@ -381,7 +385,7 @@ export function TaskEditorBody({
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
+        <div className="flex min-h-5 items-center justify-between gap-2">
           <FormLabel htmlFor={dueDateId}>{t('tasks.fields.dueDate')}</FormLabel>
           {overdue && (
             <Badge className="border-red-200 bg-red-50 text-[10px] text-red-800">
@@ -657,6 +661,25 @@ export function TaskEditorBody({
     </div>
   );
 
+  const baseDeleteDescription =
+    task.subtaskCount > 0
+      ? t('tasks.drawer.deleteWithSubtasksDescription', {
+          number: task.number,
+          title: task.title,
+          count: task.subtaskCount,
+        })
+      : t('tasks.drawer.deleteDialogDescription', {
+          number: task.number,
+          title: task.title,
+        });
+
+  const deleteDescription =
+    (task.timeSpentMinutes ?? 0) > 0
+      ? `${baseDeleteDescription} ${t('tasks.drawer.deleteTimeWarning', {
+          duration: formatDuration(task.timeSpentMinutes),
+        })}`
+      : baseDeleteDescription;
+
   const confirmDeleteDialog = (
     <ConfirmActionDialog
       open={deleteDialogOpen}
@@ -665,18 +688,7 @@ export function TaskEditorBody({
         if (!open) setDeleteError(null);
       }}
       title={t('tasks.drawer.deleteDialogTitle')}
-      description={
-        task.subtaskCount > 0
-          ? t('tasks.drawer.deleteWithSubtasksDescription', {
-              number: task.number,
-              title: task.title,
-              count: task.subtaskCount,
-            })
-          : t('tasks.drawer.deleteDialogDescription', {
-              number: task.number,
-              title: task.title,
-            })
-      }
+      description={deleteDescription}
       confirmLabel={t('tasks.drawer.deleteConfirm')}
       isPending={deleteTask.isPending}
       errorMessage={deleteError}
@@ -728,6 +740,16 @@ export function TaskEditorBody({
 
         <Separator />
 
+        <TaskTimeSection
+          taskId={task.id}
+          parentId={task.parentId}
+          teamId={teamId}
+          currentUserId={currentUserId}
+          myRole={myRole}
+        />
+
+        <Separator />
+
         <TaskAttachmentsSection
           taskId={task.id}
           boardId={boardId}
@@ -740,6 +762,7 @@ export function TaskEditorBody({
         <TaskActivitySection
           taskId={task.id}
           boardId={boardId}
+          teamId={teamId}
           commentCount={task.commentCount}
           currentUserId={currentUserId}
           myRole={myRole}
@@ -872,6 +895,17 @@ export function TaskEditorBody({
           </>
         )}
 
+        {/* Time spent */}
+        <TaskTimeSection
+          taskId={task.id}
+          parentId={task.parentId}
+          teamId={teamId}
+          currentUserId={currentUserId}
+          myRole={myRole}
+        />
+
+        <Separator />
+
         {/* Attachments */}
         <TaskAttachmentsSection
           taskId={task.id}
@@ -899,6 +933,7 @@ export function TaskEditorBody({
         <TaskActivitySection
           taskId={task.id}
           boardId={boardId}
+          teamId={teamId}
           commentCount={task.commentCount}
           currentUserId={currentUserId}
           myRole={myRole}

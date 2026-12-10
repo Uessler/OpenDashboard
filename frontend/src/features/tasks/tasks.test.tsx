@@ -39,6 +39,7 @@ const STATUS_TODO = {
   id: '01950000-0000-7000-8000-000000000401',
   name: 'A fazer',
   category: 'TODO' as const,
+  countsAsDelivery: true,
   position: 'a0',
   version: 0,
 };
@@ -47,6 +48,7 @@ const STATUS_DOING = {
   id: '01950000-0000-7000-8000-000000000402',
   name: 'Em andamento',
   category: 'IN_PROGRESS' as const,
+  countsAsDelivery: true,
   position: 'a1',
   version: 0,
 };
@@ -55,6 +57,7 @@ const STATUS_DONE = {
   id: '01950000-0000-7000-8000-000000000403',
   name: 'Concluído',
   category: 'DONE' as const,
+  countsAsDelivery: true,
   position: 'a2',
   version: 0,
 };
@@ -147,6 +150,7 @@ const PARENT_DETAIL: Task = {
   description: 'Implementar subtarefas, anexos, comentários e histórico.',
   parent: null,
   creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 const SUBTASK_1_DETAIL: Task = {
@@ -155,6 +159,7 @@ const SUBTASK_1_DETAIL: Task = {
   description: null,
   parent: { id: PARENT_TASK_ID, number: 10, title: 'Entregar Fase 3' },
   creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -322,6 +327,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
           attachmentCount: 0,
           creatorId: USER_ANA.id,
           creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+          timeSpentMinutes: 0,
           createdAt: '2026-12-04T12:00:00Z',
           updatedAt: '2026-12-04T12:00:00Z',
           version: 0,
@@ -352,6 +358,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
           description: null,
           parent: { id: PARENT_TASK_ID, number: 10, title: 'Entregar Fase 3' },
           creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+        });
+      }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
         });
       }
       if (
@@ -464,6 +478,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       if (pathname === `/api/tasks/${PARENT_TASK_ID}/subtasks`) {
         return jsonResponse([SUBTASK_1_SUMMARY]);
       }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
+      }
       if (
         pathname.endsWith('/attachments') ||
         pathname.endsWith('/comments') ||
@@ -548,6 +570,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
           creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
         });
       }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
+      }
       if (
         pathname.endsWith('/attachments') ||
         pathname.endsWith('/comments') ||
@@ -614,6 +644,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       if (pathname === `/api/tasks/${PARENT_TASK_ID}`) return jsonResponse(PARENT_DETAIL);
       if (pathname === `/api/tasks/${PARENT_TASK_ID}/subtasks`) {
         return jsonResponse([SUBTASK_2_SUMMARY]);
+      }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
       }
       if (
         pathname.endsWith('/attachments') ||
@@ -702,6 +740,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       ) {
         attachments = [];
         return new Response(null, { status: 204 });
+      }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
       }
       if (
         pathname.endsWith('/subtasks') ||
@@ -865,6 +911,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       if (pathname === `/api/tasks/${PARENT_TASK_ID}/history` && method === 'GET') {
         return jsonResponse(history);
       }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
+      }
       if (
         pathname.endsWith('/subtasks') ||
         pathname.endsWith('/attachments') ||
@@ -993,6 +1047,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
         );
         return jsonResponse({ code: 'comment.version_conflict', status: 409 }, 409);
       }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
+      }
       if (
         pathname.endsWith('/subtasks') ||
         pathname.endsWith('/hooks') ||
@@ -1101,6 +1163,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
       }
       if (pathname === `/api/tasks/${PARENT_TASK_ID}/comments` && method === 'GET') {
         return jsonResponse([commentWithMarkdown]);
+      }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
       }
       if (
         pathname.endsWith('/attachments') ||

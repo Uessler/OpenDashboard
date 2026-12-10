@@ -122,6 +122,7 @@ function SortableStatusRow({
   onMoveDown,
   onSaveName,
   onToggleDone,
+  onToggleCountsAsDelivery,
   onDelete,
 }: {
   status: Status;
@@ -132,6 +133,7 @@ function SortableStatusRow({
   onMoveDown: () => void;
   onSaveName: (name: string) => void;
   onToggleDone: () => void;
+  onToggleCountsAsDelivery: () => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -141,6 +143,7 @@ function SortableStatusRow({
     useSortable({ id: status.id });
 
   const isDone = status.category === 'DONE';
+  const countsAsDelivery = status.countsAsDelivery;
   const isDirty = name.trim() !== status.name;
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -164,7 +167,7 @@ function SortableStatusRow({
         isDragging && 'border-primary/50 bg-accent/30 z-10',
       )}
     >
-      <div className="flex flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <button
           type="button"
           className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring cursor-grab rounded p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing"
@@ -180,12 +183,12 @@ function SortableStatusRow({
           onChange={(event) => setName(event.target.value)}
           maxLength={60}
           aria-label={t('boards.settings.statuses.renameLabel', { name: status.name })}
-          className="h-9 flex-1"
+          className="h-9 min-w-0 flex-1"
           disabled={isSaving}
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
         <Button
           type="button"
           variant="ghost"
@@ -204,12 +207,39 @@ function SortableStatusRow({
           )}
         >
           {isDone ? (
-            <SquareCheck className="h-4 w-4" aria-hidden="true" />
+            <SquareCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
           ) : (
-            <Square className="h-4 w-4" aria-hidden="true" />
+            <Square className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
           <span>{t('boards.settings.statuses.doneToggle')}</span>
         </Button>
+
+        {isDone && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={countsAsDelivery}
+            aria-label={t('boards.settings.statuses.countsAsDeliveryAriaLabel', {
+              name: status.name,
+            })}
+            disabled={isSaving}
+            onClick={onToggleCountsAsDelivery}
+            className={cn(
+              'gap-1.5 px-2 text-xs',
+              countsAsDelivery
+                ? 'text-emerald-700 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {countsAsDelivery ? (
+              <SquareCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Square className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{t('boards.settings.statuses.countsAsDeliveryToggle')}</span>
+          </Button>
+        )}
 
         <Button
           type="button"
@@ -525,10 +555,10 @@ export function BoardSettingsPage() {
   const resolvedBoardId = board?.id ?? boardId ?? '';
   const resolvedTeamId = teamId ?? board?.teamId ?? '';
 
-  const createStatus = useCreateStatus(resolvedBoardId);
-  const updateStatus = useUpdateStatus(resolvedBoardId);
-  const reorderStatuses = useReorderStatuses(resolvedBoardId);
-  const deleteStatus = useDeleteStatus(resolvedBoardId);
+  const createStatus = useCreateStatus(resolvedBoardId, resolvedTeamId);
+  const updateStatus = useUpdateStatus(resolvedBoardId, resolvedTeamId);
+  const reorderStatuses = useReorderStatuses(resolvedBoardId, resolvedTeamId);
+  const deleteStatus = useDeleteStatus(resolvedBoardId, resolvedTeamId);
 
   const createLabel = useCreateLabel(resolvedBoardId);
   const updateLabel = useUpdateLabel(resolvedBoardId);
@@ -687,7 +717,7 @@ export function BoardSettingsPage() {
     }
     setStatusError(null);
     createStatus.mutate(
-      { name: trimmed, category: 'IN_PROGRESS' },
+      { name: trimmed, category: 'IN_PROGRESS', countsAsDelivery: true },
       {
         onSuccess: () => {
           setNewStatusName('');
@@ -854,6 +884,37 @@ export function BoardSettingsPage() {
                           body: {
                             name: status.name,
                             category: nextCategory,
+                            version: status.version,
+                          },
+                        },
+                        {
+                          onError: (err) => {
+                            const translated = translateApiError(err, t);
+                            if (isVersionConflictError(err)) {
+                              setStatusConflict({
+                                attemptedValue,
+                                message: translated.message,
+                              });
+                            } else {
+                              setStatusError(translated.message);
+                            }
+                          },
+                        },
+                      );
+                    }}
+                    onToggleCountsAsDelivery={() => {
+                      setStatusError(null);
+                      const nextCountsAsDelivery = !status.countsAsDelivery;
+                      const attemptedValue = nextCountsAsDelivery
+                        ? t('conflict.statusCountsAsDelivery', { name: status.name })
+                        : t('conflict.statusNotCountsAsDelivery', { name: status.name });
+                      updateStatus.mutate(
+                        {
+                          statusId: status.id,
+                          body: {
+                            name: status.name,
+                            category: status.category,
+                            countsAsDelivery: nextCountsAsDelivery,
                             version: status.version,
                           },
                         },

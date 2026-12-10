@@ -87,6 +87,7 @@ const STATUSES: Status[] = [
     id: '01950000-0000-7000-8000-000000000401',
     name: 'A fazer',
     category: 'TODO',
+    countsAsDelivery: true,
     position: 'a0',
     version: 0,
   },

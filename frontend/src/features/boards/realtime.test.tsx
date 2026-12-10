@@ -87,6 +87,7 @@ const STATUS_TODO = {
   id: '01950000-0000-7000-8000-000000000401',
   name: 'A fazer',
   category: 'TODO' as const,
+  countsAsDelivery: true,
   position: 'a0',
   version: 1,
 };
@@ -95,6 +96,7 @@ const STATUS_DONE = {
   id: '01950000-0000-7000-8000-000000000403',
   name: 'Concluído',
   category: 'DONE' as const,
+  countsAsDelivery: true,
   position: 'a1',
   version: 0,
 };
@@ -139,6 +141,7 @@ const BASE_TASK_DETAIL: Task = {
   description: null,
   parent: null,
   creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+  timeSpentMinutes: 0,
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -494,6 +497,14 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
         expect(body.version).toBe(1);
         return jsonResponse({ code: 'task.version_conflict', status: 409 }, 409);
       }
+      if (pathname.endsWith('/time-entries')) {
+        return jsonResponse({
+          entries: [],
+          ownMinutes: 0,
+          subtaskMinutes: 0,
+          totalMinutes: 0,
+        });
+      }
       if (
         pathname.endsWith('/subtasks') ||
         pathname.endsWith('/attachments') ||
@@ -728,5 +739,92 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText('Copiado!')).not.toBeInTheDocument();
+  });
+
+  it('invalidates parent task time and team reports when task.deleted arrives with parentId', async () => {
+    const queryClient = createAppQueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const PARENT_ID = '01950000-0000-7000-8000-000000000600';
+    const SUBTASK_ID = '01950000-0000-7000-8000-000000000699';
+
+    function Harness() {
+      useBoardEvents({
+        boardId: BOARD_ID,
+        teamId: TEAM_ID,
+        activeTaskId: PARENT_ID,
+        batchDelayMs: 10,
+      });
+      return null;
+    }
+
+    render(
+      <AppProviders queryClient={queryClient}>
+        <Harness />
+      </AppProviders>,
+    );
+
+    const source = FakeEventSource.instances[0]!;
+    act(() => {
+      source.emit('ready');
+      source.emit('task.deleted', {
+        taskId: SUBTASK_ID,
+        parentId: PARENT_ID,
+        actorId: USER_BRUNO.id,
+      });
+    });
+
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ queryKey: ['tasks', PARENT_ID, 'time-entries'] }),
+      );
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ queryKey: ['teams', TEAM_ID, 'reports'] }),
+      );
+    });
+  });
+
+  it('invalidates team reports in batch on task, comment, attachment, and board.updated events', async () => {
+    const queryClient = createAppQueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    function Harness() {
+      useBoardEvents({
+        boardId: BOARD_ID,
+        teamId: TEAM_ID,
+        batchDelayMs: 10,
+      });
+      return null;
+    }
+
+    render(
+      <AppProviders queryClient={queryClient}>
+        <Harness />
+      </AppProviders>,
+    );
+
+    const source = FakeEventSource.instances[0]!;
+    act(() => {
+      source.emit('ready');
+    });
+
+    const cases: Array<[string, unknown]> = [
+      ['task.created', { taskId: TASK_ID, parentId: null, actorId: USER_BRUNO.id }],
+      ['task.moved', { taskId: TASK_ID, parentId: null, actorId: USER_BRUNO.id }],
+      ['task.comments_changed', { taskId: TASK_ID, actorId: USER_BRUNO.id }],
+      ['task.attachments_changed', { taskId: TASK_ID, actorId: USER_BRUNO.id }],
+      ['board.updated', { boardId: BOARD_ID, actorId: USER_BRUNO.id }],
+    ];
+
+    for (const [eventType, payload] of cases) {
+      invalidateSpy.mockClear();
+      act(() => {
+        source.emit(eventType, payload);
+      });
+      await waitFor(() => {
+        expect(invalidateSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ queryKey: ['teams', TEAM_ID, 'reports'] }),
+        );
+      });
+    }
   });
 });

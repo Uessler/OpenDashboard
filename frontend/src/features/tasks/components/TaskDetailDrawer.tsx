@@ -79,7 +79,18 @@ export function TaskDetailDrawer({
           }
         }}
       >
-        <SheetContent closeLabel={t('common.close')}>
+        <SheetContent
+          closeLabel={t('common.close')}
+          onEscapeKeyDown={(event) => {
+            // Radix listens on the document, before React: an inline edit handles Escape by itself.
+            if (
+              event.target instanceof Element &&
+              event.target.closest('[data-inline-edit]')
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
           <SheetHeader>
             {task?.parent && (
               <button

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Home, Menu, PanelLeft, Users, X } from 'lucide-react';
+import { ChartColumn, Home, Menu, PanelLeft, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router';
 import { useCurrentUser } from '@/features/auth/api/authApi';
@@ -108,6 +108,22 @@ function SidebarContent({ activeTeamId, onNavigate }: SidebarContentProps) {
                 <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{t('nav.members')}</span>
               </NavLink>
+
+              <NavLink
+                to={`/teams/${activeTeamId}/reports`}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  cn(
+                    'focus-visible:ring-ring flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                    isActive
+                      ? 'bg-accent text-accent-foreground'
+                      : 'text-sidebar-foreground hover:bg-muted',
+                  )
+                }
+              >
+                <ChartColumn className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('nav.reports')}</span>
+              </NavLink>
             </div>
 
             <SidebarBoardsSection teamId={activeTeamId} onNavigate={onNavigate} />
@@ -173,6 +189,7 @@ export function AppShell() {
   }, [mobileNavOpen, toggleSidebar]);
 
   const isTaskPage = Boolean(boardId && taskId);
+  const isReportsPage = location.pathname.endsWith('/reports');
   const isWideBoardWorkspace =
     Boolean(boardId) && !location.pathname.endsWith('/settings');
 
@@ -318,7 +335,7 @@ export function AppShell() {
           <div
             className={cn(
               'mx-auto w-full min-w-0',
-              isTaskPage
+              isTaskPage || isReportsPage
                 ? 'max-w-[80rem]'
                 : isWideBoardWorkspace
                   ? 'max-w-[96rem]'

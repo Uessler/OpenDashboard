@@ -24,6 +24,7 @@
     "home": "Home",
     "teams": "Teams",
     "members": "Members",
+    "reports": "Reports",
     "boards": "Boards",
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
@@ -313,12 +314,14 @@
       },
       "statuses": {
         "title": "Statuses",
-        "description": "Create as many columns as you want and drag to reorder them. Mark columns where work has ended as Finished, such as Done or Canceled: they count toward subtask progress and are not shown as overdue. A status can only be deleted when empty.",
+        "description": "Create as many columns as you want and drag to reorder them. Mark columns where work has ended as Finished, such as Done or Canceled: they count toward subtask progress and are not shown as overdue. Uncheck 'Counts as delivery' on statuses like Canceled. A status can only be deleted when empty.",
         "namePlaceholder": "New status name",
         "nameLabel": "Status name",
         "addButton": "Add status",
         "doneToggle": "Finished",
         "doneToggleAriaLabel": "Finished: {{name}}",
+        "countsAsDeliveryToggle": "Counts as delivery",
+        "countsAsDeliveryAriaLabel": "Counts as delivery: {{name}}",
         "dragHandle": "Reorder status {{name}}",
         "moveUp": "Move {{name}} up",
         "moveDown": "Move {{name}} down",
@@ -432,6 +435,7 @@
       "deleteDialogDescription": "Are you sure you want to delete #{{number}} {{title}}? This action cannot be undone.",
       "deleteWithSubtasksDescription_one": "Are you sure you want to delete #{{number}} {{title}}? Its {{count}} subtask will also be deleted. This action cannot be undone.",
       "deleteWithSubtasksDescription_other": "Are you sure you want to delete #{{number}} {{title}}? All {{count}} subtasks will also be deleted. This action cannot be undone.",
+      "deleteTimeWarning": "The time logged on it ({{duration}}) will also be deleted.",
       "deleteConfirm": "Delete task",
       "overdue": "Overdue",
       "parentLinkLabel": "Back to parent task #{{number}} {{title}}"
@@ -470,6 +474,39 @@
       "toggleTodoLabel": "Reopen subtask #{{number}} {{title}}",
       "noDoneStatusHint": "Mark a status as Finished in board settings to complete subtasks.",
       "noTodoStatusHint": "Add an unfinished status in board settings to reopen subtasks."
+    },
+    "time": {
+      "title": "Time spent",
+      "breakdown": "{{own}} on this task + {{subtasks}} on subtasks",
+      "durationLabel": "Duration",
+      "durationPlaceholder": "1h 30m",
+      "parsedPreview": "= {{duration}}",
+      "dateLabel": "Date",
+      "noteLabel": "Note",
+      "notePlaceholder": "Note (optional)",
+      "quickAddGroupLabel": "Duration shortcuts",
+      "quickAddSuffix": ", add",
+      "submit": "Log time",
+      "submitting": "Logging...",
+      "empty": "No time logged yet.",
+      "showAll": "Show all ({{count}})",
+      "editLabel": "Edit {{duration}} entry on {{date}}",
+      "deleteLabel": "Delete {{duration}} entry on {{date}}",
+      "deleteOtherLabel": "Delete {{duration}} entry by {{user}} on {{date}}",
+      "deleteDialogTitle": "Delete time entry",
+      "deleteDialogDescription": "Are you sure you want to delete the {{duration}} entry on {{date}}? This action cannot be undone.",
+      "deleteOtherDialogDescription": "Are you sure you want to delete the {{duration}} entry by {{user}} on {{date}}? This action cannot be undone.",
+      "deleteConfirm": "Delete entry",
+      "entryRemovedWhileEditing": "This time entry was removed by someone else.",
+      "conflictAttempted": "{{duration}} on {{date}}",
+      "conflictAttemptedWithNote": "{{duration}} on {{date}} — {{note}}",
+      "validation": {
+        "required": "Enter a duration.",
+        "missingUnit": "Specify h or m: 1h 30m or 90m.",
+        "invalidFormat": "Invalid format. Use something like 1h 30m, 90m, or 1:30.",
+        "outOfRange": "Enter a duration between 1m and 24h.",
+        "dateRequired": "Select a date."
+      }
     },
     "attachments": {
       "title": "Attachments",
@@ -550,7 +587,183 @@
       "labelsUpdated": "{{actor}} updated labels",
       "attachmentAdded": "{{actor}} attached {{fileName}}",
       "attachmentRemoved": "{{actor}} removed attachment {{fileName}}",
+      "timeLogged": "{{actor}} logged {{duration}} on {{date}}",
+      "timeChangedDuration": "{{actor}} changed a time entry from {{oldDuration}} to {{newDuration}}",
+      "timeChangedDate": "{{actor}} changed a time entry date from {{oldDate}} to {{newDate}}",
+      "timeChangedDurationAndDate": "{{actor}} changed a time entry from {{oldDuration}} ({{oldDate}}) to {{newDuration}} ({{newDate}})",
+      "timeUpdated": "{{actor}} updated a time entry ({{duration}} on {{date}})",
+      "timeRemovedSelf": "{{actor}} removed {{duration}} ({{date}})",
+      "timeRemovedOther": "{{actor}} removed {{duration}} from {{owner}} ({{date}})",
       "genericChange": "{{actor}} updated the task"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "tabsLabel": "Report tabs",
+    "openBoard": "Open board",
+    "tabs": {
+      "progress": "Progress",
+      "time": "Time spent"
+    },
+    "progress": {
+      "emptyTitle": "No tasks yet",
+      "emptyDescription": "Create tasks on a board to track deliveries, bottlenecks, and team workload.",
+      "emptyPeriodTitle": "Nothing happened in this period",
+      "emptyPeriodDescription": "Try another period or adjust your filters.",
+      "cards": {
+        "delivered": "Delivered in period",
+        "created": "Created in period",
+        "openNow": "Open now",
+        "needsAttention": "Need attention"
+      },
+      "attention": {
+        "title": "Needs attention",
+        "snapshotHint": "Current snapshot",
+        "staleTitle": "Stale",
+        "staleHint": "No updates for {{days}} days or more",
+        "overdueTitle": "Overdue",
+        "unassignedTitle": "Unassigned",
+        "none": "None",
+        "staleReason_one": "stale for {{count}} day",
+        "staleReason_other": "stale for {{count}} days",
+        "overdueReason_one": "overdue by {{count}} day",
+        "overdueReason_other": "overdue by {{count}} days",
+        "showAll": "Show all ({{count}})",
+        "cappedAt100": "Showing the first 100 of {{count}} tasks."
+      },
+      "deliveries": {
+        "titleWeekly": "Deliveries per week",
+        "titleFourWeeks": "Deliveries every 4 weeks",
+        "createdSeries": "Created",
+        "deliveredSeries": "Delivered",
+        "createdCount_zero": "{{count}} created",
+        "createdCount_one": "{{count}} created",
+        "createdCount_other": "{{count}} created",
+        "deliveredCount_zero": "{{count}} delivered",
+        "deliveredCount_one": "{{count}} delivered",
+        "deliveredCount_other": "{{count}} delivered",
+        "queueDeltaGrew_one": "{{count}} more came in than was delivered.",
+        "queueDeltaGrew_other": "{{count}} more came in than were delivered.",
+        "queueDeltaShrank_one": "{{count}} more was delivered than came in.",
+        "queueDeltaShrank_other": "{{count}} more were delivered than came in.",
+        "queueDeltaSame": "as many delivered as came in.",
+        "queueSentence": "{{created}} and {{delivered}}: {{delta}}",
+        "queueZero": "0 created and 0 delivered.",
+        "reopenedCount_one": "{{count}} reopened.",
+        "reopenedCount_other": "{{count}} reopened.",
+        "empty": "No activity in this period.",
+        "tooltip": "{{range}} — Created: {{created}}, delivered: {{delivered}}",
+        "tooltipHint": "Hover, tap, or focus a bar to inspect its values.",
+        "chartAriaLabel": "Chart of tasks created and delivered in the period",
+        "viewAsTable": "View as table",
+        "tableWeek": "Week",
+        "tablePeriod": "Period",
+        "sameMonthRange": "{{month}} {{startDay}}–{{endDay}}",
+        "crossMonthRange": "{{start}}–{{end}}"
+      },
+      "cycle": {
+        "title": "Where work gets stuck",
+        "notEnoughData": "Not enough tasks yet.",
+        "medianLabel": "Half of tasks finish within",
+        "p85Label": "85% of tasks finish within",
+        "basedOn_one": "based on {{count}} task",
+        "basedOn_other": "based on {{count}} tasks",
+        "lowSampleWarning": "Still too few tasks to rely on this number.",
+        "byColumnTitle": "Median time per column",
+        "selectBoardHint": "Choose a board to see the time spent in each column.",
+        "noColumnData": "No column data for this period yet.",
+        "columnTaskCount_one": "{{count}} task",
+        "columnTaskCount_other": "{{count}} tasks"
+      },
+      "duration": {
+        "lessThanFiveMinutes": "less than 5 min",
+        "minutes_one": "{{count}} min",
+        "minutes_other": "{{count}} min",
+        "hours": "{{value}} h",
+        "days_one": "{{value}} day",
+        "days_other": "{{value}} days"
+      },
+      "workload": {
+        "teamTitle": "Team workload",
+        "selfTitle": "Your workload",
+        "memberScopeNotice": "You see your own workload. Other people's workload is visible to the owner and admins.",
+        "empty": "No assigned tasks yet.",
+        "columns": {
+          "person": "Person",
+          "notStarted": "To do",
+          "inProgress": "In progress",
+          "overdue": "Overdue",
+          "stale": "Stale",
+          "delivered": "Delivered in period"
+        }
+      }
+    },
+    "time": {
+      "downloadCsv": "Download spreadsheet",
+      "updating": "Updating report...",
+      "memberScopeNotice": "You see the team total and your own time. Individual breakdowns are visible to the owner and admins.",
+      "emptyTitle": "No time logged in this period",
+      "emptyHowTo": "Time is logged inside each task, in the Time spent section. Open a task and log how long it took.",
+      "emptyAdjustFilters": "Or adjust the filters above.",
+      "byPersonTitle": "By person",
+      "byTaskTitle": "By task",
+      "sortGroupLabel": "Sort tasks by",
+      "totalRowLabel": "Total",
+      "showMore": "Show more",
+      "formerMemberTag": "left the team",
+      "formerMemberOption": "{{name}} (left the team)",
+      "taskCount_one": "{{count}} task",
+      "taskCount_other": "{{count}} tasks",
+      "clearPersonFilter": "Clear person filter",
+      "clearFilters": "Clear filters",
+      "cards": {
+        "teamTotal": "Team total",
+        "teamSelfScope": "Team",
+        "selectedTotal": "Selected total",
+        "you": "You",
+        "tasksWithTime": "Tasks with time"
+      },
+      "filters": {
+        "period": "Period",
+        "person": "Person",
+        "allPeople": "All people",
+        "unknownPerson": "Person outside team",
+        "board": "Board",
+        "allBoards": "All boards",
+        "from": "From",
+        "to": "To"
+      },
+      "periods": {
+        "this_week": "This week",
+        "last_week": "Last week",
+        "this_month": "This month",
+        "last_month": "Last month",
+        "last_30_days": "Last 30 days",
+        "custom": "Custom"
+      },
+      "columns": {
+        "task": "Task",
+        "board": "Board",
+        "person": "Person",
+        "lastWorkedOn": "Last day",
+        "time": "Time"
+      },
+      "csv": {
+        "columns": {
+          "taskNumber": "Task #",
+          "title": "Title",
+          "board": "Board",
+          "person": "Person",
+          "lastWorkedOn": "Last day",
+          "hours": "Hours",
+          "minutes": "Minutes"
+        }
+      },
+      "validation": {
+        "invalidDates": "Select both start and end dates.",
+        "invertedRange": "The start date must be on or before the end date.",
+        "rangeTooLong": "The period can span at most 366 days."
+      }
     }
   },
   "hooks": {
@@ -618,11 +831,13 @@
     "fieldValue": "{{field}}: {{value}}",
     "statusDone": "{{name}}: Finished",
     "statusNotDone": "{{name}}: not finished",
+    "statusCountsAsDelivery": "{{name}}: Counts as delivery",
+    "statusNotCountsAsDelivery": "{{name}}: does not count as delivery",
     "hookToggleValue": "{{summary}} — {{state}}"
   },
   "accessTokens": {
     "title": "Connect an AI",
-    "subtitle": "Create personal tokens to connect AI assistants via MCP. They act on your behalf to read teams, boards, and tasks, and create, edit, or move tasks.",
+    "subtitle": "Create personal tokens to connect AI assistants via MCP. They act on your behalf to read teams, boards, and tasks, create, edit, or move tasks, and log time.",
     "create": {
       "title": "Create new token",
       "description": "Name where this token will be used and choose when it expires.",
@@ -770,6 +985,16 @@
         "recipient_not_member": "All recipients must be active members of this team.",
         "limit_reached": "This task has reached the maximum limit of 10 notifications.",
         "version_conflict": "This notification was updated elsewhere. The list has been reloaded."
+      },
+      "time_entry": {
+        "invalid_date": "The date must be between 2000-01-01 and tomorrow.",
+        "limit_reached": "This task has reached the maximum limit of 1,000 time entries.",
+        "version_conflict": "This time entry was updated by someone else. Reload to see the latest version."
+      },
+      "report": {
+        "invalid_period": "Invalid period. Choose valid dates spanning at most 366 days.",
+        "invalid_timezone": "Invalid time zone.",
+        "forbidden_user": "You can only view your own records in this report."
       }
     },
     "validation": {

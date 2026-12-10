@@ -54,7 +54,7 @@ export function TaskSubtasksSection({
 
   const { data: subtasks, isPending, isError, error, refetch } = useTaskSubtasks(taskId);
   const createTask = useCreateTask(boardId, teamId);
-  const moveTask = useMoveTask(boardId, statusIds);
+  const moveTask = useMoveTask(boardId, statusIds, teamId);
 
   const list = subtasks ?? [];
   const total = list.length;

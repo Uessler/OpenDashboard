@@ -19,6 +19,7 @@ interface ConfirmActionDialogProps {
   isPending?: boolean;
   errorMessage?: string | null;
   onConfirm: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 export function ConfirmActionDialog({
@@ -31,12 +32,13 @@ export function ConfirmActionDialog({
   isPending = false,
   errorMessage = null,
   onConfirm,
+  onCloseAutoFocus,
 }: ConfirmActionDialogProps) {
   const { t } = useTranslation();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={t('common.close')}>
+      <DialogContent closeLabel={t('common.close')} onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

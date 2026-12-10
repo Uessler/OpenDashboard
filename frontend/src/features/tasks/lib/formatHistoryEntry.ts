@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { Label } from '@/features/boards/api/boardsApi';
 import { formatLocalDate } from '@/features/boards/lib/dueDate';
+import { formatDuration } from '@/shared/lib/duration';
 import type { HistoryAttachment, HistoryEntry, HistoryReference } from '../api/tasksApi';
 
 type HistoryValue = HistoryEntry['oldValue'];
@@ -31,6 +32,28 @@ function isHistoryAttachment(value: HistoryValue): value is HistoryAttachment {
 
 function isLabelArray(value: HistoryValue): value is Label[] {
   return Array.isArray(value);
+}
+
+interface HistoryTimeEntryPayload {
+  id?: string;
+  userId?: string;
+  userName?: string;
+  minutes: number;
+  workedOn: string;
+}
+
+function isHistoryTimeEntry(value: unknown): value is HistoryTimeEntryPayload {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.minutes === 'number' &&
+    Number.isFinite(record.minutes) &&
+    record.minutes >= 0 &&
+    typeof record.workedOn === 'string' &&
+    record.workedOn.length > 0
+  );
 }
 
 function translatePriority(value: HistoryValue, t: TFunction): string {
@@ -180,6 +203,80 @@ export function formatHistoryEntryMessage(
           fileName: entry.oldValue.fileName,
         });
       }
+      return t('tasks.history.genericChange', { actor });
+    }
+
+    case 'time_entry': {
+      const oldTime = isHistoryTimeEntry(entry.oldValue) ? entry.oldValue : null;
+      const newTime = isHistoryTimeEntry(entry.newValue) ? entry.newValue : null;
+
+      if (!oldTime && newTime) {
+        return t('tasks.history.timeLogged', {
+          actor,
+          duration: formatDuration(newTime.minutes),
+          date: formatLocalDate(newTime.workedOn, language),
+        });
+      }
+
+      if (oldTime && !newTime) {
+        const isOtherOwner =
+          typeof oldTime.userId === 'string' &&
+          oldTime.userId !== entry.actor.id &&
+          typeof oldTime.userName === 'string' &&
+          oldTime.userName.length > 0;
+        if (isOtherOwner) {
+          return t('tasks.history.timeRemovedOther', {
+            actor,
+            duration: formatDuration(oldTime.minutes),
+            owner: oldTime.userName,
+            date: formatLocalDate(oldTime.workedOn, language),
+          });
+        }
+        return t('tasks.history.timeRemovedSelf', {
+          actor,
+          duration: formatDuration(oldTime.minutes),
+          date: formatLocalDate(oldTime.workedOn, language),
+        });
+      }
+
+      if (oldTime && newTime) {
+        const oldDuration = formatDuration(oldTime.minutes);
+        const newDuration = formatDuration(newTime.minutes);
+        const oldDate = formatLocalDate(oldTime.workedOn, language);
+        const newDate = formatLocalDate(newTime.workedOn, language);
+        const minutesChanged = oldTime.minutes !== newTime.minutes;
+        const dateChanged = oldTime.workedOn !== newTime.workedOn;
+
+        if (minutesChanged && dateChanged) {
+          return t('tasks.history.timeChangedDurationAndDate', {
+            actor,
+            oldDuration,
+            oldDate,
+            newDuration,
+            newDate,
+          });
+        }
+        if (minutesChanged) {
+          return t('tasks.history.timeChangedDuration', {
+            actor,
+            oldDuration,
+            newDuration,
+          });
+        }
+        if (dateChanged) {
+          return t('tasks.history.timeChangedDate', {
+            actor,
+            oldDate,
+            newDate,
+          });
+        }
+        return t('tasks.history.timeUpdated', {
+          actor,
+          duration: newDuration,
+          date: newDate,
+        });
+      }
+
       return t('tasks.history.genericChange', { actor });
     }
 

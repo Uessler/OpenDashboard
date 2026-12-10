@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { boardTasksPrefixKey, teamBoardsQueryKey } from '@/features/boards/api/boardsApi';
+import { teamReportsPrefixKey } from '@/features/reports/api/reportsApi';
 import {
   type BoardFilterState,
   serializeBoardFilterKey,
@@ -15,7 +16,7 @@ import {
 } from '@/shared/api/client';
 import { CSRF_HEADER_NAME, ensureCsrfToken } from '@/shared/api/csrf';
 import { ApiError, isApiProblem } from '@/shared/api/problemDetail';
-import type { components } from '@/shared/api/schema';
+import type { components, paths } from '@/shared/api/schema';
 
 export type Task = components['schemas']['Task'];
 export type TaskSummary = components['schemas']['TaskSummary'];
@@ -36,6 +37,13 @@ export type Attachment = components['schemas']['Attachment'];
 export type HistoryEntry = components['schemas']['HistoryEntry'];
 export type HistoryReference = components['schemas']['HistoryReference'];
 export type HistoryAttachment = components['schemas']['HistoryAttachment'];
+
+export type TimeEntry = components['schemas']['TimeEntry'];
+export type TaskTime = components['schemas']['TaskTime'];
+export type TimeEntryCreateRequest =
+  paths['/api/tasks/{taskId}/time-entries']['post']['requestBody']['content']['application/json'];
+export type TimeEntryPatchRequest =
+  paths['/api/time-entries/{timeEntryId}']['patch']['requestBody']['content']['application/json'];
 
 export interface MoveTaskInput extends KanbanMoveDescriptor {
   parentId?: string | null;
@@ -63,6 +71,10 @@ export function taskAttachmentsQueryKey(taskId: string) {
 
 export function taskHistoryQueryKey(taskId: string) {
   return ['tasks', taskId, 'history'] as const;
+}
+
+export function taskTimeQueryKey(taskId: string) {
+  return ['tasks', taskId, 'time-entries'] as const;
 }
 
 export function getAttachmentDownloadUrl(attachmentId: string): string {
@@ -235,6 +247,28 @@ export function useTaskHistory(taskId: string | null | undefined, enabled = true
   });
 }
 
+export function useTaskTime(taskId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: taskId ? taskTimeQueryKey(taskId) : ['tasks', 'none', 'time-entries'],
+    enabled: Boolean(taskId) && enabled,
+    queryFn: async (): Promise<TaskTime> => {
+      if (!taskId) {
+        throw new Error('Task id is required');
+      }
+      const { data, error, response } = await apiClient.GET(
+        '/api/tasks/{taskId}/time-entries',
+        {
+          params: { path: { taskId } },
+        },
+      );
+      if (error || !response.ok || !data) {
+        throw new ApiError(response.status, isApiProblem(error) ? error : undefined);
+      }
+      return data;
+    },
+  });
+}
+
 export function useCreateTask(boardId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
@@ -268,6 +302,7 @@ export function useCreateTask(boardId: string, teamId?: string) {
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -275,7 +310,7 @@ export function useCreateTask(boardId: string, teamId?: string) {
   });
 }
 
-export function useUpdateTask(boardId: string, taskId: string) {
+export function useUpdateTask(boardId: string, taskId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -302,12 +337,21 @@ export function useUpdateTask(boardId: string, taskId: string) {
           }),
         );
       }
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
       await Promise.all(invalidations);
     },
   });
 }
 
-export function useMoveTask(boardId: string, statusIds: readonly string[]) {
+export function useMoveTask(
+  boardId: string,
+  statusIds: readonly string[],
+  teamId?: string,
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -368,6 +412,11 @@ export function useMoveTask(boardId: string, statusIds: readonly string[]) {
           queryClient.invalidateQueries({ queryKey: taskQueryKey(parentId) }),
         );
       }
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
       await Promise.all(invalidations);
     },
   });
@@ -400,11 +449,13 @@ export function useDeleteTask(boardId: string, teamId?: string) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: taskSubtasksQueryKey(parentId) }),
           queryClient.invalidateQueries({ queryKey: taskQueryKey(parentId) }),
+          queryClient.invalidateQueries({ queryKey: taskTimeQueryKey(parentId) }),
         );
       }
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -412,7 +463,7 @@ export function useDeleteTask(boardId: string, teamId?: string) {
   });
 }
 
-export function useCreateComment(boardId: string, taskId: string) {
+export function useCreateComment(boardId: string, taskId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -430,11 +481,17 @@ export function useCreateComment(boardId: string, taskId: string) {
       return data;
     },
     onSuccess: async () => {
-      await Promise.all([
+      const invalidations: Promise<unknown>[] = [
         queryClient.invalidateQueries({ queryKey: taskCommentsQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) }),
-      ]);
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }
@@ -468,7 +525,7 @@ export function useUpdateComment(taskId: string) {
   });
 }
 
-export function useDeleteComment(boardId: string, taskId: string) {
+export function useDeleteComment(boardId: string, taskId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -481,11 +538,17 @@ export function useDeleteComment(boardId: string, taskId: string) {
       }
     },
     onSuccess: async () => {
-      await Promise.all([
+      const invalidations: Promise<unknown>[] = [
         queryClient.invalidateQueries({ queryKey: taskCommentsQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) }),
-      ]);
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }
@@ -563,6 +626,117 @@ export function useDeleteAttachment(boardId: string, taskId: string) {
         queryClient.invalidateQueries({ queryKey: taskQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) }),
       ]);
+    },
+  });
+}
+
+async function invalidateTaskTimeCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  taskId: string,
+  parentId?: string | null,
+  teamId?: string,
+) {
+  const invalidations: Promise<unknown>[] = [
+    queryClient.invalidateQueries({ queryKey: taskTimeQueryKey(taskId) }),
+    queryClient.invalidateQueries({ queryKey: taskQueryKey(taskId) }),
+    queryClient.invalidateQueries({ queryKey: taskHistoryQueryKey(taskId) }),
+  ];
+  if (parentId) {
+    invalidations.push(
+      queryClient.invalidateQueries({ queryKey: taskTimeQueryKey(parentId) }),
+      queryClient.invalidateQueries({ queryKey: taskQueryKey(parentId) }),
+      queryClient.invalidateQueries({ queryKey: taskHistoryQueryKey(parentId) }),
+    );
+  }
+  if (teamId) {
+    invalidations.push(
+      queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+    );
+  }
+  await Promise.all(invalidations);
+}
+
+export function useCreateTimeEntry(
+  taskId: string,
+  parentId?: string | null,
+  teamId?: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (body: TimeEntryCreateRequest): Promise<TimeEntry> => {
+      const { data, error, response } = await apiClient.POST(
+        '/api/tasks/{taskId}/time-entries',
+        {
+          params: { path: { taskId } },
+          body,
+        },
+      );
+      if (error || !response.ok || !data) {
+        throw new ApiError(response.status, isApiProblem(error) ? error : undefined);
+      }
+      return data;
+    },
+    onSuccess: async () => {
+      await invalidateTaskTimeCaches(queryClient, taskId, parentId, teamId);
+    },
+  });
+}
+
+export function useUpdateTimeEntry(
+  taskId: string,
+  parentId?: string | null,
+  teamId?: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      timeEntryId,
+      body,
+    }: {
+      timeEntryId: string;
+      body: TimeEntryPatchRequest;
+    }): Promise<TimeEntry> => {
+      const { data, error, response } = await apiClient.PATCH(
+        '/api/time-entries/{timeEntryId}',
+        {
+          params: { path: { timeEntryId } },
+          body,
+        },
+      );
+      if (error || !response.ok || !data) {
+        throw new ApiError(response.status, isApiProblem(error) ? error : undefined);
+      }
+      return data;
+    },
+    onSuccess: async () => {
+      await invalidateTaskTimeCaches(queryClient, taskId, parentId, teamId);
+    },
+  });
+}
+
+export function useDeleteTimeEntry(
+  taskId: string,
+  parentId?: string | null,
+  teamId?: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (timeEntryId: string): Promise<void> => {
+      const { error, response } = await apiClient.DELETE(
+        '/api/time-entries/{timeEntryId}',
+        {
+          params: { path: { timeEntryId } },
+        },
+      );
+      if (error || !response.ok) {
+        throw new ApiError(response.status, isApiProblem(error) ? error : undefined);
+      }
+    },
+    onSuccess: async () => {
+      await invalidateTaskTimeCaches(queryClient, taskId, parentId, teamId);
     },
   });
 }
