@@ -94,7 +94,7 @@ function countMoves(page: Page): () => number {
 // =====================================================================
 
 test.describe('Início (fase 10)', () => {
-  test('Minhas tarefas: filtros, status de cada uma e as criadas por mim sem responsável', async ({ browser }) => {
+  test('Minhas tarefas: filtros, status de cada uma e a aba das sem responsável', async ({ browser }) => {
     const { owner, member, team, board, todo, doing, done } = await setup(browser, 'filtros');
     const page = owner.page;
     const today = await browserToday(page);
@@ -114,33 +114,43 @@ test.describe('Início (fase 10)', () => {
       ['Atrasadas', ['E2E F vencida']],
       ['Em andamento', ['E2E F andando']],
       ['A fazer', ['E2E F parada']],
-      ['Criadas por mim, sem responsável', ['E2E F solta', 'E2E F solta 2']], // só as minhas e abertas
     ]);
     // O status aparece; o nome do quadro não, porque há um só.
     const row = tasks.getByRole('listitem').filter({ hasText: 'E2E F andando' });
     await expect(row).toContainText('Em andamento');
     await expect(row).not.toContainText(board.name);
 
-    // Filtros: não escondem as sem responsável.
+    // Filtros.
     const filter = (name: string) => tasks.getByRole('button', { name, exact: true });
     await filter('Em andamento 2').click();
     await expect(filter('Em andamento 2')).toHaveAttribute('aria-pressed', 'true');
     expect((await myTaskGroups(tasks)).map(([, titles]) => titles)).toEqual([
       ['E2E F vencida'],
       ['E2E F andando'],
-      ['E2E F solta', 'E2E F solta 2'],
     ]);
-    // Um filtro que esvazia volta para Todas.
+    // Um filtro que esvazia volta para Minhas.
     await filter('Atrasadas 1').click();
     await completeButton(tasks, 'E2E F vencida').click();
-    await expect(filter('Todas 2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(filter('Minhas 2')).toHaveAttribute('aria-pressed', 'true');
     await expect(filter('Atrasadas 1')).toHaveCount(0);
 
-    // Atribuir a mim: sobe para a lista de cima, e o servidor concorda.
+    // Sem responsável: as abertas da equipe, de quem quer que tenha criado. Atribuir a mim passa para Minhas.
+    await filter('Sem responsável 3').click();
+    const loose = tasks.getByRole('list', { name: 'Sem responsável' }).getByRole('listitem');
+    await expect(loose).toHaveCount(3);
+    await expect(loose.filter({ hasText: 'E2E F solta de outro' })).toBeVisible();
+    await expect(completeButton(tasks, 'E2E F andando')).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page, 'Início, sem responsável');
     await tasks.getByRole('button', { name: /^Atribuir a mim #\d+ E2E F solta$/ }).click();
-    await expect(filter('Todas 3')).toBeVisible();
-    expect((await myTaskGroups(tasks)).at(-1)).toEqual(['Criadas por mim, sem responsável', ['E2E F solta 2']]);
-    expect((await homeApi(page, team.id)).unassignedTasks.count).toBe(1);
+    await expect(filter('Minhas 3')).toBeVisible();
+    await expect(loose).toHaveCount(2);
+    expect((await homeApi(page, team.id)).unassignedTasks.count).toBe(2);
+    // A última atribuída some com a aba.
+    for (const title of ['E2E F solta 2', 'E2E F solta de outro']) {
+      await tasks.getByRole('button', { name: new RegExp(`^Atribuir a mim #\\d+ ${title}$`) }).click();
+    }
+    await expect(filter('Minhas 5')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tasks.getByRole('button', { name: /^Sem responsável/ })).toHaveCount(0);
 
     await expectNoSeriousA11yViolations(page, 'Início, minhas tarefas');
     await page.setViewportSize({ width: 360, height: 800 });
@@ -252,7 +262,7 @@ test.describe('Início (fase 10)', () => {
     const raw = await (await page.request.get(`/api/teams/${team.id}/home`)).text();
     expect(raw).not.toContain('segredo do comentário');
     expect(raw).not.toContain('time_entry');
-    expect(raw).not.toContain('137');
+    expect(raw).not.toMatch(/:137\b/); // como valor: solto, aparece por acaso dentro dos ids
 
     // Nova tarefa com um quadro: abre o formulário direto. Depois de salvar, os números mudam sem recarregar.
     const createTask = async (title: string) => {
