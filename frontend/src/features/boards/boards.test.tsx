@@ -173,6 +173,7 @@ function renderApp(initialEntries: string[] = ['/']) {
 
 describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', () => {
   beforeEach(async () => {
+    localStorage.clear();
     await i18n.changeLanguage('pt-BR');
     document.cookie = 'XSRF-TOKEN=test-csrf; path=/';
   });
@@ -525,6 +526,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
             Trigger Move
           </button>
           <KanbanView
+            boardId={BOARD_ID}
             statuses={[STATUS_TODO, STATUS_DOING, STATUS_DONE]}
             tasks={tasks}
             moveError={moveTask.error}
@@ -565,6 +567,10 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
       statuses: [...BASE_BOARD.statuses],
       labels: [...BASE_BOARD.labels],
     };
+    const createdStatusPayloads: Array<{
+      name: string;
+      category: 'TODO' | 'IN_PROGRESS' | 'DONE';
+    }> = [];
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const { pathname, method, request } = getRequestInfo(input, init);
@@ -580,6 +586,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
           name: string;
           category: 'TODO' | 'IN_PROGRESS' | 'DONE';
         };
+        createdStatusPayloads.push(body);
         const created = {
           id: '01950000-0000-7000-8000-000000000499',
           name: body.name,
@@ -644,10 +651,15 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
       await screen.findByRole('heading', { name: 'Configurações do quadro' }),
     ).toBeInTheDocument();
 
-    // Add a new status, rename it via Enter key, and reorder with Move up button
+    // No category selector exists in status creation or rows
+    expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument();
+    expect(screen.queryByText('Categoria')).not.toBeInTheDocument();
+
+    // Add a new status with name only -> sends category IN_PROGRESS
     await user.type(screen.getByLabelText('Nome do status'), 'Revisão');
     await user.click(screen.getByRole('button', { name: 'Adicionar status' }));
     const renameInput = await screen.findByLabelText('Nome do status Revisão');
+    expect(createdStatusPayloads).toEqual([{ name: 'Revisão', category: 'IN_PROGRESS' }]);
     await user.clear(renameInput);
     await user.type(renameInput, 'QA{Enter}');
     expect(await screen.findByLabelText('Nome do status QA')).toBeInTheDocument();
@@ -678,5 +690,239 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     await user.type(screen.getByLabelText('Nome da etiqueta'), 'Frontend');
     await user.click(screen.getByRole('button', { name: 'Adicionar etiqueta' }));
     expect(await screen.findByText('Frontend')).toBeInTheDocument();
+  });
+
+  it('toggles status Done state immediately without losing or saving an unsaved name draft', async () => {
+    const user = userEvent.setup();
+    let boardState: Board = {
+      ...BASE_BOARD,
+      statuses: [...BASE_BOARD.statuses],
+      labels: [...BASE_BOARD.labels],
+    };
+    const patchCalls: Array<{
+      statusId: string;
+      body: {
+        name?: string;
+        category?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+        version: number;
+      };
+    }> = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, method, request } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(OWNER_USER);
+      if (pathname === '/api/teams') return jsonResponse([TEAM_OWNER]);
+      if (pathname === `/api/teams/${TEAM_ID}`) return jsonResponse(TEAM_OWNER);
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/boards/${BOARD_ID}` && method === 'GET') {
+        return jsonResponse(boardState);
+      }
+      if (pathname.startsWith('/api/statuses/') && method === 'PATCH') {
+        const statusId = pathname.split('/').pop()!;
+        const body = (await request?.json()) as {
+          name?: string;
+          category?: 'TODO' | 'IN_PROGRESS' | 'DONE';
+          version: number;
+        };
+        patchCalls.push({ statusId, body });
+        const current = boardState.statuses.find((s) => s.id === statusId)!;
+        const nextStatus = {
+          ...current,
+          name: body.name ?? current.name,
+          category: body.category ?? current.category,
+          version: current.version + 1,
+        };
+        boardState = {
+          ...boardState,
+          statuses: boardState.statuses.map((s) => (s.id === statusId ? nextStatus : s)),
+        };
+        return jsonResponse(nextStatus);
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}/settings`]);
+
+    const doingInput = (await screen.findByLabelText(
+      'Nome do status Em andamento',
+    )) as HTMLInputElement;
+    const doingToggle = screen.getByRole('button', {
+      name: 'Finalizado: Em andamento',
+    });
+    expect(doingToggle).toHaveAttribute('aria-pressed', 'false');
+
+    // Type an unsaved draft in the input, then toggle Done ON
+    await user.clear(doingInput);
+    await user.type(doingInput, 'Em revisão local');
+    await user.click(doingToggle);
+
+    await waitFor(() => {
+      expect(patchCalls).toHaveLength(1);
+      expect(patchCalls[0]).toEqual({
+        statusId: STATUS_DOING.id,
+        body: { name: 'Em andamento', category: 'DONE', version: 0 },
+      });
+      expect(doingToggle).toHaveAttribute('aria-pressed', 'true');
+    });
+    // Unsaved draft stays intact in the input
+    expect(doingInput.value).toBe('Em revisão local');
+
+    // Toggle Done OFF -> sends saved name, IN_PROGRESS, and bumped version 1
+    await user.click(doingToggle);
+
+    await waitFor(() => {
+      expect(patchCalls).toHaveLength(2);
+      expect(patchCalls[1]).toEqual({
+        statusId: STATUS_DOING.id,
+        body: { name: 'Em andamento', category: 'IN_PROGRESS', version: 1 },
+      });
+      expect(doingToggle).toHaveAttribute('aria-pressed', 'false');
+    });
+    expect(doingInput.value).toBe('Em revisão local');
+  });
+
+  it('collapses and expands kanban columns, preserves composer draft, manages focus, and persists per board', async () => {
+    const user = userEvent.setup();
+    const OTHER_BOARD_ID = '01950000-0000-7000-8000-000000000302';
+    const OTHER_BOARD: Board = {
+      ...BASE_BOARD,
+      id: OTHER_BOARD_ID,
+      name: 'Outro quadro',
+    };
+
+    const queryClient = createAppQueryClient();
+    const view = render(
+      <AppProviders queryClient={queryClient}>
+        <MemoryRouter>
+          <KanbanView
+            key={BOARD_ID}
+            boardId={BOARD_ID}
+            statuses={[STATUS_TODO, STATUS_DOING, STATUS_DONE]}
+            tasks={[TASK_1_SUMMARY, TASK_2_SUMMARY]}
+            moveError={null}
+            isCreatingTask={false}
+            onDismissMoveError={() => {}}
+            onSelectTask={() => {}}
+            onMoveTask={() => {}}
+            onQuickCreate={() => {}}
+          />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+
+    const todoColumn = screen.getByRole('region', { name: 'Coluna A fazer' });
+    expect(within(todoColumn).getByText('Configurar proxy reverso')).toBeInTheDocument();
+
+    // Open composer and type a draft before collapsing
+    await user.click(
+      within(todoColumn).getByRole('button', { name: 'Adicionar tarefa' }),
+    );
+    await user.type(
+      within(todoColumn).getByLabelText('Título da nova tarefa em A fazer'),
+      'Rascunho preservado',
+    );
+
+    // Collapse "A fazer" -> hides cards & composer, shows name + count, moves focus to expand button
+    const collapseButton = within(todoColumn).getByRole('button', {
+      name: 'Recolher coluna A fazer',
+    });
+    expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
+    await user.click(collapseButton);
+
+    const collapsedTodoColumn = screen.getByRole('region', { name: 'Coluna A fazer' });
+    expect(
+      within(collapsedTodoColumn).queryByText('Configurar proxy reverso'),
+    ).not.toBeInTheDocument();
+    expect(
+      within(collapsedTodoColumn).queryByRole('button', { name: 'Adicionar tarefa' }),
+    ).not.toBeInTheDocument();
+    expect(within(collapsedTodoColumn).getByText('A fazer')).toBeInTheDocument();
+
+    const expandButton = within(collapsedTodoColumn).getByRole('button', {
+      name: 'Expandir coluna A fazer, 1 tarefa',
+    });
+    expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+    expect(expandButton).toHaveFocus();
+
+    // Persisted in localStorage for this board
+    expect(localStorage.getItem(`opendashboard:collapsed-columns:${BOARD_ID}`)).toBe(
+      JSON.stringify([STATUS_TODO.id]),
+    );
+
+    // Expand again -> restores cards, composer draft, and focuses collapse button
+    await user.click(expandButton);
+    const expandedTodoColumn = screen.getByRole('region', { name: 'Coluna A fazer' });
+    expect(
+      within(expandedTodoColumn).getByText('Configurar proxy reverso'),
+    ).toBeInTheDocument();
+    expect(
+      (
+        within(expandedTodoColumn).getByLabelText(
+          'Título da nova tarefa em A fazer',
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('Rascunho preservado');
+    const restoredCollapseButton = within(expandedTodoColumn).getByRole('button', {
+      name: 'Recolher coluna A fazer',
+    });
+    expect(restoredCollapseButton).toHaveFocus();
+    expect(
+      localStorage.getItem(`opendashboard:collapsed-columns:${BOARD_ID}`),
+    ).toBeNull();
+
+    // Collapse again and remount -> state persists, focus is NOT stolen on initial mount
+    await user.click(restoredCollapseButton);
+    view.unmount();
+
+    const remountView = render(
+      <AppProviders queryClient={createAppQueryClient()}>
+        <MemoryRouter>
+          <KanbanView
+            key={BOARD_ID}
+            boardId={BOARD_ID}
+            statuses={[STATUS_TODO, STATUS_DOING, STATUS_DONE]}
+            tasks={[TASK_1_SUMMARY, TASK_2_SUMMARY]}
+            moveError={null}
+            isCreatingTask={false}
+            onDismissMoveError={() => {}}
+            onSelectTask={() => {}}
+            onMoveTask={() => {}}
+            onQuickCreate={() => {}}
+          />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+
+    const persistedExpandButton = screen.getByRole('button', {
+      name: 'Expandir coluna A fazer, 1 tarefa',
+    });
+    expect(persistedExpandButton).toBeInTheDocument();
+    expect(persistedExpandButton).not.toHaveFocus();
+    expect(screen.queryByText('Configurar proxy reverso')).not.toBeInTheDocument();
+
+    // Rendering a different board is unaffected by BOARD_ID's collapsed state
+    remountView.rerender(
+      <AppProviders queryClient={createAppQueryClient()}>
+        <MemoryRouter>
+          <KanbanView
+            key={OTHER_BOARD.id}
+            boardId={OTHER_BOARD.id}
+            statuses={OTHER_BOARD.statuses}
+            tasks={[TASK_1_SUMMARY, TASK_2_SUMMARY]}
+            moveError={null}
+            isCreatingTask={false}
+            onDismissMoveError={() => {}}
+            onSelectTask={() => {}}
+            onMoveTask={() => {}}
+            onQuickCreate={() => {}}
+          />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+
+    expect(screen.getByText('Configurar proxy reverso')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Recolher coluna A fazer' }),
+    ).toBeInTheDocument();
   });
 });

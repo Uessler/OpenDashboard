@@ -45,8 +45,10 @@ export function TaskSubtasksSection({
     () => statuses.find((s) => s.category === 'DONE'),
     [statuses],
   );
-  const firstTodoStatus = useMemo(
-    () => statuses.find((s) => s.category === 'TODO'),
+  const reopenTargetStatus = useMemo(
+    () =>
+      statuses.find((s) => s.category === 'TODO') ??
+      statuses.find((s) => s.category !== 'DONE'),
     [statuses],
   );
 
@@ -86,7 +88,7 @@ export function TaskSubtasksSection({
   }
 
   function handleToggleSubtask(subtask: TaskSummary, currentlyDone: boolean) {
-    const targetStatus = currentlyDone ? firstTodoStatus : firstDoneStatus;
+    const targetStatus = currentlyDone ? reopenTargetStatus : firstDoneStatus;
     if (!targetStatus) {
       return;
     }
@@ -145,6 +147,12 @@ export function TaskSubtasksSection({
         </p>
       )}
 
+      {!reopenTargetStatus && doneCount > 0 && (
+        <p className="text-muted-foreground text-xs">
+          {t('tasks.subtasks.noTodoStatusHint')}
+        </p>
+      )}
+
       {actionError && (
         <div
           role="alert"
@@ -184,7 +192,7 @@ export function TaskSubtasksSection({
             const status = statusById.get(subtask.statusId);
             const isDone = status?.category === 'DONE';
             const missingTargetHint = isDone
-              ? !firstTodoStatus
+              ? !reopenTargetStatus
                 ? t('tasks.subtasks.noTodoStatusHint')
                 : undefined
               : !firstDoneStatus

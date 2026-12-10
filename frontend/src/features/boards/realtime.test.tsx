@@ -645,7 +645,7 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
     expect(
       within(statusDialog).getByText('Outra pessoa salvou antes de você'),
     ).toBeInTheDocument();
-    expect(within(statusDialog).getByText('Meu status (A fazer)')).toBeInTheDocument();
+    expect(within(statusDialog).getByText('Meu status')).toBeInTheDocument();
 
     await user.click(within(statusDialog).getByRole('button', { name: 'Recarregar' }));
     expect(

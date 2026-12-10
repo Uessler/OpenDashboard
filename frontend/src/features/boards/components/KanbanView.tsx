@@ -1,7 +1,8 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Announcements,
   closestCorners,
+  type CollisionDetection,
   DndContext,
   type DragEndEvent,
   type DragOverEvent,
@@ -9,6 +10,7 @@ import {
   type DragStartEvent,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
   useDroppable,
   useSensor,
   useSensors,
@@ -18,7 +20,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { Filter, Plus, X } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Filter, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/features/tasks/api/tasksApi';
 import { translateApiError } from '@/shared/api/problemDetail';
@@ -27,6 +29,10 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import type { Status, StatusCategory } from '../api/boardsApi';
+import {
+  getCollapsedColumnIds,
+  setCollapsedColumnIds,
+} from '../lib/collapsedColumnsStorage';
 import {
   applyOptimisticTaskMove,
   computeKanbanMove,
@@ -45,8 +51,10 @@ const CATEGORY_DOT_CLASS: Record<StatusCategory, string> = {
 interface KanbanColumnProps {
   status: Status;
   tasks: TaskSummary[];
+  collapsed: boolean;
   dragDisabled: boolean;
   isCreatingTask: boolean;
+  onToggleCollapsed: () => void;
   onSelectTask: (taskId: string) => void;
   onQuickCreate: (statusId: string, title: string, onSuccess: () => void) => void;
 }
@@ -54,19 +62,47 @@ interface KanbanColumnProps {
 function KanbanColumn({
   status,
   tasks,
+  collapsed,
   dragDisabled,
   isCreatingTask,
+  onToggleCollapsed,
   onSelectTask,
   onQuickCreate,
 }: KanbanColumnProps) {
   const { t } = useTranslation();
   const [composerOpen, setComposerOpen] = useState(false);
   const [quickTitle, setQuickTitle] = useState('');
+  const collapseButtonRef = useRef<HTMLButtonElement | null>(null);
+  const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
+  const prevComposerOpenRef = useRef(false);
+  const shouldRestoreFocusRef = useRef(false);
 
   const { setNodeRef, isOver } = useDroppable({
     id: `column:${status.id}`,
     disabled: dragDisabled,
   });
+
+  useEffect(() => {
+    if (composerOpen && !prevComposerOpenRef.current && !collapsed) {
+      composerInputRef.current?.focus();
+    }
+    prevComposerOpenRef.current = composerOpen;
+  }, [composerOpen, collapsed]);
+
+  useEffect(() => {
+    if (!shouldRestoreFocusRef.current) {
+      return;
+    }
+    shouldRestoreFocusRef.current = false;
+    const target = collapsed ? expandButtonRef.current : collapseButtonRef.current;
+    target?.focus({ preventScroll: true });
+  }, [collapsed]);
+
+  function handleToggleClick() {
+    shouldRestoreFocusRef.current = true;
+    onToggleCollapsed();
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,6 +115,59 @@ function KanbanColumn({
       setComposerOpen(false);
     });
   }
+
+  if (collapsed) {
+    const expandLabel = t('boards.kanban.expandColumn', {
+      status: status.name,
+      count: tasks.length,
+    });
+
+    return (
+      <section
+        ref={setNodeRef}
+        aria-label={t('boards.kanban.columnRegion', { status: status.name })}
+        data-status-id={status.id}
+        className={cn(
+          'border-border/80 bg-muted/45 flex min-h-[12rem] w-12 shrink-0 flex-col self-stretch rounded-xl border transition-colors',
+          isOver && 'border-primary/45 bg-accent/25',
+        )}
+      >
+        <button
+          ref={expandButtonRef}
+          type="button"
+          aria-expanded={false}
+          aria-label={expandLabel}
+          title={expandLabel}
+          onClick={handleToggleClick}
+          className="focus-visible:ring-ring hover:bg-muted/70 flex h-full w-full flex-1 cursor-pointer flex-col items-center justify-start gap-2.5 rounded-xl px-1.5 py-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <ChevronsRight
+            className="text-muted-foreground h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
+          {/* Count rendered through CSS: the aria-label already states it, and WCAG 2.5.3 requires the
+              accessible name to contain the visible text in the same order. */}
+          <span
+            aria-hidden="true"
+            data-count={tasks.length}
+            className="bg-card text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums before:content-[attr(data-count)]"
+          />
+          <span
+            className={cn(
+              'h-2 w-2 shrink-0 rounded-full',
+              CATEGORY_DOT_CLASS[status.category],
+            )}
+            aria-hidden="true"
+          />
+          <span className="text-foreground max-h-48 overflow-hidden text-xs font-semibold tracking-wide text-ellipsis whitespace-nowrap uppercase [writing-mode:vertical-rl]">
+            {status.name}
+          </span>
+        </button>
+      </section>
+    );
+  }
+
+  const collapseLabel = t('boards.kanban.collapseColumn', { status: status.name });
 
   return (
     <section
@@ -102,9 +191,24 @@ function KanbanColumn({
             {status.name}
           </h2>
         </div>
-        <span className="bg-card text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums">
-          {tasks.length}
-        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="bg-card text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums">
+            {tasks.length}
+          </span>
+          <Button
+            ref={collapseButtonRef}
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground hover:bg-card hover:text-foreground h-6 w-6"
+            aria-label={collapseLabel}
+            title={collapseLabel}
+            aria-expanded={true}
+            onClick={handleToggleClick}
+          >
+            <ChevronsLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
       </header>
 
       <div
@@ -137,6 +241,7 @@ function KanbanColumn({
         {composerOpen ? (
           <form onSubmit={handleSubmit} className="space-y-2">
             <Input
+              ref={composerInputRef}
               value={quickTitle}
               onChange={(event) => setQuickTitle(event.target.value)}
               onKeyDown={(event) => {
@@ -150,7 +255,6 @@ function KanbanColumn({
               aria-label={t('boards.kanban.quickTitleLabel', { status: status.name })}
               className="bg-card h-9 text-xs"
               disabled={isCreatingTask}
-              autoFocus
             />
             <div className="flex items-center justify-end gap-1.5">
               <Button
@@ -192,6 +296,7 @@ function KanbanColumn({
 }
 
 interface KanbanViewProps {
+  boardId: string;
   statuses: Status[];
   tasks: TaskSummary[];
   hasFilters?: boolean;
@@ -217,6 +322,7 @@ function isDroppedBelowMidpoint(event: DragOverEvent | DragEndEvent): boolean {
 }
 
 export function KanbanView({
+  boardId,
   statuses,
   tasks,
   hasFilters = false,
@@ -232,6 +338,9 @@ export function KanbanView({
   const { t } = useTranslation();
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [dragTasks, setDragTasks] = useState<TaskSummary[] | null>(null);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
+    () => new Set(getCollapsedColumnIds(boardId)),
+  );
 
   useEffect(() => {
     return () => {
@@ -246,6 +355,50 @@ export function KanbanView({
 
   const statusIds = useMemo(() => statuses.map((s) => s.id), [statuses]);
   const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses]);
+
+  const handleToggleColumn = useCallback(
+    (statusId: string) => {
+      setCollapsedIds((prev) => {
+        const validStatusIds = new Set(statusIds);
+        const next = new Set<string>();
+        for (const id of prev) {
+          if (validStatusIds.has(id)) {
+            next.add(id);
+          }
+        }
+        if (next.has(statusId)) {
+          next.delete(statusId);
+        } else if (validStatusIds.has(statusId)) {
+          next.add(statusId);
+        }
+        setCollapsedColumnIds(boardId, next);
+        return next;
+      });
+    },
+    [boardId, statusIds],
+  );
+
+  const collisionDetection: CollisionDetection = useCallback(
+    (args) => {
+      if (args.pointerCoordinates && collapsedIds.size > 0) {
+        const collapsedContainers = args.droppableContainers.filter((container) => {
+          const id = String(container.id);
+          return id.startsWith('column:') && collapsedIds.has(id.slice('column:'.length));
+        });
+        if (collapsedContainers.length > 0) {
+          const pointerHits = pointerWithin({
+            ...args,
+            droppableContainers: collapsedContainers,
+          });
+          if (pointerHits.length > 0) {
+            return pointerHits;
+          }
+        }
+      }
+      return closestCorners(args);
+    },
+    [collapsedIds],
+  );
 
   const visibleTasks = dragTasks ?? tasks;
   const columns = groupTasksByStatus(visibleTasks, statusIds);
@@ -358,6 +511,11 @@ export function KanbanView({
         insertAfter,
       );
       if (!destination) {
+        return current;
+      }
+
+      // Do not live-preview into a collapsed column or the dragged card would unmount mid-drag.
+      if (collapsedIds.has(destination.targetStatusId)) {
         return current;
       }
 
@@ -506,7 +664,7 @@ export function KanbanView({
       ) : (
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={collisionDetection}
           accessibility={{
             screenReaderInstructions: {
               draggable: t('boards.kanban.dnd.instructions'),
@@ -524,8 +682,10 @@ export function KanbanView({
                 key={status.id}
                 status={status}
                 tasks={columns[status.id] ?? []}
+                collapsed={collapsedIds.has(status.id)}
                 dragDisabled={hasFilters}
                 isCreatingTask={isCreatingTask}
+                onToggleCollapsed={() => handleToggleColumn(status.id)}
                 onSelectTask={onSelectTask}
                 onQuickCreate={onQuickCreate}
               />

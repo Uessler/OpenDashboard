@@ -219,7 +219,7 @@ test.describe('card do kanban (fase 6, checklist)', () => {
     await expect(c).toContainText(/15/);
     await expect(c).toContainText(/jan|01\/2020/i);
     await expect(c.getByTitle(f.b.user.name)).toBeVisible();
-    await expect(c.getByTitle(/^(0 de 1 subtarefas concluídas|0 of 1 subtasks? (done|completed))$/i)).toBeVisible();
+    await expect(c.getByTitle(/^(0 de 1 subtarefas finalizadas|0 of 1 subtasks? finished)$/i)).toBeVisible();
     await expect(c.getByTitle(/^(1 comentário|1 comment)$/i)).toBeVisible();
     await expect(c.getByTitle(/^(1 anexo|1 attachment)$/i)).toBeVisible();
     await closeAll(f);

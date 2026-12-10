@@ -337,6 +337,8 @@ export function BoardPage() {
         />
       ) : (
         <KanbanView
+          key={board.id}
+          boardId={board.id}
           statuses={board.statuses}
           tasks={taskList}
           hasFilters={hasActiveFilters(filters)}

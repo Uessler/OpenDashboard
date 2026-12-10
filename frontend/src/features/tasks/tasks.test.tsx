@@ -246,7 +246,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}`]);
 
     // Parent card shows subtask progress (1/2), comments (2), attachments (1)
-    expect(await screen.findByText('1 de 2 subtarefas concluídas')).toBeInTheDocument();
+    expect(await screen.findByText('1 de 2 subtarefas finalizadas')).toBeInTheDocument();
     expect(screen.getByText('1/2')).toBeInTheDocument();
     expect(screen.getByText('2 comentários')).toBeInTheDocument();
     expect(screen.getByText('1 anexo')).toBeInTheDocument();
@@ -257,7 +257,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     // Switch to List view -> counters and ↳ #10 also appear
     await user.click(screen.getByRole('button', { name: 'Lista' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
-    expect(screen.getByText('1 de 2 subtarefas concluídas')).toBeInTheDocument();
+    expect(screen.getByText('1 de 2 subtarefas finalizadas')).toBeInTheDocument();
     expect(screen.getByText('2 comentários')).toBeInTheDocument();
     expect(screen.getByText('1 anexo')).toBeInTheDocument();
     expect(screen.getAllByText('↳ #10')).toHaveLength(2);
@@ -374,7 +374,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
 
     // Toggle incomplete subtask -> moves to first DONE status without neighbors
     const todoCheckbox = within(dialog).getByRole('checkbox', {
-      name: 'Marcar subtarefa #11 Criar testes de anexos como concluída',
+      name: 'Marcar subtarefa #11 Criar testes de anexos como finalizada',
     });
     expect(todoCheckbox).not.toBeChecked();
     await user.click(todoCheckbox);
@@ -478,12 +478,164 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}?task=${PARENT_TASK_ID}`]);
 
     const checkbox = await screen.findByRole('checkbox', {
-      name: 'Marcar subtarefa #11 Criar testes de anexos como concluída',
+      name: 'Marcar subtarefa #11 Criar testes de anexos como finalizada',
     });
     expect(checkbox).toBeDisabled();
     expect(
       screen.getByText(
-        'Adicione um status concluído nas configurações do quadro para marcar subtarefas.',
+        'Marque um status como Finalizado nas configurações do quadro para concluir subtarefas.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('reopens a done subtask into the first non-DONE status when board has no TODO status', async () => {
+    const user = userEvent.setup();
+    const boardWithoutTodo: Board = {
+      ...BASE_BOARD,
+      statuses: [STATUS_DOING, STATUS_DONE],
+    };
+    let subtasks: TaskSummary[] = [SUBTASK_2_SUMMARY];
+    const movePayloads: Array<{ taskId: string; body: Record<string, unknown> }> = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, method, request } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(USER_ANA);
+      if (pathname === '/api/teams') {
+        return jsonResponse([
+          {
+            id: TEAM_ID,
+            name: 'Produto',
+            myRole: 'OWNER',
+            memberCount: 2,
+            createdAt: '2026-12-01T12:00:00Z',
+          },
+        ]);
+      }
+      if (pathname === `/api/teams/${TEAM_ID}`) {
+        return jsonResponse({
+          id: TEAM_ID,
+          name: 'Produto',
+          myRole: 'OWNER',
+          memberCount: 2,
+          createdAt: '2026-12-01T12:00:00Z',
+        });
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/boards/${BOARD_ID}`) return jsonResponse(boardWithoutTodo);
+      if (pathname === `/api/boards/${BOARD_ID}/tasks` && method === 'GET') {
+        return jsonResponse([PARENT_SUMMARY, ...subtasks]);
+      }
+      if (pathname === `/api/tasks/${PARENT_TASK_ID}` && method === 'GET') {
+        return jsonResponse(PARENT_DETAIL);
+      }
+      if (pathname === `/api/tasks/${PARENT_TASK_ID}/subtasks` && method === 'GET') {
+        return jsonResponse(subtasks);
+      }
+      if (pathname.endsWith('/move') && method === 'POST') {
+        const taskId = pathname.split('/')[3]!;
+        const body = (await request?.json()) as { statusId: string };
+        movePayloads.push({ taskId, body });
+        subtasks = subtasks.map((item) =>
+          item.id === taskId ? { ...item, statusId: body.statusId } : item,
+        );
+        const updated = subtasks.find((item) => item.id === taskId)!;
+        return jsonResponse({
+          ...updated,
+          boardId: BOARD_ID,
+          description: null,
+          parent: { id: PARENT_TASK_ID, number: 10, title: 'Entregar Fase 3' },
+          creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+        });
+      }
+      if (
+        pathname.endsWith('/attachments') ||
+        pathname.endsWith('/comments') ||
+        pathname.endsWith('/hooks') ||
+        pathname.endsWith('/history')
+      ) {
+        return jsonResponse([]);
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}?task=${PARENT_TASK_ID}`]);
+
+    const reopenCheckbox = await screen.findByRole('checkbox', {
+      name: 'Reabrir subtarefa #12 Definir chaves de i18n',
+    });
+    expect(reopenCheckbox).toBeChecked();
+    expect(reopenCheckbox).not.toBeDisabled();
+
+    await user.click(reopenCheckbox);
+
+    await waitFor(() => {
+      expect(movePayloads).toEqual([
+        { taskId: SUBTASK_2_ID, body: { statusId: STATUS_DOING.id } },
+      ]);
+    });
+  });
+
+  it('disables done subtask checkbox when every board status is DONE', async () => {
+    const boardOnlyDone: Board = {
+      ...BASE_BOARD,
+      statuses: [STATUS_DONE],
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(USER_ANA);
+      if (pathname === '/api/teams') {
+        return jsonResponse([
+          {
+            id: TEAM_ID,
+            name: 'Produto',
+            myRole: 'OWNER',
+            memberCount: 2,
+            createdAt: '2026-12-01T12:00:00Z',
+          },
+        ]);
+      }
+      if (pathname === `/api/teams/${TEAM_ID}`) {
+        return jsonResponse({
+          id: TEAM_ID,
+          name: 'Produto',
+          myRole: 'OWNER',
+          memberCount: 2,
+          createdAt: '2026-12-01T12:00:00Z',
+        });
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/boards/${BOARD_ID}`) return jsonResponse(boardOnlyDone);
+      if (pathname === `/api/boards/${BOARD_ID}/tasks`) {
+        return jsonResponse([PARENT_SUMMARY, SUBTASK_2_SUMMARY]);
+      }
+      if (pathname === `/api/tasks/${PARENT_TASK_ID}`) return jsonResponse(PARENT_DETAIL);
+      if (pathname === `/api/tasks/${PARENT_TASK_ID}/subtasks`) {
+        return jsonResponse([SUBTASK_2_SUMMARY]);
+      }
+      if (
+        pathname.endsWith('/attachments') ||
+        pathname.endsWith('/comments') ||
+        pathname.endsWith('/hooks') ||
+        pathname.endsWith('/history')
+      ) {
+        return jsonResponse([]);
+      }
+      throw new Error(`Unexpected request: ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}?task=${PARENT_TASK_ID}`]);
+
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'Reabrir subtarefa #12 Definir chaves de i18n',
+    });
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toBeDisabled();
+    expect(
+      screen.getByText(
+        'Adicione um status não finalizado nas configurações do quadro para reabrir subtarefas.',
       ),
     ).toBeInTheDocument();
   });

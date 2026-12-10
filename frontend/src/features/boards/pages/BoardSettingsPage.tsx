@@ -17,7 +17,16 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  GripVertical,
+  Plus,
+  Square,
+  SquareCheck,
+  Trash2,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTeam } from '@/features/teams/api/teamsApi';
@@ -39,13 +48,6 @@ import {
 import { ConflictDialog } from '@/shared/ui/conflict-dialog';
 import { Input } from '@/shared/ui/input';
 import { Label as FormLabel } from '@/shared/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Textarea } from '@/shared/ui/textarea';
 import {
@@ -53,7 +55,6 @@ import {
   type Label,
   type LabelColor,
   type Status,
-  type StatusCategory,
   useBoard,
   useCreateLabel,
   useCreateStatus,
@@ -67,8 +68,6 @@ import {
 } from '../api/boardsApi';
 import { LabelPill } from '../components/LabelPill';
 import { getLabelColorStyle, LABEL_COLOR_KEYS } from '../lib/labelColors';
-
-const STATUS_CATEGORIES: StatusCategory[] = ['TODO', 'IN_PROGRESS', 'DONE'];
 
 function ColorPalettePicker({
   value,
@@ -121,7 +120,8 @@ function SortableStatusRow({
   isSaving,
   onMoveUp,
   onMoveDown,
-  onSave,
+  onSaveName,
+  onToggleDone,
   onDelete,
 }: {
   status: Status;
@@ -130,23 +130,24 @@ function SortableStatusRow({
   isSaving: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
-  onSave: (name: string, category: StatusCategory) => void;
+  onSaveName: (name: string) => void;
+  onToggleDone: () => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState(status.name);
-  const [category, setCategory] = useState<StatusCategory>(status.category);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: status.id });
 
-  const isDirty = name.trim() !== status.name || category !== status.category;
+  const isDone = status.category === 'DONE';
+  const isDirty = name.trim() !== status.name;
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!isSaving && isDirty && trimmed) {
-      onSave(trimmed, category);
+      onSaveName(trimmed);
     }
   }
 
@@ -185,25 +186,30 @@ function SortableStatusRow({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={category}
-          onValueChange={(value) => setCategory(value as StatusCategory)}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={isDone}
+          aria-label={t('boards.settings.statuses.doneToggleAriaLabel', {
+            name: status.name,
+          })}
           disabled={isSaving}
+          onClick={onToggleDone}
+          className={cn(
+            'gap-1.5 px-2 text-xs',
+            isDone
+              ? 'text-emerald-700 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
         >
-          <SelectTrigger
-            className="h-9 w-36 text-xs"
-            aria-label={t('boards.settings.statuses.categoryLabel')}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STATUS_CATEGORIES.map((cat) => (
-              <SelectItem key={cat} value={cat}>
-                {t(`boards.settings.statuses.categories.${cat}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          {isDone ? (
+            <SquareCheck className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Square className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>{t('boards.settings.statuses.doneToggle')}</span>
+        </Button>
 
         <Button
           type="button"
@@ -533,7 +539,6 @@ export function BoardSettingsPage() {
   const newLabelId = useId();
 
   const [newStatusName, setNewStatusName] = useState('');
-  const [newStatusCategory, setNewStatusCategory] = useState<StatusCategory>('TODO');
   const [statusError, setStatusError] = useState<string | null>(null);
   const [statusConflict, setStatusConflict] = useState<{
     attemptedValue: string;
@@ -682,7 +687,7 @@ export function BoardSettingsPage() {
     }
     setStatusError(null);
     createStatus.mutate(
-      { name: trimmed, category: newStatusCategory },
+      { name: trimmed, category: 'IN_PROGRESS' },
       {
         onSuccess: () => {
           setNewStatusName('');
@@ -809,16 +814,48 @@ export function BoardSettingsPage() {
                           setStatusError(translateApiError(err, t).message),
                       });
                     }}
-                    onSave={(name, category) => {
+                    onSaveName={(name) => {
                       setStatusError(null);
-                      const attemptedValue = t('conflict.statusValue', {
-                        name,
-                        category: t(`boards.settings.statuses.categories.${category}`),
-                      });
                       updateStatus.mutate(
                         {
                           statusId: status.id,
-                          body: { name, category, version: status.version },
+                          body: {
+                            name,
+                            category: status.category,
+                            version: status.version,
+                          },
+                        },
+                        {
+                          onError: (err) => {
+                            const translated = translateApiError(err, t);
+                            if (isVersionConflictError(err)) {
+                              setStatusConflict({
+                                attemptedValue: name,
+                                message: translated.message,
+                              });
+                            } else {
+                              setStatusError(translated.message);
+                            }
+                          },
+                        },
+                      );
+                    }}
+                    onToggleDone={() => {
+                      setStatusError(null);
+                      const nextCategory =
+                        status.category === 'DONE' ? 'IN_PROGRESS' : 'DONE';
+                      const attemptedValue =
+                        nextCategory === 'DONE'
+                          ? t('conflict.statusDone', { name: status.name })
+                          : t('conflict.statusNotDone', { name: status.name });
+                      updateStatus.mutate(
+                        {
+                          statusId: status.id,
+                          body: {
+                            name: status.name,
+                            category: nextCategory,
+                            version: status.version,
+                          },
                         },
                         {
                           onError: (err) => {
@@ -847,7 +884,7 @@ export function BoardSettingsPage() {
 
           <form
             onSubmit={handleAddStatus}
-            className="border-border grid gap-3 border-t pt-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end"
+            className="border-border grid gap-3 border-t pt-4 sm:grid-cols-[1fr_auto] sm:items-end"
           >
             <div className="space-y-1.5">
               <FormLabel htmlFor={newStatusId}>
@@ -861,26 +898,6 @@ export function BoardSettingsPage() {
                 placeholder={t('boards.settings.statuses.namePlaceholder')}
                 disabled={createStatus.isPending}
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <FormLabel>{t('boards.settings.statuses.categoryLabel')}</FormLabel>
-              <Select
-                value={newStatusCategory}
-                onValueChange={(value) => setNewStatusCategory(value as StatusCategory)}
-                disabled={createStatus.isPending}
-              >
-                <SelectTrigger aria-label={t('boards.settings.statuses.categoryLabel')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUS_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
-                      {t(`boards.settings.statuses.categories.${cat}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
 
             <Button

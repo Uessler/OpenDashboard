@@ -268,6 +268,9 @@
       "quickSubmit": "Adicionar",
       "moveTaskHandle": "Arrastar tarefa #{{number}} {{title}}",
       "columnRegion": "Coluna {{status}}",
+      "collapseColumn": "Recolher coluna {{status}}",
+      "expandColumn_one": "Expandir coluna {{status}}, {{count}} tarefa",
+      "expandColumn_other": "Expandir coluna {{status}}, {{count}} tarefas",
       "moveError": "Não foi possível mover a tarefa. A posição anterior foi restaurada.",
       "filteredDragHint": "Arraste desativado enquanto há filtros ativos.",
       "dnd": {
@@ -307,11 +310,12 @@
       },
       "statuses": {
         "title": "Status",
-        "description": "Arraste para reordenar as colunas do quadro. Um status só pode ser excluído quando estiver vazio.",
+        "description": "Crie as colunas que quiser e arraste para reordenar. Marque como Finalizado as colunas em que a tarefa já terminou, como Concluído ou Cancelado: elas contam no progresso das subtarefas e não aparecem como atrasadas. Um status só pode ser excluído quando estiver vazio.",
         "namePlaceholder": "Nome do novo status",
         "nameLabel": "Nome do status",
-        "categoryLabel": "Categoria",
         "addButton": "Adicionar status",
+        "doneToggle": "Finalizado",
+        "doneToggleAriaLabel": "Finalizado: {{name}}",
         "dragHandle": "Reordenar status {{name}}",
         "moveUp": "Mover {{name}} para cima",
         "moveDown": "Mover {{name}} para baixo",
@@ -327,11 +331,6 @@
           "movedOver": "Status {{name}} sobre {{overName}}.",
           "dropped": "Status {{name}} movido para a nova posição.",
           "cancelled": "Reordenação do status {{name}} cancelada."
-        },
-        "categories": {
-          "TODO": "A fazer",
-          "IN_PROGRESS": "Em andamento",
-          "DONE": "Concluído"
         }
       },
       "labels": {
@@ -408,7 +407,7 @@
       "parentLinkLabel": "Voltar para a tarefa pai #{{number}} {{title}}"
     },
     "counters": {
-      "subtasks": "{{done}} de {{total}} subtarefas concluídas",
+      "subtasks": "{{done}} de {{total}} subtarefas finalizadas",
       "comments_one": "{{count}} comentário",
       "comments_other": "{{count}} comentários",
       "attachments_one": "{{count}} anexo",
@@ -419,15 +418,15 @@
     "subtasks": {
       "title": "Subtarefas",
       "progress": "{{done}}/{{total}}",
-      "progressLabel": "Progresso das subtarefas: {{done}} de {{total}} concluídas",
+      "progressLabel": "Progresso das subtarefas: {{done}} de {{total}} finalizadas",
       "empty": "Nenhuma subtarefa ainda.",
       "inputPlaceholder": "Adicionar subtarefa...",
       "inputLabel": "Título da nova subtarefa",
       "addButton": "Adicionar",
-      "toggleDoneLabel": "Marcar subtarefa #{{number}} {{title}} como concluída",
+      "toggleDoneLabel": "Marcar subtarefa #{{number}} {{title}} como finalizada",
       "toggleTodoLabel": "Reabrir subtarefa #{{number}} {{title}}",
-      "noDoneStatusHint": "Adicione um status concluído nas configurações do quadro para marcar subtarefas.",
-      "noTodoStatusHint": "Adicione um status a fazer nas configurações do quadro para reabrir subtarefas."
+      "noDoneStatusHint": "Marque um status como Finalizado nas configurações do quadro para concluir subtarefas.",
+      "noTodoStatusHint": "Adicione um status não finalizado nas configurações do quadro para reabrir subtarefas."
     },
     "attachments": {
       "title": "Anexos",
@@ -553,7 +552,8 @@
       "reloadButton": "Recarregar"
     },
     "fieldValue": "{{field}}: {{value}}",
-    "statusValue": "{{name}} ({{category}})",
+    "statusDone": "{{name}}: Finalizado",
+    "statusNotDone": "{{name}}: não finalizado",
     "hookToggleValue": "{{summary}} — {{state}}"
   },
   "accessTokens": {

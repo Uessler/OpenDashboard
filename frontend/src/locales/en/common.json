@@ -268,6 +268,9 @@
       "quickSubmit": "Add",
       "moveTaskHandle": "Drag task #{{number}} {{title}}",
       "columnRegion": "Column {{status}}",
+      "collapseColumn": "Collapse column {{status}}",
+      "expandColumn_one": "Expand column {{status}}, {{count}} task",
+      "expandColumn_other": "Expand column {{status}}, {{count}} tasks",
       "moveError": "Could not move the task. The previous position has been restored.",
       "filteredDragHint": "Dragging is disabled while filters are active.",
       "dnd": {
@@ -307,11 +310,12 @@
       },
       "statuses": {
         "title": "Statuses",
-        "description": "Drag to reorder board columns. A status can only be deleted when empty.",
+        "description": "Create as many columns as you want and drag to reorder them. Mark columns where work has ended as Finished, such as Done or Canceled: they count toward subtask progress and are not shown as overdue. A status can only be deleted when empty.",
         "namePlaceholder": "New status name",
         "nameLabel": "Status name",
-        "categoryLabel": "Category",
         "addButton": "Add status",
+        "doneToggle": "Finished",
+        "doneToggleAriaLabel": "Finished: {{name}}",
         "dragHandle": "Reorder status {{name}}",
         "moveUp": "Move {{name}} up",
         "moveDown": "Move {{name}} down",
@@ -327,11 +331,6 @@
           "movedOver": "Status {{name}} is over {{overName}}.",
           "dropped": "Dropped status {{name}} in new position.",
           "cancelled": "Cancelled reordering status {{name}}."
-        },
-        "categories": {
-          "TODO": "To do",
-          "IN_PROGRESS": "In progress",
-          "DONE": "Done"
         }
       },
       "labels": {
@@ -408,7 +407,7 @@
       "parentLinkLabel": "Back to parent task #{{number}} {{title}}"
     },
     "counters": {
-      "subtasks": "{{done}} of {{total}} subtasks done",
+      "subtasks": "{{done}} of {{total}} subtasks finished",
       "comments_one": "{{count}} comment",
       "comments_other": "{{count}} comments",
       "attachments_one": "{{count}} attachment",
@@ -419,15 +418,15 @@
     "subtasks": {
       "title": "Subtasks",
       "progress": "{{done}}/{{total}}",
-      "progressLabel": "Subtasks progress: {{done}} of {{total}} completed",
+      "progressLabel": "Subtasks progress: {{done}} of {{total}} finished",
       "empty": "No subtasks yet.",
       "inputPlaceholder": "Add a subtask...",
       "inputLabel": "New subtask title",
       "addButton": "Add",
-      "toggleDoneLabel": "Mark subtask #{{number}} {{title}} as done",
+      "toggleDoneLabel": "Mark subtask #{{number}} {{title}} as finished",
       "toggleTodoLabel": "Reopen subtask #{{number}} {{title}}",
-      "noDoneStatusHint": "Add a done status in board settings to complete subtasks.",
-      "noTodoStatusHint": "Add a to-do status in board settings to reopen subtasks."
+      "noDoneStatusHint": "Mark a status as Finished in board settings to complete subtasks.",
+      "noTodoStatusHint": "Add an unfinished status in board settings to reopen subtasks."
     },
     "attachments": {
       "title": "Attachments",
@@ -553,7 +552,8 @@
       "reloadButton": "Reload"
     },
     "fieldValue": "{{field}}: {{value}}",
-    "statusValue": "{{name}} ({{category}})",
+    "statusDone": "{{name}}: Finished",
+    "statusNotDone": "{{name}}: not finished",
     "hookToggleValue": "{{summary}} — {{state}}"
   },
   "accessTokens": {
