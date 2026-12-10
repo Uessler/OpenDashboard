@@ -1,6 +1,6 @@
 -- Limpa os dados criados pelos testes E2E no banco de dev.
 -- Usuários de teste: *@e2e.opendashboard.test. Equipes de teste: nome começando com "E2E ".
--- Ordem: quadros → convites/membros → equipes → tokens → sessões → usuários (FKs da V3, V5, V6, V7 e V9).
+-- Ordem: quadros → convites/membros → equipes → tokens → tempo → sessões → usuários (FKs da V3, V5, V6, V7, V9 e V10).
 -- Anexos: o SQL não passa pelo listener de TaskDeleted, então os arquivos ficam no disco.
 -- Use e2e/cleanup-attachments.sql antes deste para listar as pastas a apagar (ver README).
 BEGIN;
@@ -45,6 +45,14 @@ DO $$
 BEGIN
     IF to_regclass('personal_access_tokens') IS NOT NULL THEN
         DELETE FROM personal_access_tokens WHERE user_id IN (SELECT id FROM e2e_users);
+    END IF;
+END $$;
+-- Registros de tempo (V10, fase 8) de usuários de teste em tarefas que não são de teste
+-- (nas tarefas de teste, caem em cascata com a tarefa).
+DO $$
+BEGIN
+    IF to_regclass('time_entries') IS NOT NULL THEN
+        DELETE FROM time_entries WHERE user_id IN (SELECT id FROM e2e_users);
     END IF;
 END $$;
 DELETE FROM spring_session WHERE principal_name IN (SELECT id::text FROM e2e_users);

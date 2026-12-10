@@ -103,3 +103,18 @@ Gerenciador de tarefas (estilo Jira/ClickUp) com visual simples e limpo.
 - [x] Uma LLM conectada a `/mcp` com o token lista equipes, quadros e tarefas e cria, edita e move tarefas. O histórico mostra o próprio usuário como autor.
 - [x] O token só alcança as rotas do escopo do MCP. Ele não apaga nada, não administra a equipe e não cria outros tokens.
 - [x] O token revogado ou expirado deixa de funcionar na hora. O token nunca aparece em log, e o banco guarda só o hash.
+
+## 14. Tempo gasto e relatórios
+- [x] Qualquer membro registra o tempo que gastou em uma tarefa (duração, dia e observação). Só o autor edita o registro; o autor, o dono e os admins apagam.
+- [x] A tarefa mostra o total gasto, incluindo as subtarefas, e a lista de registros.
+- [x] O relatório mostra o tempo da equipe, de cada pessoa e de cada tarefa, com filtro de período, pessoa e quadro, e pode ser baixado em planilha.
+- [x] Um membro comum vê o total da equipe, mas, por pessoa e por tarefa, só o próprio tempo no relatório.
+- [x] Excluir uma tarefa avisa quanto tempo registrado será perdido.
+- [x] Uma LLM conectada registra tempo em uma tarefa em nome do usuário.
+
+## 15. Relatórios de andamento
+- [x] A aba Andamento mostra as tarefas paradas, atrasadas e sem responsável, com link para cada uma.
+- [x] Mostra quantas tarefas foram criadas e entregues por semana, e quantas foram reabertas.
+- [x] Mostra quanto tempo as tarefas levam até a entrega e quanto ficam em cada coluna.
+- [x] Mostra a carga de cada pessoa. Um membro comum vê só a própria linha.
+- [x] Um status finalizado pode não contar como entrega (por exemplo, "Cancelado").

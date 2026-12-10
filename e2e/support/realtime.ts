@@ -34,6 +34,7 @@ const EVENT_TYPES = [
   'task.deleted',
   'task.comments_changed',
   'task.attachments_changed',
+  'task.time_changed',
   'board.updated',
   'board.deleted',
 ];

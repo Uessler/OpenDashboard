@@ -854,3 +854,100 @@ Estas decisões valem sobre o texto acima quando os dois divergirem.
   4. conferir o quadro e o histórico com o nome do usuário;
   5. conferir que o token de outra equipe recebe 404 em `get_task`;
   6. revogar pela tela e conferir o erro.
+
+---
+
+## Fase 8: Tempo gasto e relatórios de tempo
+
+Cada pessoa registra o tempo que gastou em uma tarefa, como no *worklog* do Jira. Os relatórios somam por equipe, por pessoa e por tarefa. Os outros relatórios (tarefas paradas, entregas por semana, carga) ficam para uma fase seguinte, na mesma tela.
+
+Critérios: seção 14.
+
+### Fase 8: contrato e regras (definido pelo coordenador)
+
+**Registro de tempo** (`time_entries`, migration V10): `id`, `task_id` (`ON DELETE CASCADE`), `user_id`, `minutes`, `worked_on` (data, sem hora), `note` (opcional), `version`, `created_at`, `updated_at`.
+
+| Método e rota | Resposta |
+|---|---|
+| `GET /api/tasks/{taskId}/time-entries` | 200 `TaskTime {entries: TimeEntry[], ownMinutes, subtaskMinutes, totalMinutes}` |
+| `POST /api/tasks/{taskId}/time-entries {minutes, workedOn, note?}` | 201 `TimeEntry`. O autor é sempre quem está logado |
+| `PATCH /api/time-entries/{timeEntryId} {minutes?, workedOn?, note?, version}` | 200 `TimeEntry`; 409 em conflito de versão |
+| `DELETE /api/time-entries/{timeEntryId}` | 204 |
+| `GET /api/teams/{teamId}/reports/time?from&to&userId?&boardId?` | 200 `TimeReport` |
+
+- `TimeEntry {id, taskId, user {id, name, avatarUrl}, minutes, workedOn, note, createdAt, updatedAt, version}`. `entries` só tem os registros da própria tarefa, do `workedOn` mais novo para o mais antigo (empate: o criado por último primeiro). `subtaskMinutes` soma as subtarefas.
+- `Task` (só o detalhe, não o `TaskSummary`) ganha `timeSpentMinutes`, que é igual ao `totalMinutes`.
+- **Validação:** `minutes` inteiro de 1 a 1440; `note` com até 500 caracteres (vazio ou só espaços vira `null`); `workedOn` de 2000-01-01 até **amanhã em UTC** (por causa dos fusos), senão 400 `time_entry.invalid_date`. No máximo 1000 registros por tarefa: 409 `time_entry.limit_reached`.
+- **Permissões:** todo membro da equipe vê os registros da tarefa e registra o próprio tempo. Editar é só para o autor. Apagar é para o autor, OWNER ou ADMIN. Sem permissão: 403. Outra equipe ou inexistente: 404. Quem saiu da equipe não mexe mais, mas os registros dele continuam contando.
+- Registrar tempo **não** muda `task.version` nem `task.updatedAt`, e **não** dispara hooks de e-mail.
+- **Histórico:** campo `time_entry`, com `old` e `new` `{id, userId, userName, minutes, workedOn}` ou `null` (`null` no `old` = registrado; `null` no `new` = removido).
+- **Tempo real:** evento `TimeEntryChanged` → `task.time_changed`, com `{taskId, parentId, actorId}`.
+- **Token pessoal (MCP):** entram no escopo `GET` e `POST /api/tasks/{taskId}/time-entries`. Editar, apagar e o relatório ficam de fora.
+
+**Relatório:** `TimeReport {from, to, scope, teamMinutes, selectedMinutes, byUser[], byTask[]}`.
+- `from` e `to` são datas obrigatórias e inclusivas, com `from <= to` e no máximo 366 dias. Senão, 400 `report.invalid_period`.
+- `boardId` precisa ser de um quadro da equipe, senão 404.
+- `byUser`: `{user {id, name, avatarUrl}, active, minutes, taskCount}`, do maior tempo para o menor. `active` é `false` para quem saiu da equipe.
+- `byTask`: uma linha por **tarefa e pessoa**: `{taskId, taskNumber, taskTitle, parentNumber, boardId, boardName, user, minutes, lastWorkedOn}`, do maior tempo para o menor. Cada registro conta uma vez, na tarefa em que foi feito. A subtarefa tem linha própria.
+- `teamMinutes` é o total da equipe no período (respeita `boardId`, ignora `userId`). `selectedMinutes` é a soma das linhas devolvidas.
+- **Quem vê o quê:** para OWNER e ADMIN, `scope` é `TEAM` e vêm todas as pessoas, filtráveis por `userId`. Para MEMBER, `scope` é `SELF`: `byUser` e `byTask` só têm as linhas dele, e um `userId` de outra pessoa dá 403 `report.forbidden_user`. O `teamMinutes` todos veem.
+- Filtrar por `userId` de quem não tem registro devolve listas vazias, sem revelar se a pessoa existe.
+
+**Front:**
+- **Tarefa:** seção "Tempo gasto" no painel e na tela cheia, entre subtarefas e anexos: total, formulário (duração, dia, observação) e lista. Ao excluir uma tarefa com tempo, o aviso diz quanto será perdido.
+- **Duração:** aceita `1h 30m`, `1h30`, `90m`, `1,5h`, `1.5h` e `1:30`. Um número sem unidade é recusado com uma dica, porque é ambíguo. Há atalhos de 15m, 30m, 1h e 2h.
+- **Relatórios:** rota `/teams/:teamId/reports`, com item no menu lateral. Filtros (período, pessoa, quadro) na URL. Total da equipe, por pessoa, por tarefa e "Baixar planilha" (CSV).
+
+**MCP:** ferramenta `log_time`, e `get_task` passa a trazer o tempo gasto.
+
+---
+
+## Fase 9: Relatórios de andamento
+
+Segunda aba da tela de Relatórios. Responde: o que precisa de atenção, estamos entregando, onde trava e se a carga está equilibrada. Tudo sai do histórico que já existe, então vale também para o passado.
+
+Critérios: seção 15.
+
+### Fase 9: contrato e regras (definido pelo coordenador)
+
+**Status "Conta como entrega"** (migration V11): `board_statuses.counts_as_delivery BOOLEAN NOT NULL DEFAULT TRUE`.
+- `Status` ganha `countsAsDelivery`. `POST /api/boards/{boardId}/statuses` e `PATCH /api/statuses/{statusId}` aceitam o campo, opcional (no POST o padrão é `true`; no PATCH, ausente mantém).
+- Só faz diferença em status finalizado (`category = DONE`). Serve para separar "Concluído" de "Cancelado": os dois encerram a tarefa, mas só o primeiro é entrega.
+
+**Definições** (calculadas com as regras atuais do quadro, inclusive para o passado):
+- **Finalizado:** status com `category = DONE`. **Não iniciado:** `category = TODO` ou a primeira coluna do quadro. **Iniciado:** qualquer outro.
+- **Linha do tempo da tarefa:** começa em `created_at` no status inicial (o `old_value` da primeira mudança de status; sem mudanças, o status atual) e segue o histórico de `status`. Um status que já foi apagado não é finalizado nem não iniciado.
+- **Entregue:** a tarefa **está agora** num status finalizado que conta como entrega. A data da entrega é o começo da última sequência seguida de status finalizados. Tarefa reaberta deixa de contar até ser finalizada de novo.
+- **Início:** a primeira entrada num status iniciado. **Tempo até concluir:** do início à entrega. Tarefa que nunca passou por um status iniciado (criada já pronta, por exemplo) conta como entrega, mas não entra no tempo.
+- **Reabertura:** cada saída de finalizado para não finalizado no período.
+- **Última atividade:** o mais novo entre `created_at`, o histórico (inclui tempo e anexos) e os comentários.
+- **Parada:** iniciada, não finalizada e sem atividade há `staleDays` dias ou mais. **Atrasada:** prazo antes de hoje e não finalizada. **Sem responsável:** não finalizada e sem responsável.
+- Subtarefa conta como tarefa, como nos cards do quadro.
+
+**`GET /api/teams/{teamId}/reports/progress?from&to&tz&boardId?&userId?&staleDays?`** → 200 `ProgressReport`
+- `from`, `to`: como no relatório de tempo (400 `report.invalid_period`). `tz`: fuso IANA (ausente = `UTC`; inválido = 400 `report.invalid_timezone`). Dias, semanas e "hoje" seguem o `tz`. `staleDays`: 1 a 90, padrão 7.
+- `boardId` fora da equipe: 404. `userId` filtra **tudo** pelo responsável atual. MEMBER com `userId` de outra pessoa: 403 `report.forbidden_user`.
+
+```
+ProgressReport {
+  from, to, scope,                       // TEAM | SELF, como no relatório de tempo
+  attention { staleDays, taskCount,      // taskCount: tarefas distintas nas três listas
+    stale     { count, tasks: AttentionTask[] },     // da mais parada para a menos
+    overdue   { count, tasks: AttentionTask[] },     // do prazo mais antigo para o mais novo
+    unassigned{ count, tasks: AttentionTask[] } },   // da mais antiga para a mais nova
+  deliveries { created, delivered, reopened, openNow,
+    weeks: [{ weekStart, created, delivered }] },    // segundas-feiras; todas as semanas do período, inclusive zeradas
+  cycle { measuredCount, medianHours, p85Hours,      // null se measuredCount = 0
+    statuses: [{ boardId, boardName, statusId, statusName, medianHours, taskCount }] },
+  workload [{ user {id,name,avatarUrl}, active, notStarted, inProgress, overdue, stale, delivered }]
+}
+AttentionTask { taskId, taskNumber, taskTitle, parentNumber, boardId, boardName, statusName,
+                assignee {id,name,avatarUrl} | null, dueDate | null, lastActivityAt }
+```
+- `attention` e `openNow` são o retrato de agora e ignoram `from`/`to`. Cada lista traz no máximo 100 tarefas; `count` é o total.
+- `weeks[].created` e `delivered` só contam dias dentro de `from..to`, e a soma bate com os totais.
+- `cycle`: tarefas entregues no período. `cycle.statuses`: para cada status não finalizado, a mediana do tempo total (até agora) que cada tarefa passou nele, entre as tarefas que estiveram nele em algum momento do período; na ordem das colunas.
+- `workload`: membros atuais, mais ex-membros com tarefa aberta ou entrega no período, em ordem alfabética. Para MEMBER, só a própria linha (`scope: SELF`). As listas de atenção e as entregas da equipe todos veem, porque já estão no quadro.
+- O token pessoal (MCP) não acessa.
+
+**Front:** a tela de Relatórios passa a ter duas abas, **Andamento** (padrão) e **Tempo gasto** (`?tab=time`), com os mesmos filtros. Nas configurações do quadro, um status Finalizado ganha a opção "Conta como entrega". Períodos com mais de 26 semanas aparecem no gráfico em blocos de 4 semanas.

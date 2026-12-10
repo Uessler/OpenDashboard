@@ -103,6 +103,7 @@ Task(id, boardId, statusId, parentId?, title, description, priority,
 Label(id, boardId, name, color)          TaskLabel(taskId, labelId)
 Comment(id, taskId, authorId, body, createdAt, editedAt?)
 Attachment(id, taskId, uploaderId, fileName, size, contentType, storageKey)
+TimeEntry(id, taskId, userId, minutes, workedOn, note)
 TaskHistory(id, taskId, actorId, field, oldValue, newValue, at)
 Hook(id, taskId, ownerId, trigger: STATUS_CHANGED_TO|ANY_CHANGE,
      targetStatusId?, channel: EMAIL, active)

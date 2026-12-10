@@ -153,6 +153,7 @@ test.describe('LLM com token pessoal (fase 7)', () => {
           'create_task',
           'update_task',
           'move_task',
+          'log_time',
         ]),
       );
 
