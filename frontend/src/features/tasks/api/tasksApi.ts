@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { boardTasksPrefixKey, teamBoardsQueryKey } from '@/features/boards/api/boardsApi';
 import { teamReportsPrefixKey } from '@/features/reports/api/reportsApi';
+import { teamHomeQueryKey } from '@/features/teams/api/teamsApi';
 import {
   type BoardFilterState,
   serializeBoardFilterKey,
@@ -303,6 +304,7 @@ export function useCreateTask(boardId: string, teamId?: string) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -340,6 +342,7 @@ export function useUpdateTask(boardId: string, taskId: string, teamId?: string) 
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -415,9 +418,54 @@ export function useMoveTask(
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
+    },
+  });
+}
+
+export function useQuickMoveTask(teamId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      taskId,
+      statusId,
+      afterTaskId,
+      beforeTaskId,
+    }: {
+      taskId: string;
+      boardId: string;
+      statusId: string;
+      afterTaskId?: string;
+      beforeTaskId?: string;
+    }): Promise<Task> => {
+      const body: MoveTaskRequest = {
+        statusId,
+        ...(afterTaskId ? { afterTaskId } : {}),
+        ...(beforeTaskId ? { beforeTaskId } : {}),
+      };
+      const { data, error, response } = await apiClient.POST('/api/tasks/{taskId}/move', {
+        params: { path: { taskId } },
+        body,
+      });
+      if (error || !response.ok || !data) {
+        throw new ApiError(response.status, isApiProblem(error) ? error : undefined);
+      }
+      return data;
+    },
+    onSuccess: async (task, variables) => {
+      queryClient.setQueryData(taskQueryKey(task.id), task);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
+        queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        queryClient.invalidateQueries({
+          queryKey: boardTasksPrefixKey(variables.boardId),
+        }),
+        queryClient.invalidateQueries({ queryKey: taskHistoryQueryKey(task.id) }),
+      ]);
     },
   });
 }
@@ -456,6 +504,7 @@ export function useDeleteTask(boardId: string, teamId?: string) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -489,6 +538,7 @@ export function useCreateComment(boardId: string, taskId: string, teamId?: strin
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -546,6 +596,7 @@ export function useDeleteComment(boardId: string, taskId: string, teamId?: strin
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -553,7 +604,7 @@ export function useDeleteComment(boardId: string, taskId: string, teamId?: strin
   });
 }
 
-export function useUploadAttachment(boardId: string, taskId: string) {
+export function useUploadAttachment(boardId: string, taskId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -594,17 +645,24 @@ export function useUploadAttachment(boardId: string, taskId: string) {
       return payload as Attachment;
     },
     onSuccess: async () => {
-      await Promise.all([
+      const invalidations: Promise<unknown>[] = [
         queryClient.invalidateQueries({ queryKey: taskAttachmentsQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskHistoryQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) }),
-      ]);
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }
 
-export function useDeleteAttachment(boardId: string, taskId: string) {
+export function useDeleteAttachment(boardId: string, taskId: string, teamId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -620,12 +678,19 @@ export function useDeleteAttachment(boardId: string, taskId: string) {
       }
     },
     onSuccess: async () => {
-      await Promise.all([
+      const invalidations: Promise<unknown>[] = [
         queryClient.invalidateQueries({ queryKey: taskAttachmentsQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskHistoryQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: taskQueryKey(taskId) }),
         queryClient.invalidateQueries({ queryKey: boardTasksPrefixKey(boardId) }),
-      ]);
+      ];
+      if (teamId) {
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
+        );
+      }
+      await Promise.all(invalidations);
     },
   });
 }

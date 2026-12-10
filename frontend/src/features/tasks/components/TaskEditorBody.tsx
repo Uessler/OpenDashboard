@@ -753,6 +753,7 @@ export function TaskEditorBody({
         <TaskAttachmentsSection
           taskId={task.id}
           boardId={boardId}
+          teamId={teamId}
           currentUserId={currentUserId}
           myRole={myRole}
         />
@@ -910,6 +911,7 @@ export function TaskEditorBody({
         <TaskAttachmentsSection
           taskId={task.id}
           boardId={boardId}
+          teamId={teamId}
           currentUserId={currentUserId}
           myRole={myRole}
         />

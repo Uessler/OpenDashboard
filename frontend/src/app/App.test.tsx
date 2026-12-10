@@ -275,7 +275,7 @@ describe('OpenDashboard auth and shell flows', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar em modo dev' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Alguns dados informados são inválidos. Revise os campos e tente novamente.',
+      'Verifique os campos e tente novamente.',
     );
     expect(screen.getByText('Informe um endereço de e-mail válido.')).toBeInTheDocument();
   });
@@ -342,7 +342,7 @@ describe('OpenDashboard auth and shell flows', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Internal server error. Please try again shortly.',
+      'Server error. Try again shortly.',
     );
   });
 
@@ -421,7 +421,7 @@ describe('OpenDashboard auth and shell flows', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'English' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Erro interno no servidor. Tente novamente em instantes.',
+      'Erro no servidor. Tente novamente em instantes.',
     );
     expect(
       screen.getByRole('heading', { name: 'Olá, Grace Hopper' }),

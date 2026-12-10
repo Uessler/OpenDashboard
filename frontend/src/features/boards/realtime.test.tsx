@@ -233,6 +233,30 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
       }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
       if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/home`) {
+        return jsonResponse({
+          myTasks: { count: 0, tasks: [] },
+          boards: [],
+          activity: [],
+        });
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/reports/progress`) {
+        return jsonResponse({
+          from: '2026-12-07',
+          to: '2026-12-10',
+          scope: 'TEAM',
+          attention: {
+            staleDays: 7,
+            taskCount: 0,
+            stale: { count: 0, tasks: [] },
+            overdue: { count: 0, tasks: [] },
+            unassigned: { count: 0, tasks: [] },
+          },
+          deliveries: { created: 0, delivered: 0, reopened: 0, openNow: 0, weeks: [] },
+          cycle: { measuredCount: 0, medianHours: null, p85Hours: null, statuses: [] },
+          workload: [],
+        });
+      }
       if (pathname === `/api/boards/${BOARD_ID}`) return jsonResponse(BASE_BOARD);
       if (pathname === `/api/boards/${BOARD_ID}/tasks`) {
         taskFetchCount += 1;
@@ -484,6 +508,30 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
       }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
       if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/home`) {
+        return jsonResponse({
+          myTasks: { count: 0, tasks: [] },
+          boards: [],
+          activity: [],
+        });
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/reports/progress`) {
+        return jsonResponse({
+          from: '2026-12-07',
+          to: '2026-12-10',
+          scope: 'TEAM',
+          attention: {
+            staleDays: 7,
+            taskCount: 0,
+            stale: { count: 0, tasks: [] },
+            overdue: { count: 0, tasks: [] },
+            unassigned: { count: 0, tasks: [] },
+          },
+          deliveries: { created: 0, delivered: 0, reopened: 0, openNow: 0, weeks: [] },
+          cycle: { measuredCount: 0, medianHours: null, p85Hours: null, statuses: [] },
+          workload: [],
+        });
+      }
       if (pathname === `/api/boards/${BOARD_ID}`) return jsonResponse(BASE_BOARD);
       if (pathname === `/api/boards/${BOARD_ID}/tasks`) {
         return jsonResponse([currentTask]);
@@ -548,7 +596,7 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
 
     // B sees external update banner, priority updated to Urgente, AND keeps their title draft!
     expect(
-      await screen.findByText('Esta tarefa foi alterada por outra pessoa.'),
+      await screen.findByText('Tarefa alterada por outra pessoa.'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Prioridade')).toHaveTextContent('Urgente');
     expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe(
@@ -557,7 +605,7 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
 
     // B blurs title -> sends baseVersion 1 -> server replies 409 -> ConflictDialog appears with B's text
     await user.tab();
-    const conflictTitle = await screen.findByText('Outra pessoa salvou antes de você');
+    const conflictTitle = await screen.findByText('Conflito de edição');
     const conflictDialog = conflictTitle.closest('[role="dialog"]') as HTMLElement;
     expect(within(conflictDialog).getByText('Rascunho de B')).toBeInTheDocument();
     expect(
@@ -572,7 +620,7 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
       );
     });
     expect(
-      screen.queryByText('Esta tarefa foi alterada por outra pessoa.'),
+      screen.queryByText('Tarefa alterada por outra pessoa.'),
     ).not.toBeInTheDocument();
   });
 
@@ -633,9 +681,7 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
     await user.click(screen.getAllByRole('button', { name: 'Salvar' })[0]!);
 
     const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText('Outra pessoa salvou antes de você'),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Conflito de edição')).toBeInTheDocument();
     expect(within(dialog).getByText(/Sprint 5 \(meu rascunho\)/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Recarregar' }));
@@ -653,9 +699,7 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
     await user.type(statusInput, 'Meu status{Enter}');
 
     const statusDialog = await screen.findByRole('dialog');
-    expect(
-      within(statusDialog).getByText('Outra pessoa salvou antes de você'),
-    ).toBeInTheDocument();
+    expect(within(statusDialog).getByText('Conflito de edição')).toBeInTheDocument();
     expect(within(statusDialog).getByText('Meu status')).toBeInTheDocument();
 
     await user.click(within(statusDialog).getByRole('button', { name: 'Recarregar' }));
@@ -734,11 +778,9 @@ describe('Phase 5: realtime SSE events and ConflictDialog concurrency', () => {
 
     expect(writeText).toHaveBeenCalledWith('Texto preservado');
     expect(
-      await screen.findByText(
-        'Não foi possível copiar automaticamente. O texto foi selecionado para cópia manual.',
-      ),
+      await screen.findByText('Não foi possível copiar. O texto está selecionado.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Copiado!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Copiado')).not.toBeInTheDocument();
   });
 
   it('invalidates parent task time and team reports when task.deleted arrives with parentId', async () => {

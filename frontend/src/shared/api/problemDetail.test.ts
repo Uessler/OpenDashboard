@@ -19,9 +19,7 @@ describe('translateApiError', () => {
     });
 
     const translated = translateApiError(error, i18n.t);
-    expect(translated.message).toBe(
-      'Alguns dados informados são inválidos. Revise os campos e tente novamente.',
-    );
+    expect(translated.message).toBe('Verifique os campos e tente novamente.');
     expect(translated.fieldErrors.email).toBe('Informe um endereço de e-mail válido.');
     expect(translated.fieldErrors.name).toBe('Este campo é obrigatório.');
   });
@@ -37,7 +35,7 @@ describe('translateApiError', () => {
     });
 
     const translated = translateApiError(error, i18n.t);
-    expect(translated.message).toBe('You do not have permission to perform this action.');
+    expect(translated.message).toBe('You do not have permission for this action.');
     expect(translated.fieldErrors.role).toBe('Role cannot be changed');
   });
 
@@ -96,9 +94,9 @@ describe('translateApiError', () => {
       new ApiError(409, { code: 'conflict.version', status: 409 }),
       i18n.t,
     );
-    expect(conflict.message).toContain('updated by someone else');
+    expect(conflict.message).toContain('Item changed by someone else');
 
     const network = translateApiError(new TypeError('Failed to fetch'), i18n.t);
-    expect(network.message).toContain('Could not reach the server');
+    expect(network.message).toContain('Could not connect to the server');
   });
 });

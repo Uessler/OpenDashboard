@@ -27,10 +27,13 @@ const ASSIGNEE_ALL_SENTINEL = '__all__';
 
 interface BoardFilterBarProps {
   filters: BoardFilterState;
+  mine?: boolean;
   statuses: Status[];
   labels: Label[];
   members: Member[];
   onChange: (patch: Partial<BoardFilterState>) => void;
+  onToggleMine?: () => void;
+  onClearAll?: () => void;
 }
 
 function MultiSelectFilter({
@@ -125,13 +128,16 @@ function toggleInList(list: string[], value: string): string[] {
 
 export function BoardFilterBar({
   filters,
+  mine = false,
   statuses,
   labels,
   members,
   onChange,
+  onToggleMine,
+  onClearAll,
 }: BoardFilterBarProps) {
   const { t } = useTranslation();
-  const active = hasActiveFilters(filters);
+  const active = hasActiveFilters(filters) || mine;
   const [draftQuery, setDraftQuery] = useState<string | null>(null);
   const searchValue = draftQuery ?? filters.q;
 
@@ -176,6 +182,23 @@ export function BoardFilterBar({
           </button>
         )}
       </div>
+
+      {/* Client-side "Only mine" toggle (keeps drag enabled) */}
+      {onToggleMine && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-pressed={mine}
+          onClick={onToggleMine}
+          className={cn(
+            'h-9 px-3 text-xs font-medium',
+            mine && 'border-primary/40 bg-accent/50 text-accent-foreground',
+          )}
+        >
+          {t('boards.filters.onlyMine')}
+        </Button>
+      )}
 
       {/* Status multi-select */}
       <MultiSelectFilter
@@ -262,7 +285,13 @@ export function BoardFilterBar({
           variant="ghost"
           size="sm"
           className="text-muted-foreground hover:text-foreground h-9 px-2.5 text-xs"
-          onClick={() => onChange(EMPTY_BOARD_FILTERS)}
+          onClick={() => {
+            if (onClearAll) {
+              onClearAll();
+            } else {
+              onChange(EMPTY_BOARD_FILTERS);
+            }
+          }}
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('boards.filters.clearAll')}</span>

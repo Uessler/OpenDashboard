@@ -415,9 +415,7 @@ describe('Task attachment cards and AttachmentViewer', () => {
 
     // Next -> > 512 KB truncated notice
     await user.click(screen.getByRole('button', { name: 'Próximo anexo' }));
-    expect(
-      await screen.findByText(/Mostrando apenas o começo do arquivo/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Exibindo os primeiros 512 KB/)).toBeInTheDocument();
   });
 
   it('creates an allowlisted Blob object URL for video and revokes it on close', async () => {
@@ -475,9 +473,7 @@ describe('Task attachment cards and AttachmentViewer', () => {
       await screen.findByRole('button', { name: 'Ver prévia de notes.html' }),
     );
 
-    expect(
-      await screen.findByText('Este anexo não está mais disponível.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Anexo indisponível.')).toBeInTheDocument();
   });
 
   it('renders PDF with pdfjs-dist (own worker, no wasm), releases it on close, and handles PasswordException', async () => {
@@ -535,10 +531,11 @@ describe('Task attachment cards and AttachmentViewer', () => {
     // Switch to password-protected PDF -> previous doc is destroyed and password error + download shown
     const passwordErr = new Error('Password required');
     passwordErr.name = 'PasswordException';
-    pdfMocks.getDocument.mockReturnValueOnce({
+    pdfMocks.getDocument.mockImplementationOnce(() => ({
+      // Created on call, so the rejection always has a handler.
       promise: Promise.reject(passwordErr),
       destroy: vi.fn().mockResolvedValue(undefined),
-    });
+    }));
 
     await user.click(screen.getByRole('button', { name: 'Próximo anexo' }));
 
@@ -546,7 +543,7 @@ describe('Task attachment cards and AttachmentViewer', () => {
       expect(destroyTask).toHaveBeenCalled();
       expect(pdfMocks.destroyWorker).toHaveBeenCalled();
       expect(pdfMocks.terminatePort).toHaveBeenCalled();
-      expect(screen.getByText(/Este PDF está protegido por senha/)).toBeInTheDocument();
+      expect(screen.getByText(/PDF protegido por senha/)).toBeInTheDocument();
     });
   });
 

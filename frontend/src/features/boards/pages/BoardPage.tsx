@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Columns3, List, Plus, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCurrentUser } from '@/features/auth/api/authApi';
 import { useBoardTasks, useCreateTask, useMoveTask } from '@/features/tasks/api/tasksApi';
 import { CreateTaskDialog } from '@/features/tasks/components/CreateTaskDialog';
 import { TaskDetailDrawer } from '@/features/tasks/components/TaskDetailDrawer';
@@ -33,8 +34,9 @@ export function BoardPage() {
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [isDraggingCard, setIsDraggingCard] = useState(false);
 
-  const { view, filters, taskId } = parseBoardSearchParams(searchParams);
+  const { view, filters, mine, taskId } = parseBoardSearchParams(searchParams);
 
+  const { data: currentUser } = useCurrentUser();
   const { data: team } = useTeam(teamId);
   const { data: members } = useTeamMembers(teamId);
   const {
@@ -94,6 +96,23 @@ export function BoardPage() {
     setSearchParams((prev) => updateBoardSearchParams(prev, { filters: patch }), {
       replace: true,
     });
+  }
+
+  function handleToggleMine() {
+    setSearchParams((prev) => updateBoardSearchParams(prev, { mine: !mine }), {
+      replace: true,
+    });
+  }
+
+  function handleClearAllFilters() {
+    setSearchParams(
+      (prev) =>
+        updateBoardSearchParams(prev, {
+          filters: EMPTY_BOARD_FILTERS,
+          mine: false,
+        }),
+      { replace: true },
+    );
   }
 
   function handleOpenTask(nextTaskId: string) {
@@ -179,6 +198,10 @@ export function BoardPage() {
 
   const taskList = tasks ?? [];
   const memberList = members ?? [];
+  const listViewTasks =
+    mine && currentUser
+      ? taskList.filter((task) => task.assignee?.id === currentUser.id)
+      : taskList;
 
   return (
     <div className="space-y-5">
@@ -286,10 +309,13 @@ export function BoardPage() {
 
       <BoardFilterBar
         filters={filters}
+        mine={mine}
         statuses={board.statuses}
         labels={board.labels}
         members={memberList}
         onChange={handleFiltersChange}
+        onToggleMine={handleToggleMine}
+        onClearAll={handleClearAllFilters}
       />
 
       {isTasksPending ? (
@@ -331,9 +357,9 @@ export function BoardPage() {
           boardId={board.id}
           teamId={resolvedTeamId}
           statuses={board.statuses}
-          tasks={taskList}
-          hasFilters={hasActiveFilters(filters)}
-          onClearFilters={() => handleFiltersChange(EMPTY_BOARD_FILTERS)}
+          tasks={listViewTasks}
+          hasFilters={hasActiveFilters(filters) || mine}
+          onClearFilters={handleClearAllFilters}
           onCreateTask={() => setCreateTaskOpen(true)}
           onSelectTask={handleOpenTask}
         />
@@ -345,9 +371,11 @@ export function BoardPage() {
           statuses={board.statuses}
           tasks={taskList}
           hasFilters={hasActiveFilters(filters)}
+          onlyMine={mine}
+          currentUserId={currentUser?.id}
           moveError={moveTask.error}
           isCreatingTask={createTask.isPending}
-          onClearFilters={() => handleFiltersChange(EMPTY_BOARD_FILTERS)}
+          onClearFilters={handleClearAllFilters}
           onDismissMoveError={() => moveTask.reset()}
           onSelectTask={handleOpenTask}
           onMoveTask={(move) => {
@@ -357,7 +385,12 @@ export function BoardPage() {
           onDraggingChange={setIsDraggingCard}
           onQuickCreate={(statusId, title, onSuccess) => {
             createTask.mutate(
-              { title, statusId, priority: 'MEDIUM' },
+              {
+                title,
+                statusId,
+                priority: 'MEDIUM',
+                ...(mine && currentUser ? { assigneeId: currentUser.id } : {}),
+              },
               {
                 onSuccess: () => onSuccess(),
               },
@@ -374,6 +407,7 @@ export function BoardPage() {
         statuses={board.statuses}
         labels={board.labels}
         members={memberList}
+        defaultAssigneeId={mine ? currentUser?.id : undefined}
       />
 
       <TaskDetailDrawer

@@ -12,6 +12,7 @@ export interface BoardFilterState {
 export interface ParsedBoardUrlState {
   view: BoardViewMode;
   filters: BoardFilterState;
+  mine: boolean;
   taskId: string | null;
 }
 
@@ -42,10 +43,12 @@ export function parseBoardSearchParams(
 ): ParsedBoardUrlState {
   const rawView = searchParams.get('view');
   const view: BoardViewMode = rawView === 'list' ? 'list' : 'board';
+  const mine = searchParams.get('mine') === '1';
   const taskId = searchParams.get('task')?.trim() || null;
 
   return {
     view,
+    mine,
     taskId,
     filters: {
       status: dedupeNonEmpty(searchParams.getAll('status')),
@@ -63,11 +66,13 @@ export function updateBoardSearchParams(
   patch: {
     view?: BoardViewMode;
     filters?: Partial<BoardFilterState>;
+    mine?: boolean;
     taskId?: string | null;
   },
 ): URLSearchParams {
   const parsed = parseBoardSearchParams(current);
   const nextView = patch.view ?? parsed.view;
+  const nextMine = patch.mine !== undefined ? patch.mine : parsed.mine;
   const nextTaskId = patch.taskId !== undefined ? patch.taskId : parsed.taskId;
   const nextFilters: BoardFilterState = {
     ...parsed.filters,
@@ -77,6 +82,9 @@ export function updateBoardSearchParams(
   const params = new URLSearchParams();
   if (nextView === 'list') {
     params.set('view', 'list');
+  }
+  if (nextMine) {
+    params.set('mine', '1');
   }
 
   for (const statusId of dedupeNonEmpty(nextFilters.status)) {

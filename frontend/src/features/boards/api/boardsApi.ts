@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { teamReportsPrefixKey } from '@/features/reports/api/reportsApi';
+import { teamHomeQueryKey } from '@/features/teams/api/teamsApi';
 import { apiClient } from '@/shared/api/client';
 import { ApiError, isApiProblem } from '@/shared/api/problemDetail';
 import type { components } from '@/shared/api/schema';
@@ -92,6 +93,7 @@ export function useCreateBoard(teamId: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
         queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
       ]);
     },
   });
@@ -122,6 +124,7 @@ export function useUpdateBoard(teamId: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: teamBoardsQueryKey(teamId) }),
         queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+        queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
       ]);
     },
   });
@@ -149,6 +152,9 @@ export function useDeleteBoard(teamId: string) {
       });
       void queryClient.invalidateQueries({
         queryKey: teamReportsPrefixKey(teamId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: teamHomeQueryKey(teamId),
       });
       setTimeout(() => {
         queryClient.removeQueries({ queryKey: boardQueryKey(boardId), type: 'inactive' });
@@ -184,6 +190,7 @@ export function useCreateStatus(boardId: string, teamId?: string) {
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -224,6 +231,7 @@ export function useUpdateStatus(boardId: string, teamId?: string) {
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -285,6 +293,7 @@ export function useReorderStatuses(boardId: string, teamId?: string) {
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);
@@ -314,6 +323,7 @@ export function useDeleteStatus(boardId: string, teamId?: string) {
       if (teamId) {
         invalidations.push(
           queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+          queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
         );
       }
       await Promise.all(invalidations);

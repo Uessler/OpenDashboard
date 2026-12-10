@@ -454,9 +454,7 @@ describe('Phase 4: notification hooks in create modal and task drawer', () => {
         name: 'Ativar ou pausar notificação: Quando movida para Concluído',
       }),
     );
-    expect(
-      await screen.findByText('Outra pessoa salvou antes de você'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Conflito de edição')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Recarregar' }));
     await waitFor(() => {
       expect(within(dialog).getByText('Pausada')).toBeInTheDocument();
@@ -469,9 +467,7 @@ describe('Phase 4: notification hooks in create modal and task drawer', () => {
       }),
     );
     expect(
-      within(dialog).getByText(
-        'Destinatários que saíram da equipe foram desmarcados automaticamente.',
-      ),
+      within(dialog).getByText('Ex-membros foram removidos dos destinatários.'),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('checkbox', { name: 'Bruno Costa' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
@@ -650,9 +646,7 @@ describe('Phase 4: notification hooks in create modal and task drawer', () => {
     await user.click(anaCheckbox);
     await user.click(within(dialog).getByRole('button', { name: 'Criar tarefa' }));
     expect(
-      await within(dialog).findByText(
-        'Todos os destinatários precisam ser membros ativos desta equipe.',
-      ),
+      await within(dialog).findByText('Os destinatários devem ser membros da equipe.'),
     ).toBeInTheDocument();
   });
 });

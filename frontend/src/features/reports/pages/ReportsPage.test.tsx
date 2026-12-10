@@ -345,6 +345,9 @@ describe('ReportsPage and sidebar navigation', () => {
           },
         ]);
       }
+      if (pathname === `/api/teams/${TEAM_ID}/invitations`) {
+        return jsonResponse([]);
+      }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) {
         return jsonResponse([
           {
@@ -354,6 +357,13 @@ describe('ReportsPage and sidebar navigation', () => {
             updatedAt: '2026-12-02T12:00:00Z',
           },
         ]);
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/home`) {
+        return jsonResponse({
+          myTasks: { count: 0, tasks: [] },
+          boards: [],
+          activity: [],
+        });
       }
       if (pathname === `/api/teams/${TEAM_ID}/reports/progress`) {
         progressQueries.push(searchParams.toString());
@@ -369,7 +379,7 @@ describe('ReportsPage and sidebar navigation', () => {
       throw new Error(`Unexpected request: ${pathname}`);
     });
 
-    renderApp([`/teams/${TEAM_ID}`]);
+    renderApp([`/teams/${TEAM_ID}/members`]);
 
     // Sidebar has Relatórios link right after Membros
     const nav = await screen.findByRole('navigation', { name: 'Navegação principal' });
@@ -428,7 +438,7 @@ describe('ReportsPage and sidebar navigation', () => {
     await waitFor(() => {
       expect(screen.queryByText('Total selecionado')).not.toBeInTheDocument();
     });
-    expect(screen.getByText('saiu da equipe')).toBeInTheDocument();
+    expect(screen.getByText('ex-membro')).toBeInTheDocument();
     expect(screen.getAllByText('↳ #10').length).toBeGreaterThan(0);
   });
 
@@ -460,6 +470,9 @@ describe('ReportsPage and sidebar navigation', () => {
         });
       }
       if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/invitations`) {
+        return jsonResponse([]);
+      }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) {
         return jsonResponse([
           {
@@ -490,57 +503,51 @@ describe('ReportsPage and sidebar navigation', () => {
     );
     expect(screen.getByText('Criadas no período')).toBeInTheDocument();
     expect(screen.getByText('Em aberto agora')).toBeInTheDocument();
-    expect(screen.getByText('Precisam de atenção')).toBeInTheDocument();
+    expect(screen.getByText('Requerem atenção')).toBeInTheDocument();
 
     // Attention section: snapshot hint, 3 groups, reasons, 5-item cap + Ver todas (120) + capped notice
-    expect(screen.getByText('Precisa de atenção')).toBeInTheDocument();
-    expect(screen.getByText('Retrato de agora')).toBeInTheDocument();
+    expect(screen.getByText('Requer atenção')).toBeInTheDocument();
+    expect(screen.getByText('Situação atual')).toBeInTheDocument();
     expect(screen.getByText('Tarefa parada 1')).toBeInTheDocument();
     expect(screen.queryByText('Tarefa parada 6')).not.toBeInTheDocument();
-    expect(screen.getByText('parada há 13 dias')).toBeInTheDocument();
-    expect(screen.getByText('venceu há 5 dias')).toBeInTheDocument();
+    expect(screen.getByText('sem atividade há 13 dias')).toBeInTheDocument();
+    expect(screen.getByText('atrasada há 5 dias')).toBeInTheDocument();
     expect(screen.getByText('Definir escopo do módulo')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ver todas (120)' }));
     expect(screen.getByText('Tarefa parada 6')).toBeInTheDocument();
-    expect(
-      screen.getByText('Mostrando as 100 primeiras de 120 tarefas.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Exibindo 100 de 120 tarefas.')).toBeInTheDocument();
 
     // Deliveries chart: queue sentence + reopened + table details
     expect(
-      screen.getByText(
-        '12 criadas e 9 entregues: entraram 3 a mais do que foram entregues.',
-      ),
+      screen.getByText('12 criadas e 9 entregues: saldo de +3.'),
     ).toBeInTheDocument();
     expect(screen.getByText('2 reabertas.')).toBeInTheDocument();
     expect(screen.getByText('Ver em tabela')).toBeInTheDocument();
 
     // Cycle time: median, p85, low-sample warning (< 5), and multi-board hint
     expect(
-      screen.getByText('Metade das tarefas fica pronta em até').nextElementSibling,
+      screen.getByText('Tempo mediano de conclusão').nextElementSibling,
     ).toHaveTextContent('1,5 dia');
     expect(
-      screen.getByText('85% das tarefas ficam prontas em até').nextElementSibling,
+      screen.getByText('85% concluídas em até').nextElementSibling,
     ).toHaveTextContent('3 dias');
     expect(screen.getByText('com base em 3 tarefas')).toBeInTheDocument();
+    expect(screen.getByText('Amostra pequena. O valor pode variar.')).toBeInTheDocument();
     expect(
-      screen.getByText('Ainda são poucas tarefas para confiar neste número.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Escolha um quadro para ver o tempo em cada coluna.'),
+      screen.getByText('Selecione um quadro para ver o tempo por coluna.'),
     ).toBeInTheDocument();
 
     // Workload section shows former member tag
     expect(screen.getByText('Carga da equipe')).toBeInTheDocument();
-    expect(screen.getAllByText('saiu da equipe').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('ex-membro').length).toBeGreaterThan(0);
 
     // Filtering by a specific board reveals median time per column bars
     unmount();
     renderApp([`/teams/${TEAM_ID}/reports?boardId=${BOARD_ID}`]);
-    expect(await screen.findByText('Tempo mediano em cada coluna')).toBeInTheDocument();
+    expect(await screen.findByText('Tempo mediano por coluna')).toBeInTheDocument();
     expect(
-      screen.queryByText('Escolha um quadro para ver o tempo em cada coluna.'),
+      screen.queryByText('Selecione um quadro para ver o tempo por coluna.'),
     ).not.toBeInTheDocument();
     expect(screen.getByText('1 dia')).toBeInTheDocument();
     expect(screen.getByText('12 h')).toBeInTheDocument();
@@ -571,6 +578,9 @@ describe('ReportsPage and sidebar navigation', () => {
         });
       }
       if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/invitations`) {
+        return jsonResponse([]);
+      }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) {
         return jsonResponse([
           {
@@ -589,7 +599,7 @@ describe('ReportsPage and sidebar navigation', () => {
 
     const { unmount } = renderApp([`/teams/${TEAM_ID}/reports`]);
 
-    expect(await screen.findByText('Nenhuma tarefa ainda')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma tarefa')).toBeInTheDocument();
     const openBoardLink = screen.getByRole('link', { name: 'Abrir quadro' });
     expect(openBoardLink).toHaveAttribute('href', `/teams/${TEAM_ID}/boards/${BOARD_ID}`);
     unmount();
@@ -659,10 +669,10 @@ describe('ReportsPage and sidebar navigation', () => {
     expect(await screen.findByText('Sua carga')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Você vê a sua carga. A das outras pessoas é visível para o dono e os admins.',
+        'Exibindo apenas a sua carga. A visão completa é restrita ao dono e aos admins.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Ainda não há tarefas suficientes.')).toBeInTheDocument();
+    expect(screen.getByText('Dados insuficientes.')).toBeInTheDocument();
     expect(screen.getAllByText('Nenhuma')).toHaveLength(3);
     expect(screen.queryByRole('combobox', { name: 'Pessoa' })).not.toBeInTheDocument();
   });
@@ -706,6 +716,9 @@ describe('ReportsPage and sidebar navigation', () => {
         });
       }
       if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/invitations`) {
+        return jsonResponse([]);
+      }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) {
         return jsonResponse([
           {
@@ -725,9 +738,7 @@ describe('ReportsPage and sidebar navigation', () => {
     const { unmount } = renderApp([`/teams/${TEAM_ID}/reports`]);
 
     expect(
-      await screen.findByText(
-        '1 criada e 0 entregues: entrou 1 a mais do que foi entregue.',
-      ),
+      await screen.findByText('1 criada e 0 entregues: saldo de +1.'),
     ).toBeInTheDocument();
 
     const firstBar = screen.getByRole('button', {
@@ -755,7 +766,7 @@ describe('ReportsPage and sidebar navigation', () => {
     // Escape dismisses tooltip
     await user.keyboard('{Escape}');
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Passe o mouse, toque ou use o teclado sobre uma barra para ver os valores.',
+      'Selecione uma barra para ver os valores.',
     );
 
     // Without person filter, "Sem responsável" is visible
@@ -764,7 +775,7 @@ describe('ReportsPage and sidebar navigation', () => {
     // With person filter, "Sem responsável" block is hidden
     unmount();
     renderApp([`/teams/${TEAM_ID}/reports?userId=${USER_ANA.id}`]);
-    expect(await screen.findByText('Precisa de atenção')).toBeInTheDocument();
+    expect(await screen.findByText('Requer atenção')).toBeInTheDocument();
     expect(screen.queryByText('Sem responsável')).not.toBeInTheDocument();
   });
 
@@ -803,6 +814,9 @@ describe('ReportsPage and sidebar navigation', () => {
         });
       }
       if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/invitations`) {
+        return jsonResponse([]);
+      }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) {
         return jsonResponse(boardsToReturn);
       }
@@ -812,13 +826,13 @@ describe('ReportsPage and sidebar navigation', () => {
       throw new Error(`Unexpected request: ${pathname}`);
     });
 
-    // 1. Board has tasks (taskCount: 5), openNow=0 and no activity in period -> "Nada aconteceu neste período"
+    // 1. Board has tasks (taskCount: 5), openNow=0 and no activity in period -> "Sem dados no período"
     const first = renderApp([`/teams/${TEAM_ID}/reports`]);
-    expect(await screen.findByText('Nada aconteceu neste período')).toBeInTheDocument();
+    expect(await screen.findByText('Sem dados no período')).toBeInTheDocument();
     expect(
-      screen.getByText('Tente outro período ou ajuste os filtros.'),
+      screen.getByText('Selecione outro período ou altere os filtros.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Nenhuma tarefa ainda')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma tarefa')).not.toBeInTheDocument();
     first.unmount();
 
     // 2. openNow > 0 with 0 created/delivered -> shows normal screen with KPI cards
@@ -834,11 +848,11 @@ describe('ReportsPage and sidebar navigation', () => {
     };
     const second = renderApp([`/teams/${TEAM_ID}/reports`]);
     expect(await screen.findByText('Em aberto agora')).toBeInTheDocument();
-    expect(screen.queryByText('Nada aconteceu neste período')).not.toBeInTheDocument();
-    expect(screen.queryByText('Nenhuma tarefa ainda')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sem dados no período')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma tarefa')).not.toBeInTheDocument();
     second.unmount();
 
-    // 3. No board has tasks and no filters -> "Nenhuma tarefa ainda"
+    // 3. No board has tasks and no filters -> "Nenhuma tarefa"
     reportToReturn = EMPTY_PROGRESS_REPORT;
     boardsToReturn = [
       {
@@ -849,7 +863,7 @@ describe('ReportsPage and sidebar navigation', () => {
       },
     ];
     renderApp([`/teams/${TEAM_ID}/reports`]);
-    expect(await screen.findByText('Nenhuma tarefa ainda')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma tarefa')).toBeInTheDocument();
   });
 
   it('retries once with tz=UTC when progress API rejects browser timezone with 400 report.invalid_timezone', async () => {
@@ -899,7 +913,7 @@ describe('ReportsPage and sidebar navigation', () => {
 
     renderApp([`/teams/${TEAM_ID}/reports`]);
 
-    expect(await screen.findByText('Precisa de atenção')).toBeInTheDocument();
+    expect(await screen.findByText('Requer atenção')).toBeInTheDocument();
     expect(requestedTimeZones).toEqual(['Mars/Olympus', 'UTC']);
   });
 
@@ -939,7 +953,7 @@ describe('ReportsPage and sidebar navigation', () => {
 
     expect(
       await screen.findByText(
-        'Você vê o total da equipe e o seu próprio tempo. O detalhe de cada pessoa é visível para o dono e os admins.',
+        'Exibindo o total da equipe e o seu tempo. O detalhamento por pessoa é restrito ao dono e aos admins.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Equipe')).toBeInTheDocument();
@@ -987,6 +1001,9 @@ describe('ReportsPage and sidebar navigation', () => {
         });
       }
       if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/invitations`) {
+        return jsonResponse([]);
+      }
       if (pathname === `/api/teams/${TEAM_ID}/boards`) {
         return jsonResponse(boardsResponse);
       }
@@ -1010,9 +1027,7 @@ describe('ReportsPage and sidebar navigation', () => {
     ]);
 
     expect(
-      await screen.findByText(
-        'A data inicial precisa ser anterior ou igual à data final.',
-      ),
+      await screen.findByText('A data inicial não pode ser posterior à final.'),
     ).toBeInTheDocument();
     expect(reportFetchCount).toBe(0);
     expect(screen.getByRole('button', { name: 'Baixar planilha' })).toBeDisabled();
@@ -1028,7 +1043,7 @@ describe('ReportsPage and sidebar navigation', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'O tempo é registrado dentro de cada tarefa, na seção Tempo gasto. Abra uma tarefa e registre quanto tempo levou. Ou ajuste os filtros acima.',
+        'Registre o tempo na seção Tempo gasto de cada tarefa. Ou altere os filtros.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir quadro' })).toHaveAttribute(
@@ -1043,9 +1058,7 @@ describe('ReportsPage and sidebar navigation', () => {
     boardsResponse = [];
     renderApp([`/teams/${TEAM_ID}/reports?tab=time`]);
     expect(
-      await screen.findByText(
-        'O tempo é registrado dentro de cada tarefa, na seção Tempo gasto. Abra uma tarefa e registre quanto tempo levou.',
-      ),
+      await screen.findByText('Registre o tempo na seção Tempo gasto de cada tarefa.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Abrir quadro' })).not.toBeInTheDocument();
   });

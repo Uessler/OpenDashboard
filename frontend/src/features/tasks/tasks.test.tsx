@@ -504,9 +504,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     });
     expect(checkbox).toBeDisabled();
     expect(
-      screen.getByText(
-        'Marque um status como Finalizado nas configurações do quadro para concluir subtarefas.',
-      ),
+      screen.getByText('Defina um status como Finalizado nas configurações do quadro.'),
     ).toBeInTheDocument();
   });
 
@@ -672,9 +670,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     expect(checkbox).toBeChecked();
     expect(checkbox).toBeDisabled();
     expect(
-      screen.getByText(
-        'Adicione um status não finalizado nas configurações do quadro para reabrir subtarefas.',
-      ),
+      screen.getByText('Crie um status não finalizado nas configurações do quadro.'),
     ).toBeInTheDocument();
   });
 
@@ -773,11 +769,9 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     await user.upload(fileInput, [oversized, emptyFile]);
 
     expect(
-      await screen.findByText('huge.bin: O arquivo excede o limite de 25 MB.'),
+      await screen.findByText('huge.bin: O arquivo excede 25 MB.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('empty.txt: Não é possível enviar um arquivo vazio.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('empty.txt: O arquivo está vazio.')).toBeInTheDocument();
     expect(uploadedFileName).toBeNull();
 
     // Upload valid file via drag-and-drop -> sends multipart field 'file' with X-XSRF-TOKEN header
@@ -961,7 +955,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     // Switch to History tab -> translated timeline entries appear
     await user.click(screen.getByRole('tab', { name: 'Histórico' }));
     expect(
-      await screen.findByText('Ana Silva mudou o status de A fazer para Em andamento'),
+      await screen.findByText('Ana Silva alterou o status de A fazer para Em andamento'),
     ).toBeInTheDocument();
     expect(screen.getByText('Ana Silva criou esta tarefa')).toBeInTheDocument();
   });
@@ -1084,7 +1078,7 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
     await user.type(editBox, ' edição local');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
-    const conflictTitle = await screen.findByText('Outra pessoa salvou antes de você');
+    const conflictTitle = await screen.findByText('Conflito de edição');
     const conflictDialog = conflictTitle.closest('[role="dialog"]') as HTMLElement;
     expect(
       within(conflictDialog).getByText('Nota da Ana edição local'),
@@ -1092,18 +1086,14 @@ describe('Phase 3: task details (subtasks, attachments, comments, history, and c
 
     // Cancel preserves local edit draft
     await user.click(within(conflictDialog).getByRole('button', { name: 'Cancelar' }));
-    expect(
-      screen.queryByText('Outra pessoa salvou antes de você'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Conflito de edição')).not.toBeInTheDocument();
     expect(
       (screen.getByLabelText('Editar texto do comentário') as HTMLTextAreaElement).value,
     ).toBe('Nota da Ana edição local');
 
     // Retry -> Reload fetches fresh version
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
-    const retryConflictTitle = await screen.findByText(
-      'Outra pessoa salvou antes de você',
-    );
+    const retryConflictTitle = await screen.findByText('Conflito de edição');
     const retryConflictDialog = retryConflictTitle.closest(
       '[role="dialog"]',
     ) as HTMLElement;

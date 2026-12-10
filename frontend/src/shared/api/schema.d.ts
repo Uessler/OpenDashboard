@@ -679,6 +679,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams/{teamId}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the team home dashboard
+         * @description Returns the caller's open tasks, board progress and the latest team activity. The activity feed excludes comment text and time entries. Personal access tokens cannot access this endpoint.
+         */
+        get: operations["getTeamHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams/{teamId}/reports/progress": {
         parameters: {
             query?: never;
@@ -964,6 +984,40 @@ export interface components {
             /** Format: date */
             workedOn: string;
         };
+        HomeActivity: {
+            actor: components["schemas"]["TaskUser"];
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            boardId: string;
+            boardName: string;
+            /** @enum {string|null} */
+            field: "created" | "status" | "assignee" | "dueDate" | "attachment" | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "HISTORY" | "COMMENT";
+            newValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["HistoryTimeEntry"] | components["schemas"]["Label"][];
+            oldValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["HistoryTimeEntry"] | components["schemas"]["Label"][];
+            /** Format: uuid */
+            taskId: string;
+            /** Format: int64 */
+            taskNumber: number;
+            taskTitle: string;
+        };
+        HomeBoard: {
+            /** Format: uuid */
+            boardId: string;
+            /** Format: int64 */
+            finished: number;
+            /** Format: int64 */
+            inProgress: number;
+            /** Format: date-time */
+            lastActivityAt: string;
+            name: string;
+            /** Format: int64 */
+            notStarted: number;
+        };
         Hook: {
             active: boolean;
             /** @enum {string} */
@@ -1079,6 +1133,33 @@ export interface components {
             beforeTaskId?: string;
             /** Format: uuid */
             statusId: string;
+        };
+        MyTask: {
+            /** Format: uuid */
+            boardId: string;
+            boardName: string;
+            /** Format: date */
+            dueDate: string | null;
+            /** Format: uuid */
+            finishStatusId: string | null;
+            /** Format: int64 */
+            parentNumber: number | null;
+            /** @enum {string} */
+            priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+            started: boolean;
+            /** Format: uuid */
+            statusId: string;
+            statusName: string;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: int64 */
+            taskNumber: number;
+            taskTitle: string;
+        };
+        MyTasks: {
+            /** Format: int64 */
+            count: number;
+            tasks: components["schemas"]["MyTask"][];
         };
         ProgressAttention: {
             overdue: components["schemas"]["ProgressAttentionList"];
@@ -1359,6 +1440,11 @@ export interface components {
             /** @enum {string} */
             myRole: "OWNER" | "ADMIN" | "MEMBER";
             name: string;
+        };
+        TeamHome: {
+            activity: components["schemas"]["HomeActivity"][];
+            boards: components["schemas"]["HomeBoard"][];
+            myTasks: components["schemas"]["MyTasks"];
         };
         TeamNameRequest: {
             name: string;
@@ -3030,6 +3116,31 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTeamHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Team home dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamHome"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

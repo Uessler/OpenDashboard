@@ -51,35 +51,19 @@ describe('progressReport helpers', () => {
   it('formats queue sentence with singular/plural agreement when created, delivered, or delta is 1', () => {
     const tPt = i18n.getFixedT('pt-BR');
     expect(formatQueueSentence(12, 9, tPt)).toBe(
-      '12 criadas e 9 entregues: entraram 3 a mais do que foram entregues.',
+      '12 criadas e 9 entregues: saldo de +3.',
     );
-    expect(formatQueueSentence(1, 0, tPt)).toBe(
-      '1 criada e 0 entregues: entrou 1 a mais do que foi entregue.',
-    );
-    expect(formatQueueSentence(0, 1, tPt)).toBe(
-      '0 criadas e 1 entregue: foi entregue 1 a mais do que entrou.',
-    );
-    expect(formatQueueSentence(1, 1, tPt)).toBe(
-      '1 criada e 1 entregue: entrou o mesmo tanto que foi entregue.',
-    );
-    expect(formatQueueSentence(3, 1, tPt)).toBe(
-      '3 criadas e 1 entregue: entraram 2 a mais do que foram entregues.',
-    );
-    expect(formatQueueSentence(1, 3, tPt)).toBe(
-      '1 criada e 3 entregues: foram entregues 2 a mais do que entraram.',
-    );
+    expect(formatQueueSentence(1, 0, tPt)).toBe('1 criada e 0 entregues: saldo de +1.');
+    expect(formatQueueSentence(0, 1, tPt)).toBe('0 criadas e 1 entregue: saldo de -1.');
+    expect(formatQueueSentence(1, 1, tPt)).toBe('1 criada e 1 entregue: saldo zero.');
+    expect(formatQueueSentence(3, 1, tPt)).toBe('3 criadas e 1 entregue: saldo de +2.');
+    expect(formatQueueSentence(1, 3, tPt)).toBe('1 criada e 3 entregues: saldo de -2.');
     expect(formatQueueSentence(0, 0, tPt)).toBe('0 criadas e 0 entregues.');
 
     const tEn = i18n.getFixedT('en');
-    expect(formatQueueSentence(1, 0, tEn)).toBe(
-      '1 created and 0 delivered: 1 more came in than was delivered.',
-    );
-    expect(formatQueueSentence(0, 1, tEn)).toBe(
-      '0 created and 1 delivered: 1 more was delivered than came in.',
-    );
-    expect(formatQueueSentence(5, 7, tEn)).toBe(
-      '5 created and 7 delivered: 2 more were delivered than came in.',
-    );
+    expect(formatQueueSentence(1, 0, tEn)).toBe('1 created and 0 delivered: net +1.');
+    expect(formatQueueSentence(0, 1, tEn)).toBe('0 created and 1 delivered: net -1.');
+    expect(formatQueueSentence(5, 7, tEn)).toBe('5 created and 7 delivered: net -2.');
   });
 
   it('formats cycle durations including less than 5 min for 0 h / < 3 min across pt-BR and en', async () => {

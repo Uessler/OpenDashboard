@@ -80,9 +80,7 @@ describe('AccessTokensPage', () => {
 
     renderPage();
 
-    expect(
-      await screen.findByText('Você ainda não criou nenhum token pessoal.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum token.')).toBeInTheDocument();
   });
 
   it('shows error state with retry button when loading fails', async () => {
@@ -102,9 +100,7 @@ describe('AccessTokensPage', () => {
     const retryButton = await screen.findByRole('button', { name: 'Tentar novamente' });
     await user.click(retryButton);
 
-    expect(
-      await screen.findByText('Você ainda não criou nenhum token pessoal.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum token.')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -144,13 +140,13 @@ describe('AccessTokensPage', () => {
     const user = userEvent.setup();
     const { queryClient } = renderPage();
 
-    await screen.findByText('Você ainda não criou nenhum token pessoal.');
+    await screen.findByText('Nenhum token.');
 
     const nameInput = screen.getByLabelText('Nome');
     await user.type(nameInput, 'Cursor Work');
     await user.click(screen.getByRole('button', { name: 'Criar token' }));
 
-    expect(await screen.findByText(/não será mostrado de novo/i)).toBeInTheDocument();
+    expect(await screen.findByText(/não será exibido novamente/i)).toBeInTheDocument();
 
     const tokenField = screen.getByLabelText('Token pessoal') as HTMLInputElement;
     expect(tokenField).toHaveAttribute('readonly');
@@ -209,9 +205,7 @@ describe('AccessTokensPage', () => {
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Revogar' }));
 
-    expect(
-      await screen.findByText('Você ainda não criou nenhum token pessoal.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum token.')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Tokens ativos' })).toHaveFocus();
     });

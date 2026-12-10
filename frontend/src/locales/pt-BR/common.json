@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "OpenDashboard",
-    "tagline": "Organize equipes, quadros e tarefas com clareza."
+    "name": "OpenDashboard"
   },
   "common": {
     "retry": "Tentar novamente",
@@ -41,7 +40,7 @@
     "switchTeam": "Trocar de equipe",
     "switchTeamSuffix": ", trocar de equipe",
     "createTeam": "Nova equipe",
-    "noTeams": "Nenhuma equipe ainda",
+    "noTeams": "Nenhuma equipe",
     "teamsError": "Não foi possível carregar as equipes.",
     "createBoard": "Novo quadro",
     "noBoards": "Nenhum quadro nesta equipe.",
@@ -66,9 +65,8 @@
   "auth": {
     "login": {
       "title": "Entrar no OpenDashboard",
-      "subtitle": "Acesse seus quadros e tarefas com sua conta Google.",
+      "subtitle": "Entre com sua conta Google.",
       "googleButton": "Entrar com Google",
-      "footerHint": "Acesso exclusivo via conta Google.",
       "dividerOr": "ou",
       "devSectionTitle": "Acesso de desenvolvimento",
       "devBadge": "DEV",
@@ -102,9 +100,9 @@
     },
     "create": {
       "firstTeamTitle": "Olá, {{name}}",
-      "firstTeamSubtitle": "Crie sua primeira equipe para começar a organizar membros, quadros e tarefas.",
+      "firstTeamSubtitle": "Crie uma equipe para começar.",
       "title": "Criar nova equipe",
-      "subtitle": "Defina um nome para a equipe. Você começará como dono e poderá convidar outras pessoas em seguida.",
+      "subtitle": "Você será o dono da equipe e poderá convidar membros.",
       "nameLabel": "Nome da equipe",
       "namePlaceholder": "Ex.: Produto, Engenharia",
       "submit": "Criar equipe",
@@ -115,23 +113,68 @@
     "overview": {
       "memberCount_one": "{{count}} membro",
       "memberCount_other": "{{count}} membros",
-      "yourRole": "Seu papel",
-      "manageMembers": "Gerenciar membros",
-      "viewMembers": "Ver membros",
-      "renameTitle": "Nome da equipe",
+      "renameTitle": "Renomear equipe",
       "renamePlaceholder": "Nome da equipe",
-      "renameSuccess": "Nome da equipe atualizado.",
-      "boardsSectionTitle": "Quadros",
-      "boardsSectionDescription": "Crie quadros para acompanhar entregas em kanban ou lista.",
-      "membersSectionTitle": "Membros e convites",
-      "membersSectionDescription": "Veja quem participa da equipe, gerencie papéis e envie convites por e-mail.",
       "notFoundTitle": "Equipe não encontrada",
       "notFoundDescription": "Esta equipe não existe ou você não tem acesso a ela.",
       "backToTeams": "Voltar para minhas equipes"
     },
+    "home": {
+      "greeting": "Olá, {{name}}",
+      "chooseBoardForTask": "Selecione o quadro",
+      "showMore": "Ver mais",
+      "myTasks": {
+        "title": "Minhas tarefas",
+        "empty": "Nenhuma tarefa pendente.",
+        "completeAriaLabel": "Finalizar #{{number}} {{title}}",
+        "completedToast": "Tarefa #{{number}} finalizada",
+        "undo": "Desfazer",
+        "dueToday": "hoje",
+        "dueOverdue_one": "atrasada há {{count}} dia",
+        "dueOverdue_other": "atrasada há {{count}} dias",
+        "groups": {
+          "overdue": "Atrasadas",
+          "today": "Hoje",
+          "next7Days": "Próximos 7 dias",
+          "inProgress": "Em andamento",
+          "todo": "A fazer"
+        }
+      },
+      "teamNumbers": {
+        "title": "Equipe",
+        "openNow": "Em aberto",
+        "needsAttention": "Requerem atenção",
+        "deliveredWeek": "Entregues na semana"
+      },
+      "boards": {
+        "noTasks": "Sem tarefas",
+        "finishedCount_one": "{{count}} finalizada",
+        "finishedCount_other": "{{count}} finalizadas",
+        "inProgressCount": "{{count}} em andamento",
+        "notStartedCount": "{{count}} a fazer",
+        "legend": "{{finished}} · {{inProgress}} · {{notStarted}}",
+        "lastActivity": "atualizado {{time}}"
+      },
+      "activity": {
+        "title": "Atividade",
+        "empty": "Nenhuma atividade.",
+        "you": "Você",
+        "created": "{{actor}} criou a tarefa",
+        "moved": "{{actor}} moveu de {{from}} para {{to}}",
+        "movedTo": "{{actor}} moveu para {{to}}",
+        "assigned": "{{actor}} atribuiu a tarefa a {{assignee}}",
+        "unassigned": "{{actor}} removeu o responsável",
+        "dueDateSet": "{{actor}} definiu o prazo para {{date}}",
+        "dueDateRemoved": "{{actor}} removeu o prazo",
+        "attached": "{{actor}} anexou {{fileName}}",
+        "attachmentRemoved": "{{actor}} removeu o anexo {{fileName}}",
+        "commented": "{{actor}} comentou",
+        "updated": "{{actor}} atualizou a tarefa"
+      }
+    },
     "members": {
       "title": "Membros",
-      "subtitle": "Gerencie quem tem acesso à equipe {{teamName}} e seus papéis.",
+      "subtitle": "Pessoas com acesso à equipe {{teamName}}.",
       "table": {
         "member": "Membro",
         "role": "Papel",
@@ -144,17 +187,17 @@
       "leaveButton": "Sair da equipe",
       "removeDialog": {
         "title": "Remover membro",
-        "description": "Tem certeza de que deseja remover {{name}} da equipe {{teamName}}? Essa pessoa perderá acesso imediatamente.",
+        "description": "{{name}} perderá o acesso à equipe {{teamName}}.",
         "confirm": "Remover membro"
       },
       "leaveDialog": {
         "title": "Sair da equipe",
-        "description": "Tem certeza de que deseja sair de {{teamName}}? Você precisará de um novo convite para voltar.",
+        "description": "Para retornar à equipe {{teamName}}, será necessário um novo convite.",
         "confirm": "Sair da equipe"
       },
       "invite": {
         "title": "Convidar pessoa",
-        "description": "Enviamos um convite por e-mail válido por 7 dias.",
+        "description": "O convite é enviado por e-mail e expira em 7 dias.",
         "emailLabel": "E-mail",
         "emailPlaceholder": "colega@empresa.com",
         "roleLabel": "Papel",
@@ -165,7 +208,7 @@
       },
       "invitations": {
         "title": "Convites pendentes",
-        "empty": "Nenhum convite pendente no momento.",
+        "empty": "Nenhum convite pendente.",
         "email": "E-mail",
         "role": "Papel",
         "expiresAt": "Expira em",
@@ -173,7 +216,7 @@
         "revokeButton": "Revogar",
         "revokeDialog": {
           "title": "Revogar convite",
-          "description": "O link enviado para {{email}} deixará de funcionar imediatamente.",
+          "description": "O link enviado para {{email}} deixará de funcionar.",
           "confirm": "Revogar convite"
         }
       }
@@ -192,7 +235,7 @@
       "goneTitle": "Convite indisponível",
       "goneDescription": "Este convite expirou, já foi aceito ou foi revogado.",
       "notFoundTitle": "Convite não encontrado",
-      "notFoundDescription": "Verifique se o link do convite está completo ou peça um novo convite.",
+      "notFoundDescription": "Verifique o link ou solicite um novo convite.",
       "goHome": "Ir para o início"
     }
   },
@@ -200,18 +243,15 @@
     "list": {
       "title": "Quadros",
       "createButton": "Novo quadro",
-      "emptyTitle": "Nenhum quadro criado ainda",
-      "emptyDescription": "Crie o primeiro quadro desta equipe para organizar tarefas em kanban ou lista.",
-      "taskCount_one": "{{count}} tarefa",
-      "taskCount_other": "{{count}} tarefas",
-      "updatedAt": "Atualizado em {{date}}",
-      "renameAction": "Renomear",
+      "emptyTitle": "Nenhum quadro",
+      "emptyDescription": "Crie o primeiro quadro da equipe.",
+      "renameAction": "Editar",
       "deleteAction": "Excluir",
       "actionsMenuLabel": "Ações do quadro {{name}}"
     },
     "createDialog": {
       "title": "Novo quadro",
-      "description": "O quadro nasce com os status padrão prontos para uso.",
+      "description": "O quadro inicia com A fazer, Em andamento e Concluído.",
       "nameLabel": "Nome do quadro",
       "namePlaceholder": "Ex.: Sprint atual, Roadmap",
       "descriptionLabel": "Descrição (opcional)",
@@ -221,13 +261,13 @@
       "validationNameMaxLength": "O nome do quadro deve ter no máximo {{max}} caracteres."
     },
     "renameDialog": {
-      "title": "Renomear quadro",
-      "description": "Atualize o nome ou a descrição do quadro.",
+      "title": "Editar quadro",
+      "description": "Nome e descrição do quadro.",
       "submit": "Salvar alterações"
     },
     "deleteDialog": {
       "title": "Excluir quadro",
-      "description": "Tem certeza de que deseja excluir o quadro {{name}}? Todas as tarefas, status e etiquetas dele serão removidos permanentemente.",
+      "description": "O quadro {{name}} e todas as suas tarefas, status e etiquetas serão excluídos permanentemente.",
       "confirm": "Excluir quadro"
     },
     "workspace": {
@@ -251,6 +291,7 @@
     "filters": {
       "searchPlaceholder": "Buscar por título ou descrição...",
       "searchLabel": "Buscar tarefas",
+      "onlyMine": "Minhas tarefas",
       "status": "Status",
       "assignee": "Responsável",
       "assigneeAll": "Todos os responsáveis",
@@ -262,7 +303,7 @@
       "clearAll": "Limpar filtros",
       "noLabels": "Nenhuma etiqueta neste quadro",
       "emptyResultTitle": "Nenhuma tarefa encontrada",
-      "emptyResultDescription": "Tente ajustar ou limpar os filtros ativos."
+      "emptyResultDescription": "Altere ou limpe os filtros."
     },
     "kanban": {
       "emptyColumn": "Sem tarefas",
@@ -275,10 +316,13 @@
       "collapseColumn": "Recolher coluna {{status}}",
       "expandColumn_one": "Expandir coluna {{status}}, {{count}} tarefa",
       "expandColumn_other": "Expandir coluna {{status}}, {{count}} tarefas",
-      "moveError": "Não foi possível mover a tarefa. A posição anterior foi restaurada.",
-      "filteredDragHint": "Arraste desativado enquanto há filtros ativos.",
+      "showOldDone_one": "Exibir {{count}} finalizada há mais de 14 dias",
+      "showOldDone_other": "Exibir {{count}} finalizadas há mais de 14 dias",
+      "hideOldDone": "Ocultar finalizadas há mais de 14 dias",
+      "moveError": "Não foi possível mover a tarefa.",
+      "filteredDragHint": "Limpe os filtros para reordenar as tarefas.",
       "dnd": {
-        "instructions": "Para pegar um card, pressione espaço. Use as setas para mover e pressione espaço novamente para soltar, ou escape para cancelar.",
+        "instructions": "Para mover uma tarefa, pressione espaço. Use as setas e pressione espaço novamente para soltar, ou escape para cancelar.",
         "pickedUp": "Card #{{number}} {{title}} selecionado.",
         "movedOverColumn": "Card #{{number}} {{title}} sobre a coluna {{status}}.",
         "movedOverCard": "Card #{{number}} {{title}} sobre #{{overNumber}} {{overTitle}} na coluna {{status}}.",
@@ -298,8 +342,8 @@
       "sortBy": "Ordenar por {{column}}",
       "unassigned": "Sem responsável",
       "noDueDate": "—",
-      "emptyTitle": "Nenhuma tarefa ainda",
-      "emptyDescription": "Crie uma tarefa para começar a acompanhar o trabalho neste quadro."
+      "emptyTitle": "Nenhuma tarefa",
+      "emptyDescription": "Crie a primeira tarefa deste quadro."
     },
     "settings": {
       "title": "Configurações do quadro",
@@ -310,11 +354,11 @@
         "descriptionLabel": "Descrição",
         "saved": "Alterações salvas.",
         "dangerTitle": "Zona de perigo",
-        "dangerDescription": "Excluir este quadro apaga permanentemente todas as tarefas, status e etiquetas."
+        "dangerDescription": "Exclui o quadro com todas as tarefas, status e etiquetas."
       },
       "statuses": {
         "title": "Status",
-        "description": "Crie as colunas que quiser e arraste para reordenar. Marque como Finalizado as colunas em que a tarefa já terminou, como Concluído ou Cancelado: elas contam no progresso das subtarefas e não aparecem como atrasadas. Desmarque 'Conta como entrega' em status como Cancelado. Um status só pode ser excluído quando estiver vazio.",
+        "description": "Arraste para reordenar. Marque Finalizado nas colunas de encerramento, como Concluído ou Cancelado. Em Cancelado, desmarque Conta como entrega. Somente colunas vazias podem ser excluídas.",
         "namePlaceholder": "Nome do novo status",
         "nameLabel": "Nome do status",
         "addButton": "Adicionar status",
@@ -330,7 +374,7 @@
         "deleteButton": "Excluir",
         "deleteAriaLabel": "Excluir {{name}}",
         "deleteDialogTitle": "Excluir status",
-        "deleteDialogDescription": "Tem certeza de que deseja excluir o status {{name}}?",
+        "deleteDialogDescription": "O status {{name}} será excluído.",
         "dnd": {
           "instructions": "Para reordenar um status, pressione espaço, mova com as setas para cima ou para baixo e pressione espaço para soltar.",
           "pickedUp": "Status {{name}} selecionado.",
@@ -341,15 +385,15 @@
       },
       "labels": {
         "title": "Etiquetas",
-        "description": "Crie etiquetas com cores fixas para classificar tarefas neste quadro.",
+        "description": "Categorias para as tarefas do quadro.",
         "nameLabel": "Nome da etiqueta",
         "namePlaceholder": "Ex.: Bug, Design, Backend",
         "colorLabel": "Cor",
         "addButton": "Adicionar etiqueta",
-        "empty": "Nenhuma etiqueta criada ainda.",
+        "empty": "Nenhuma etiqueta.",
         "deleteAriaLabel": "Excluir {{name}}",
         "deleteDialogTitle": "Excluir etiqueta",
-        "deleteDialogDescription": "Excluir a etiqueta {{name}} também a removerá de todas as tarefas.",
+        "deleteDialogDescription": "A etiqueta {{name}} será removida de todas as tarefas.",
         "colors": {
           "gray": "Cinza",
           "red": "Vermelho",
@@ -374,13 +418,13 @@
     },
     "createModal": {
       "title": "Nova tarefa",
-      "description": "Preencha os detalhes da tarefa para adicioná-la ao quadro.",
+      "description": "Apenas o título é obrigatório.",
       "submit": "Criar tarefa"
     },
     "voice": {
       "openButton": "Criar por voz",
       "backToForm": "Voltar ao formulário",
-      "screenDescription": "Crie uma tarefa ditando título e descrição por voz.",
+      "screenDescription": "Dite o título e a descrição.",
       "recordTitle": "Gravar título",
       "recordDescription": "Gravar descrição",
       "tapAndSpeak": "Toque e fale",
@@ -396,20 +440,20 @@
       "transcribing": "Transcrevendo…",
       "speakNow": "Fale agora…",
       "tapAnywhereToStop": "Toque em qualquer lugar para terminar",
-      "titleOverflowNotice": "O título passou de {{max}} caracteres; o restante foi movido para o início da descrição.",
+      "titleOverflowNotice": "O título é limitado a {{max}} caracteres. O excedente foi movido para a descrição.",
       "errors": {
-        "notAllowed": "O microfone está bloqueado. Libere nas permissões do site no navegador.",
-        "network": "É preciso estar conectado à internet para transcrever voz.",
-        "audioCapture": "Nenhum microfone foi encontrado neste dispositivo.",
-        "generic": "Não foi possível usar o reconhecimento de voz. Tente novamente ou digite pelo ícone de lápis."
+        "notAllowed": "Microfone bloqueado. Libere o acesso nas permissões do navegador.",
+        "network": "O reconhecimento de voz requer conexão com a internet.",
+        "audioCapture": "Nenhum microfone encontrado.",
+        "generic": "Falha no reconhecimento de voz. Tente novamente ou use o teclado."
       }
     },
     "fields": {
       "title": "Título",
-      "titlePlaceholder": "O que precisa ser feito?",
+      "titlePlaceholder": "Título da tarefa",
       "description": "Descrição",
-      "descriptionPlaceholder": "Detalhes, contexto ou critérios em markdown...",
-      "descriptionEmpty": "Clique para adicionar uma descrição em markdown...",
+      "descriptionPlaceholder": "Detalhes da tarefa",
+      "descriptionEmpty": "Adicionar descrição",
       "editDescriptionLabel": "Editar descrição",
       "status": "Status",
       "priority": "Prioridade",
@@ -426,18 +470,18 @@
     },
     "drawer": {
       "loading": "Carregando tarefa...",
-      "notFound": "Esta tarefa não foi encontrada ou foi excluída.",
-      "externalUpdateBanner": "Esta tarefa foi alterada por outra pessoa.",
+      "notFound": "Tarefa não encontrada.",
+      "externalUpdateBanner": "Tarefa alterada por outra pessoa.",
       "externalUpdateReload": "Recarregar",
       "saved": "Salvo",
       "deleteButton": "Excluir tarefa",
       "deleteDialogTitle": "Excluir tarefa",
-      "deleteDialogDescription": "Tem certeza de que deseja excluir #{{number}} {{title}}? Essa ação não pode ser desfeita.",
-      "deleteWithSubtasksDescription_one": "Tem certeza de que deseja excluir #{{number}} {{title}}? A {{count}} subtarefa vinculada também será excluída. Essa ação não pode ser desfeita.",
-      "deleteWithSubtasksDescription_other": "Tem certeza de que deseja excluir #{{number}} {{title}}? As {{count}} subtarefas vinculadas também serão excluídas. Essa ação não pode ser desfeita.",
-      "deleteTimeWarning": "O tempo registrado nela ({{duration}}) também será apagado.",
+      "deleteDialogDescription": "#{{number}} {{title}} será excluída permanentemente.",
+      "deleteWithSubtasksDescription_one": "#{{number}} {{title}} e sua subtarefa serão excluídas permanentemente.",
+      "deleteWithSubtasksDescription_other": "#{{number}} {{title}} e suas {{count}} subtarefas serão excluídas permanentemente.",
+      "deleteTimeWarning": "O tempo registrado ({{duration}}) também será excluído.",
       "deleteConfirm": "Excluir tarefa",
-      "overdue": "Vencido",
+      "overdue": "Atrasada",
       "parentLinkLabel": "Voltar para a tarefa pai #{{number}} {{title}}"
     },
     "fullPage": {
@@ -466,14 +510,14 @@
       "title": "Subtarefas",
       "progress": "{{done}}/{{total}}",
       "progressLabel": "Progresso das subtarefas: {{done}} de {{total}} finalizadas",
-      "empty": "Nenhuma subtarefa ainda.",
+      "empty": "Nenhuma subtarefa.",
       "inputPlaceholder": "Adicionar subtarefa...",
       "inputLabel": "Título da nova subtarefa",
       "addButton": "Adicionar",
       "toggleDoneLabel": "Marcar subtarefa #{{number}} {{title}} como finalizada",
       "toggleTodoLabel": "Reabrir subtarefa #{{number}} {{title}}",
-      "noDoneStatusHint": "Marque um status como Finalizado nas configurações do quadro para concluir subtarefas.",
-      "noTodoStatusHint": "Adicione um status não finalizado nas configurações do quadro para reabrir subtarefas."
+      "noDoneStatusHint": "Defina um status como Finalizado nas configurações do quadro.",
+      "noTodoStatusHint": "Crie um status não finalizado nas configurações do quadro."
     },
     "time": {
       "title": "Tempo gasto",
@@ -488,22 +532,22 @@
       "quickAddSuffix": ", somar",
       "submit": "Registrar",
       "submitting": "Registrando...",
-      "empty": "Nenhum tempo registrado ainda.",
+      "empty": "Nenhum tempo registrado.",
       "showAll": "Ver todos ({{count}})",
       "editLabel": "Editar registro de {{duration}} em {{date}}",
-      "deleteLabel": "Apagar registro de {{duration}} em {{date}}",
-      "deleteOtherLabel": "Apagar registro de {{duration}} de {{user}} em {{date}}",
-      "deleteDialogTitle": "Apagar registro de tempo",
-      "deleteDialogDescription": "Tem certeza de que deseja apagar o registro de {{duration}} em {{date}}? Essa ação não pode ser desfeita.",
-      "deleteOtherDialogDescription": "Tem certeza de que deseja apagar o registro de {{duration}} de {{user}} em {{date}}? Essa ação não pode ser desfeita.",
-      "deleteConfirm": "Apagar registro",
-      "entryRemovedWhileEditing": "Este registro de tempo foi removido por outra pessoa.",
+      "deleteLabel": "Excluir registro de {{duration}} em {{date}}",
+      "deleteOtherLabel": "Excluir registro de {{duration}} de {{user}} em {{date}}",
+      "deleteDialogTitle": "Excluir registro de tempo",
+      "deleteDialogDescription": "O registro de {{duration}} em {{date}} será excluído permanentemente.",
+      "deleteOtherDialogDescription": "O registro de {{duration}} de {{user}} em {{date}} será excluído permanentemente.",
+      "deleteConfirm": "Excluir registro",
+      "entryRemovedWhileEditing": "Registro excluído por outra pessoa.",
       "conflictAttempted": "{{duration}} em {{date}}",
-      "conflictAttemptedWithNote": "{{duration}} em {{date}} — {{note}}",
+      "conflictAttemptedWithNote": "{{duration}} em {{date}}: {{note}}",
       "validation": {
         "required": "Informe a duração.",
-        "missingUnit": "Diga h ou m: 1h 30m ou 90m.",
-        "invalidFormat": "Formato inválido. Use algo como 1h 30m, 90m ou 1:30.",
+        "missingUnit": "Informe a unidade: 1h 30m ou 90m.",
+        "invalidFormat": "Formato inválido. Exemplos: 1h 30m, 90m, 1:30.",
         "outOfRange": "Informe um tempo entre 1m e 24h.",
         "dateRequired": "Informe o dia."
       }
@@ -514,13 +558,13 @@
       "chooseFileButton": "escolher arquivo",
       "maxSizeHint": "Até 25 MB por arquivo",
       "uploading": "Enviando arquivo...",
-      "empty": "Nenhum anexo ainda.",
+      "empty": "Nenhum anexo.",
       "downloadLabel": "Baixar {{fileName}}",
       "deleteLabel": "Remover anexo {{fileName}}",
       "uploadedBy": "por {{name}}",
       "fileError": "{{fileName}}: {{message}}",
       "deleteDialogTitle": "Remover anexo",
-      "deleteDialogDescription": "Tem certeza de que deseja remover o anexo {{fileName}}? Essa ação não pode ser desfeita.",
+      "deleteDialogDescription": "O anexo {{fileName}} será removido permanentemente.",
       "deleteConfirm": "Remover anexo",
       "previewLabel": "Ver prévia de {{fileName}}",
       "viewer": {
@@ -530,18 +574,18 @@
         "previous": "Anexo anterior",
         "next": "Próximo anexo",
         "loading": "Carregando prévia…",
-        "notFound": "Este anexo não está mais disponível.",
-        "loadError": "Não foi possível carregar a prévia deste anexo.",
-        "imageError": "Não foi possível exibir esta imagem.",
+        "notFound": "Anexo indisponível.",
+        "loadError": "Não foi possível carregar a prévia.",
+        "imageError": "Não foi possível exibir a imagem.",
         "zoomActual": "Ampliar imagem para tamanho real",
         "zoomFit": "Ajustar imagem à tela",
-        "textTruncated": "Mostrando apenas o começo do arquivo (primeiros 512 KB). Baixe para ver o conteúdo completo.",
+        "textTruncated": "Exibindo os primeiros 512 KB.",
         "noPreview": "Este tipo de arquivo não tem prévia.",
         "pdfDocumentLabel_one": "Documento PDF {{fileName}}, {{count}} página",
         "pdfDocumentLabel_other": "Documento PDF {{fileName}}, {{count}} páginas",
         "pdfPageLabel": "Página {{page}}",
-        "pdfPasswordProtected": "Este PDF está protegido por senha. Baixe o arquivo para abri-lo.",
-        "pdfCorrupted": "Não foi possível exibir este PDF. O arquivo pode estar corrompido."
+        "pdfPasswordProtected": "PDF protegido por senha. Baixe o arquivo para abrir.",
+        "pdfCorrupted": "Não foi possível exibir o PDF."
       }
     },
     "activity": {
@@ -551,7 +595,7 @@
       "historyTab": "Histórico"
     },
     "comments": {
-      "empty": "Nenhum comentário ainda. Seja o primeiro a comentar.",
+      "empty": "Nenhum comentário.",
       "inputLabel": "Novo comentário",
       "inputPlaceholder": "Escreva um comentário...",
       "submit": "Comentar",
@@ -561,24 +605,24 @@
       "editInputLabel": "Editar texto do comentário",
       "deleteLabel": "Excluir comentário",
       "deleteDialogTitle": "Excluir comentário",
-      "deleteDialogDescription": "Tem certeza de que deseja excluir este comentário? Essa ação não pode ser desfeita.",
+      "deleteDialogDescription": "O comentário será excluído permanentemente.",
       "deleteConfirm": "Excluir comentário"
     },
     "history": {
-      "empty": "Nenhuma alteração registrada ainda.",
+      "empty": "Nenhuma alteração.",
       "created": "{{actor}} criou esta tarefa",
       "titleChanged": "{{actor}} alterou o título de \"{{oldValue}}\" para \"{{newValue}}\"",
       "descriptionAdded": "{{actor}} adicionou uma descrição",
       "descriptionRemoved": "{{actor}} removeu a descrição",
       "descriptionUpdated": "{{actor}} atualizou a descrição",
-      "priorityChanged": "{{actor}} mudou a prioridade de {{oldValue}} para {{newValue}}",
+      "priorityChanged": "{{actor}} alterou a prioridade de {{oldValue}} para {{newValue}}",
       "dueDateSet": "{{actor}} definiu o prazo para {{newValue}}",
       "dueDateRemoved": "{{actor}} removeu o prazo ({{oldValue}})",
-      "dueDateChanged": "{{actor}} mudou o prazo de {{oldValue}} para {{newValue}}",
-      "statusChanged": "{{actor}} mudou o status de {{oldValue}} para {{newValue}}",
-      "assigneeSet": "{{actor}} atribuiu a tarefa para {{newValue}}",
+      "dueDateChanged": "{{actor}} alterou o prazo de {{oldValue}} para {{newValue}}",
+      "statusChanged": "{{actor}} alterou o status de {{oldValue}} para {{newValue}}",
+      "assigneeSet": "{{actor}} atribuiu a tarefa a {{newValue}}",
       "assigneeRemoved": "{{actor}} removeu o responsável {{oldValue}}",
-      "assigneeChanged": "{{actor}} mudou o responsável de {{oldValue}} para {{newValue}}",
+      "assigneeChanged": "{{actor}} alterou o responsável de {{oldValue}} para {{newValue}}",
       "labelsAdded_one": "{{actor}} adicionou a etiqueta {{labels}}",
       "labelsAdded_other": "{{actor}} adicionou as etiquetas {{labels}}",
       "labelsRemoved_one": "{{actor}} removeu a etiqueta {{labels}}",
@@ -592,8 +636,8 @@
       "timeChangedDate": "{{actor}} alterou o dia de um registro de tempo de {{oldDate}} para {{newDate}}",
       "timeChangedDurationAndDate": "{{actor}} alterou um registro de tempo de {{oldDuration}} ({{oldDate}}) para {{newDuration}} ({{newDate}})",
       "timeUpdated": "{{actor}} atualizou um registro de tempo ({{duration}} em {{date}})",
-      "timeRemovedSelf": "{{actor}} removeu {{duration}} ({{date}})",
-      "timeRemovedOther": "{{actor}} removeu {{duration}} de {{owner}} ({{date}})",
+      "timeRemovedSelf": "{{actor}} removeu um registro de {{duration}} ({{date}})",
+      "timeRemovedOther": "{{actor}} removeu um registro de {{duration}} de {{owner}} ({{date}})",
       "genericChange": "{{actor}} atualizou a tarefa"
     }
   },
@@ -606,30 +650,30 @@
       "time": "Tempo gasto"
     },
     "progress": {
-      "emptyTitle": "Nenhuma tarefa ainda",
-      "emptyDescription": "Crie tarefas em um quadro para acompanhar entregas, gargalos e carga da equipe.",
-      "emptyPeriodTitle": "Nada aconteceu neste período",
-      "emptyPeriodDescription": "Tente outro período ou ajuste os filtros.",
+      "emptyTitle": "Nenhuma tarefa",
+      "emptyDescription": "Os indicadores serão exibidos quando houver tarefas.",
+      "emptyPeriodTitle": "Sem dados no período",
+      "emptyPeriodDescription": "Selecione outro período ou altere os filtros.",
       "cards": {
         "delivered": "Entregues no período",
         "created": "Criadas no período",
         "openNow": "Em aberto agora",
-        "needsAttention": "Precisam de atenção"
+        "needsAttention": "Requerem atenção"
       },
       "attention": {
-        "title": "Precisa de atenção",
-        "snapshotHint": "Retrato de agora",
+        "title": "Requer atenção",
+        "snapshotHint": "Situação atual",
         "staleTitle": "Paradas",
-        "staleHint": "Sem novidade há {{days}} dias ou mais",
+        "staleHint": "Sem atividade há {{days}} dias ou mais",
         "overdueTitle": "Atrasadas",
         "unassignedTitle": "Sem responsável",
         "none": "Nenhuma",
-        "staleReason_one": "parada há {{count}} dia",
-        "staleReason_other": "parada há {{count}} dias",
-        "overdueReason_one": "venceu há {{count}} dia",
-        "overdueReason_other": "venceu há {{count}} dias",
+        "staleReason_one": "sem atividade há {{count}} dia",
+        "staleReason_other": "sem atividade há {{count}} dias",
+        "overdueReason_one": "atrasada há {{count}} dia",
+        "overdueReason_other": "atrasada há {{count}} dias",
         "showAll": "Ver todas ({{count}})",
-        "cappedAt100": "Mostrando as 100 primeiras de {{count}} tarefas."
+        "cappedAt100": "Exibindo 100 de {{count}} tarefas."
       },
       "deliveries": {
         "titleWeekly": "Entregas por semana",
@@ -642,18 +686,18 @@
         "deliveredCount_zero": "{{count}} entregues",
         "deliveredCount_one": "{{count}} entregue",
         "deliveredCount_other": "{{count}} entregues",
-        "queueDeltaGrew_one": "entrou {{count}} a mais do que foi entregue.",
-        "queueDeltaGrew_other": "entraram {{count}} a mais do que foram entregues.",
-        "queueDeltaShrank_one": "foi entregue {{count}} a mais do que entrou.",
-        "queueDeltaShrank_other": "foram entregues {{count}} a mais do que entraram.",
-        "queueDeltaSame": "entrou o mesmo tanto que foi entregue.",
+        "queueDeltaGrew_one": "saldo de +{{count}}.",
+        "queueDeltaGrew_other": "saldo de +{{count}}.",
+        "queueDeltaShrank_one": "saldo de -{{count}}.",
+        "queueDeltaShrank_other": "saldo de -{{count}}.",
+        "queueDeltaSame": "saldo zero.",
         "queueSentence": "{{created}} e {{delivered}}: {{delta}}",
         "queueZero": "0 criadas e 0 entregues.",
         "reopenedCount_one": "{{count}} reaberta.",
         "reopenedCount_other": "{{count}} reabertas.",
-        "empty": "Nenhuma movimentação neste período.",
-        "tooltip": "{{range}} — Criadas: {{created}}, entregues: {{delivered}}",
-        "tooltipHint": "Passe o mouse, toque ou use o teclado sobre uma barra para ver os valores.",
+        "empty": "Sem dados no período.",
+        "tooltip": "{{range}} · Criadas: {{created}}, entregues: {{delivered}}",
+        "tooltipHint": "Selecione uma barra para ver os valores.",
         "chartAriaLabel": "Gráfico de tarefas criadas e entregues no período",
         "viewAsTable": "Ver em tabela",
         "tableWeek": "Semana",
@@ -662,16 +706,16 @@
         "crossMonthRange": "{{start}} a {{end}}"
       },
       "cycle": {
-        "title": "Onde trava",
-        "notEnoughData": "Ainda não há tarefas suficientes.",
-        "medianLabel": "Metade das tarefas fica pronta em até",
-        "p85Label": "85% das tarefas ficam prontas em até",
+        "title": "Gargalos",
+        "notEnoughData": "Dados insuficientes.",
+        "medianLabel": "Tempo mediano de conclusão",
+        "p85Label": "85% concluídas em até",
         "basedOn_one": "com base em {{count}} tarefa",
         "basedOn_other": "com base em {{count}} tarefas",
-        "lowSampleWarning": "Ainda são poucas tarefas para confiar neste número.",
-        "byColumnTitle": "Tempo mediano em cada coluna",
-        "selectBoardHint": "Escolha um quadro para ver o tempo em cada coluna.",
-        "noColumnData": "Ainda não há dados por coluna neste período.",
+        "lowSampleWarning": "Amostra pequena. O valor pode variar.",
+        "byColumnTitle": "Tempo mediano por coluna",
+        "selectBoardHint": "Selecione um quadro para ver o tempo por coluna.",
+        "noColumnData": "Sem dados no período.",
         "columnTaskCount_one": "{{count}} tarefa",
         "columnTaskCount_other": "{{count}} tarefas"
       },
@@ -686,8 +730,8 @@
       "workload": {
         "teamTitle": "Carga da equipe",
         "selfTitle": "Sua carga",
-        "memberScopeNotice": "Você vê a sua carga. A das outras pessoas é visível para o dono e os admins.",
-        "empty": "Nenhuma tarefa atribuída ainda.",
+        "memberScopeNotice": "Exibindo apenas a sua carga. A visão completa é restrita ao dono e aos admins.",
+        "empty": "Nenhuma tarefa atribuída.",
         "columns": {
           "person": "Pessoa",
           "notStarted": "A fazer",
@@ -701,17 +745,17 @@
     "time": {
       "downloadCsv": "Baixar planilha",
       "updating": "Atualizando relatório...",
-      "memberScopeNotice": "Você vê o total da equipe e o seu próprio tempo. O detalhe de cada pessoa é visível para o dono e os admins.",
+      "memberScopeNotice": "Exibindo o total da equipe e o seu tempo. O detalhamento por pessoa é restrito ao dono e aos admins.",
       "emptyTitle": "Nenhum tempo registrado neste período",
-      "emptyHowTo": "O tempo é registrado dentro de cada tarefa, na seção Tempo gasto. Abra uma tarefa e registre quanto tempo levou.",
-      "emptyAdjustFilters": "Ou ajuste os filtros acima.",
+      "emptyHowTo": "Registre o tempo na seção Tempo gasto de cada tarefa.",
+      "emptyAdjustFilters": "Ou altere os filtros.",
       "byPersonTitle": "Por pessoa",
       "byTaskTitle": "Por tarefa",
       "sortGroupLabel": "Ordenar tarefas por",
       "totalRowLabel": "Total",
-      "showMore": "Mostrar mais",
-      "formerMemberTag": "saiu da equipe",
-      "formerMemberOption": "{{name}} (saiu da equipe)",
+      "showMore": "Ver mais",
+      "formerMemberTag": "ex-membro",
+      "formerMemberOption": "{{name}} (ex-membro)",
       "taskCount_one": "{{count}} tarefa",
       "taskCount_other": "{{count}} tarefas",
       "clearPersonFilter": "Limpar filtro de pessoa",
@@ -761,19 +805,19 @@
       },
       "validation": {
         "invalidDates": "Informe as duas datas do período.",
-        "invertedRange": "A data inicial precisa ser anterior ou igual à data final.",
+        "invertedRange": "A data inicial não pode ser posterior à final.",
         "rangeTooLong": "O período pode ter no máximo 366 dias."
       }
     }
   },
   "hooks": {
     "sectionTitle": "Notificações",
-    "sectionHint": "Receba e-mails automáticos quando esta tarefa mudar.",
+    "sectionHint": "Notificações por e-mail sobre alterações na tarefa.",
     "addButton": "Adicionar notificação",
     "removeDraftButton": "Remover notificação",
-    "empty": "Nenhuma notificação configurada ainda.",
-    "limitReached": "Limite de {{max}} notificações por tarefa atingido.",
-    "creatorOnlyNote": "Visível apenas para quem criou esta tarefa.",
+    "empty": "Nenhuma notificação.",
+    "limitReached": "Limite de {{max}} notificações por tarefa.",
+    "creatorOnlyNote": "Visível apenas para o criador da tarefa.",
     "channelLabel": "Canal",
     "channels": {
       "EMAIL": "E-mail"
@@ -781,11 +825,11 @@
     "triggerLabel": "Quando",
     "triggers": {
       "STATUS_CHANGED_TO": "Movida para o status…",
-      "ANY_CHANGE": "Qualquer mudança"
+      "ANY_CHANGE": "Qualquer alteração"
     },
     "summary": {
       "statusChangedTo": "Quando movida para {{status}}",
-      "anyChange": "Em qualquer mudança na tarefa"
+      "anyChange": "Em qualquer alteração na tarefa"
     },
     "targetStatusLabel": "Status de destino",
     "targetStatusPlaceholder": "Selecionar status",
@@ -794,14 +838,14 @@
     "recipientSelf": "{{name}} (você)",
     "formerMemberHint": "não está mais na equipe",
     "formerMemberTag": "(não está mais na equipe)",
-    "formerMembersRemovedNote": "Destinatários que saíram da equipe foram desmarcados automaticamente.",
+    "formerMembersRemovedNote": "Ex-membros foram removidos dos destinatários.",
     "statusActive": "Ativa",
     "statusPaused": "Pausada",
     "toggleActiveLabel": "Ativar ou pausar notificação: {{summary}}",
     "editLabel": "Editar notificação: {{summary}}",
     "deleteLabel": "Excluir notificação: {{summary}}",
     "deleteDialogTitle": "Excluir notificação",
-    "deleteDialogDescription": "Tem certeza de que deseja excluir esta notificação? Nenhum e-mail futuro será enviado por ela.",
+    "deleteDialogDescription": "Os destinatários deixarão de receber e-mails.",
     "deleteConfirm": "Excluir notificação",
     "validation": {
       "targetStatusRequired": "Selecione o status de destino.",
@@ -813,19 +857,19 @@
     "writeTab": "Escrever",
     "previewTab": "Visualizar",
     "editorTabsLabel": "Modo de edição",
-    "emptyPreview": "Nada para visualizar ainda.",
+    "emptyPreview": "Nada a exibir.",
     "imageFallback": "Imagem externa",
     "taskChecked": "Item concluído",
     "taskUnchecked": "Item pendente"
   },
   "conflict": {
     "dialog": {
-      "title": "Outra pessoa salvou antes de você",
-      "description": "Suas alterações não foram salvas para não sobrescrever a versão mais recente.",
-      "attemptedValueLabel": "O que você tentou salvar",
+      "title": "Conflito de edição",
+      "description": "Outra pessoa alterou este item. Suas alterações não foram salvas.",
+      "attemptedValueLabel": "Sua alteração",
       "copyButton": "Copiar",
-      "copied": "Copiado!",
-      "copyFailed": "Não foi possível copiar automaticamente. O texto foi selecionado para cópia manual.",
+      "copied": "Copiado",
+      "copyFailed": "Não foi possível copiar. O texto está selecionado.",
       "reloadButton": "Recarregar"
     },
     "fieldValue": "{{field}}: {{value}}",
@@ -833,14 +877,14 @@
     "statusNotDone": "{{name}}: não finalizado",
     "statusCountsAsDelivery": "{{name}}: Conta como entrega",
     "statusNotCountsAsDelivery": "{{name}}: não conta como entrega",
-    "hookToggleValue": "{{summary}} — {{state}}"
+    "hookToggleValue": "{{summary}}: {{state}}"
   },
   "accessTokens": {
     "title": "Conectar uma IA",
-    "subtitle": "Crie tokens pessoais para conectar assistentes de IA via MCP. Eles agem em seu nome para ler equipes, quadros e tarefas, criar, editar ou mover tarefas e registrar tempo.",
+    "subtitle": "Tokens pessoais permitem que assistentes de IA consultem, criem e atualizem tarefas e registrem tempo em seu nome.",
     "create": {
       "title": "Criar novo token",
-      "description": "Dê um nome para identificar onde o token será usado e escolha quando ele expira.",
+      "description": "O nome identifica onde o token é usado.",
       "nameLabel": "Nome",
       "namePlaceholder": "Ex.: Claude Code, Cursor",
       "expirationLabel": "Expiração",
@@ -857,21 +901,21 @@
     },
     "created": {
       "title": "Token criado: {{name}}",
-      "warning": "Copie este token agora — ele não será mostrado de novo.",
+      "warning": "Copie o token agora. Ele não será exibido novamente.",
       "tokenLabel": "Token pessoal"
     },
     "copy": {
       "button": "Copiar",
-      "copied": "Copiado!",
-      "failed": "Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.",
+      "copied": "Copiado",
+      "failed": "Não foi possível copiar. Selecione o texto e copie.",
       "tokenTargetSuffix": ", token",
       "claudeTargetSuffix": ", comando do Claude Code",
       "jsonTargetSuffix": ", configuração JSON"
     },
     "list": {
       "title": "Tokens ativos",
-      "description": "Você pode manter até 20 tokens ativos. Revogue imediatamente qualquer token que não use mais.",
-      "empty": "Você ainda não criou nenhum token pessoal.",
+      "description": "Limite de 20 tokens ativos.",
+      "empty": "Nenhum token.",
       "neverUsed": "nunca",
       "noExpiration": "Não expira",
       "revokeButton": "Revogar",
@@ -887,121 +931,121 @@
     },
     "instructions": {
       "title": "Como configurar sua IA",
-      "descriptionWithToken": "Os exemplos abaixo já incluem o token recém-criado e o endereço MCP deste servidor.",
-      "descriptionPlaceholder": "Use um dos exemplos abaixo no seu cliente MCP substituindo o marcador pelo token gerado.",
+      "descriptionWithToken": "Os exemplos já incluem o seu token.",
+      "descriptionPlaceholder": "Substitua o marcador pelo seu token.",
       "tokenPlaceholder": "<seu-token>",
       "claudeCodeTitle": "Claude Code",
       "jsonTitle": "Cursor e VS Code (JSON)"
     },
     "revokeDialog": {
       "title": "Revogar token",
-      "description": "Qualquer cliente usando \"{{name}}\" perderá o acesso imediatamente. Esta ação não pode ser desfeita.",
+      "description": "Os aplicativos que usam \"{{name}}\" perderão o acesso imediatamente.",
       "confirm": "Revogar",
       "revoking": "Revogando..."
     }
   },
   "errors": {
-    "unknown": "Ocorreu um erro inesperado. Tente novamente.",
-    "network": "Não foi possível conectar ao servidor. Verifique sua conexão.",
+    "unknown": "Erro inesperado. Tente novamente.",
+    "network": "Falha na conexão com o servidor.",
     "http": {
-      "400": "Alguns dados informados são inválidos. Revise os campos e tente novamente.",
-      "401": "Sua sessão expirou. Faça login novamente.",
-      "403": "Você não tem permissão para executar esta ação.",
-      "404": "O recurso solicitado não foi encontrado.",
-      "409": "Este registro foi alterado por outra pessoa. Recarregue para ver a versão mais recente.",
-      "410": "Este recurso não está mais disponível.",
-      "413": "O arquivo excede o limite de 25 MB.",
-      "422": "Não foi possível processar os dados enviados.",
-      "429": "Muitas tentativas em sequência. Aguarde um instante e tente novamente.",
-      "500": "Erro interno no servidor. Tente novamente em instantes.",
-      "502": "O servidor está temporariamente indisponível.",
-      "503": "Serviço temporariamente indisponível."
+      "400": "Verifique os campos e tente novamente.",
+      "401": "Sessão expirada. Entre novamente.",
+      "403": "Você não tem permissão para esta ação.",
+      "404": "Não encontrado.",
+      "409": "Item alterado por outra pessoa. Recarregue a página.",
+      "410": "Item indisponível.",
+      "413": "O arquivo excede 25 MB.",
+      "422": "Não foi possível salvar. Verifique os dados.",
+      "429": "Muitas tentativas. Aguarde um momento.",
+      "500": "Erro no servidor. Tente novamente em instantes.",
+      "502": "Servidor indisponível. Tente novamente em instantes.",
+      "503": "Servidor indisponível. Tente novamente em instantes."
     },
     "codes": {
       "auth": {
-        "csrf_invalid": "Sessão de segurança expirada ou inválida. Recarregue a página e tente novamente.",
-        "forbidden": "Você não tem permissão para executar esta ação.",
-        "unauthenticated": "Sua sessão expirou. Faça login novamente.",
+        "csrf_invalid": "Página expirada. Recarregue e tente novamente.",
+        "forbidden": "Você não tem permissão para esta ação.",
+        "unauthenticated": "Sessão expirada. Entre novamente.",
         "invalid_token": "Token de acesso inválido, revogado ou expirado.",
-        "token_scope": "Esta ação não é permitida com um token pessoal de acesso.",
-        "rate_limited": "Limite de requisições do token atingido. Aguarde um instante e tente novamente."
+        "token_scope": "Ação não permitida para tokens.",
+        "rate_limited": "Limite de requisições atingido. Aguarde um momento."
       },
       "access_token": {
-        "limit_reached": "Você atingiu o limite máximo de 20 tokens ativos. Revogue um token antes de criar outro."
+        "limit_reached": "Limite de 20 tokens ativos atingido."
       },
       "internal": {
-        "error": "Erro interno no servidor. Tente novamente em instantes."
+        "error": "Erro no servidor. Tente novamente em instantes."
       },
       "request": {
-        "failed": "Não foi possível processar a requisição. Tente novamente.",
-        "invalid": "Os dados enviados são inválidos. Revise e tente novamente.",
+        "failed": "Não foi possível concluir. Tente novamente.",
+        "invalid": "Dados inválidos.",
         "method_not_allowed": "Operação não suportada para este recurso.",
         "not_acceptable": "Formato de resposta não suportado.",
         "unsupported_media_type": "Formato de conteúdo não suportado.",
-        "validation_failed": "Alguns dados informados são inválidos. Revise os campos e tente novamente."
+        "validation_failed": "Verifique os campos e tente novamente."
       },
       "resource": {
-        "not_found": "O recurso solicitado não foi encontrado.",
-        "version_conflict": "Este registro foi alterado por outra pessoa. Recarregue para ver a versão mais recente."
+        "not_found": "Não encontrado.",
+        "version_conflict": "Item alterado por outra pessoa. Recarregue a página."
       },
       "team": {
-        "last_owner": "A equipe precisa manter pelo menos um dono. Promova outro membro antes de alterar ou sair.",
+        "last_owner": "A equipe precisa ter ao menos um dono.",
         "already_member": "Esta pessoa já faz parte da equipe."
       },
       "invitation": {
-        "email_mismatch": "Este convite foi enviado para outro endereço de e-mail. Entre com a conta correta para aceitar.",
+        "email_mismatch": "Convite enviado para outro e-mail. Entre com a conta correta.",
         "gone": "Este convite expirou, já foi utilizado ou foi revogado.",
-        "rate_limited": "Limite diário de convites desta equipe atingido. Tente novamente mais tarde."
+        "rate_limited": "Limite diário de convites atingido."
       },
       "board": {
-        "last_status": "O quadro precisa manter pelo menos um status."
+        "last_status": "O quadro precisa ter ao menos um status."
       },
       "status": {
-        "not_empty": "Mova ou exclua as tarefas deste status antes de removê-lo.",
-        "order_mismatch": "A lista de status mudou. Recarregue a página e tente reordenar novamente."
+        "not_empty": "Mova as tarefas deste status antes de excluí-lo.",
+        "order_mismatch": "Os status foram alterados. Recarregue a página."
       },
       "label": {
-        "duplicate_name": "Já existe uma etiqueta com este nome neste quadro."
+        "duplicate_name": "Já existe uma etiqueta com esse nome."
       },
       "task": {
-        "version_conflict": "Esta tarefa foi alterada por outra pessoa. Recarregue para ver a versão mais recente.",
-        "assignee_not_member": "O responsável selecionado não faz parte desta equipe.",
-        "label_not_in_board": "Uma das etiquetas selecionadas não pertence a este quadro.",
-        "invalid_position": "Não foi possível posicionar a tarefa nessa coluna. Atualize o quadro e tente novamente.",
-        "invalid_parent": "A tarefa pai precisa ser uma tarefa principal deste mesmo quadro."
+        "version_conflict": "Tarefa alterada por outra pessoa. Recarregue a página.",
+        "assignee_not_member": "O responsável não faz parte da equipe.",
+        "label_not_in_board": "A etiqueta não pertence a este quadro.",
+        "invalid_position": "Não foi possível mover a tarefa. Recarregue o quadro.",
+        "invalid_parent": "A tarefa pai deve pertencer a este quadro e não pode ser subtarefa."
       },
       "comment": {
-        "version_conflict": "Este comentário foi alterado por outra pessoa. Recarregue para ver a versão mais recente."
+        "version_conflict": "Comentário alterado por outra pessoa. Recarregue a página."
       },
       "attachment": {
-        "too_large": "O arquivo excede o limite de 25 MB.",
-        "empty": "Não é possível enviar um arquivo vazio.",
-        "limit_reached": "Esta tarefa atingiu o limite máximo de 100 anexos."
+        "too_large": "O arquivo excede 25 MB.",
+        "empty": "O arquivo está vazio.",
+        "limit_reached": "Limite de 100 anexos por tarefa atingido."
       },
       "hook": {
-        "forbidden": "Apenas o criador da tarefa pode gerenciar as notificações dela.",
-        "target_status_required": "Selecione o status de destino para este gatilho.",
-        "invalid_status": "O status selecionado não pertence a este quadro.",
-        "recipient_not_member": "Todos os destinatários precisam ser membros ativos desta equipe.",
-        "limit_reached": "Esta tarefa atingiu o limite máximo de 10 notificações.",
-        "version_conflict": "Esta notificação foi alterada em outra sessão. A lista foi recarregada."
+        "forbidden": "Apenas o criador da tarefa pode alterar as notificações.",
+        "target_status_required": "Selecione um status.",
+        "invalid_status": "O status não pertence a este quadro.",
+        "recipient_not_member": "Os destinatários devem ser membros da equipe.",
+        "limit_reached": "Limite de 10 notificações por tarefa atingido.",
+        "version_conflict": "Notificação alterada em outra sessão. Lista atualizada."
       },
       "time_entry": {
         "invalid_date": "A data precisa estar entre 01/01/2000 e amanhã.",
-        "limit_reached": "Esta tarefa atingiu o limite máximo de 1.000 registros de tempo.",
-        "version_conflict": "Este registro de tempo foi alterado por outra pessoa. Recarregue para ver a versão mais recente."
+        "limit_reached": "Limite de 1.000 registros por tarefa atingido.",
+        "version_conflict": "Registro alterado por outra pessoa. Recarregue a página."
       },
       "report": {
-        "invalid_period": "Período inválido. Escolha datas válidas com no máximo 366 dias.",
+        "invalid_period": "Período inválido. Máximo de 366 dias.",
         "invalid_timezone": "Fuso horário inválido.",
-        "forbidden_user": "Você só pode consultar os seus próprios registros neste relatório."
+        "forbidden_user": "Você só pode consultar os próprios dados."
       }
     },
     "validation": {
       "NotBlank": "Este campo é obrigatório.",
       "NotNull": "Este campo é obrigatório.",
       "Email": "Informe um endereço de e-mail válido.",
-      "Size": "O tamanho informado está fora do limite permitido.",
+      "Size": "Tamanho inválido.",
       "invalid": "Valor inválido."
     }
   }

@@ -121,6 +121,33 @@ describe('Phase 1: teams, members, and invitations', () => {
       if (url.endsWith('/boards') && method === 'GET') {
         return jsonResponse([]);
       }
+      if (url.endsWith('/members') && method === 'GET') {
+        return jsonResponse([]);
+      }
+      if (url.endsWith('/home') && method === 'GET') {
+        return jsonResponse({
+          myTasks: { count: 0, tasks: [] },
+          boards: [],
+          activity: [],
+        });
+      }
+      if (url.endsWith('/reports/progress') && method === 'GET') {
+        return jsonResponse({
+          from: '2026-12-07',
+          to: '2026-12-10',
+          scope: 'TEAM',
+          attention: {
+            staleDays: 7,
+            taskCount: 0,
+            stale: { count: 0, tasks: [] },
+            overdue: { count: 0, tasks: [] },
+            unassigned: { count: 0, tasks: [] },
+          },
+          deliveries: { created: 0, delivered: 0, reopened: 0, openNow: 0, weeks: [] },
+          cycle: { measuredCount: 0, medianHours: null, p85Hours: null, statuses: [] },
+          workload: [],
+        });
+      }
       if (url.startsWith('/api/teams/') && method === 'GET') {
         const id = url.split('/')[3];
         const found = teams.find((t) => t.id === id);
@@ -134,8 +161,9 @@ describe('Phase 1: teams, members, and invitations', () => {
     renderApp(['/']);
 
     // Redirected to lastTeamId (Engenharia)
+    expect(await screen.findByRole('heading', { name: 'Olá, Ada' })).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { name: 'Engenharia' }),
+      await screen.findByRole('button', { name: 'Engenharia, trocar de equipe' }),
     ).toBeInTheDocument();
 
     // Switch to Produto via sidebar switcher
@@ -144,7 +172,9 @@ describe('Phase 1: teams, members, and invitations', () => {
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Produto' }));
 
-    expect(await screen.findByRole('heading', { name: 'Produto' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Produto, trocar de equipe' }),
+    ).toBeInTheDocument();
     expect(getLastTeamId()).toBe(TEAM_ALPHA.id);
 
     // Open switcher and go to New team
@@ -158,7 +188,9 @@ describe('Phase 1: teams, members, and invitations', () => {
     await user.type(screen.getByLabelText('Nome da equipe'), 'Design');
     await user.click(screen.getByRole('button', { name: 'Criar equipe' }));
 
-    expect(await screen.findByRole('heading', { name: 'Design' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Design, trocar de equipe' }),
+    ).toBeInTheDocument();
     expect(getLastTeamId()).toBe('01950000-0000-7000-8000-000000000103');
   });
 
@@ -282,7 +314,7 @@ describe('Phase 1: teams, members, and invitations', () => {
     });
     await user.click(confirmLeaveButtons[confirmLeaveButtons.length - 1]!);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'A equipe precisa manter pelo menos um dono.',
+      'A equipe precisa ter ao menos um dono.',
     );
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
@@ -383,6 +415,33 @@ describe('Phase 1: teams, members, and invitations', () => {
       if (url === `/api/teams/${invitedTeam.id}/boards` && method === 'GET') {
         return jsonResponse([]);
       }
+      if (url === `/api/teams/${invitedTeam.id}/members` && method === 'GET') {
+        return jsonResponse([]);
+      }
+      if (url === `/api/teams/${invitedTeam.id}/home` && method === 'GET') {
+        return jsonResponse({
+          myTasks: { count: 0, tasks: [] },
+          boards: [],
+          activity: [],
+        });
+      }
+      if (url === `/api/teams/${invitedTeam.id}/reports/progress` && method === 'GET') {
+        return jsonResponse({
+          from: '2026-12-07',
+          to: '2026-12-10',
+          scope: 'SELF',
+          attention: {
+            staleDays: 7,
+            taskCount: 0,
+            stale: { count: 0, tasks: [] },
+            overdue: { count: 0, tasks: [] },
+            unassigned: { count: 0, tasks: [] },
+          },
+          deliveries: { created: 0, delivered: 0, reopened: 0, openNow: 0, weeks: [] },
+          cycle: { measuredCount: 0, medianHours: null, p85Hours: null, statuses: [] },
+          workload: [],
+        });
+      }
       if (url === `/api/teams/${invitedTeam.id}` && method === 'GET') {
         return jsonResponse(invitedTeam);
       }
@@ -411,8 +470,9 @@ describe('Phase 1: teams, members, and invitations', () => {
 
     // Accept invitation -> lands on /teams/:teamId
     await user.click(screen.getByRole('button', { name: 'Aceitar convite' }));
+    expect(await screen.findByRole('heading', { name: 'Olá, Bob' })).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { name: 'Plataforma' }),
+      await screen.findByRole('button', { name: 'Plataforma, trocar de equipe' }),
     ).toBeInTheDocument();
   });
 
@@ -510,7 +570,7 @@ describe('Phase 1: teams, members, and invitations', () => {
     await user.type(screen.getByLabelText('E-mail'), 'extra@opendashboard.dev');
     await user.click(screen.getByRole('button', { name: 'Enviar convite' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Limite diário de convites desta equipe atingido.',
+      'Limite diário de convites atingido.',
     );
   });
 
@@ -548,7 +608,7 @@ describe('Phase 1: teams, members, and invitations', () => {
     await user.click(screen.getByRole('button', { name: 'Aceitar convite' }));
     expect(
       await screen.findByText(
-        'Este convite foi enviado para outro endereço de e-mail. Entre com a conta correta para aceitar.',
+        'Convite enviado para outro e-mail. Entre com a conta correta.',
       ),
     ).toBeInTheDocument();
   });

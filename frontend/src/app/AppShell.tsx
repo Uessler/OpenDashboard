@@ -190,6 +190,11 @@ export function AppShell() {
 
   const isTaskPage = Boolean(boardId && taskId);
   const isReportsPage = location.pathname.endsWith('/reports');
+  const isTeamHomePage =
+    Boolean(teamId) &&
+    !boardId &&
+    !location.pathname.endsWith('/members') &&
+    !location.pathname.endsWith('/reports');
   const isWideBoardWorkspace =
     Boolean(boardId) && !location.pathname.endsWith('/settings');
 
@@ -335,7 +340,7 @@ export function AppShell() {
           <div
             className={cn(
               'mx-auto w-full min-w-0',
-              isTaskPage || isReportsPage
+              isTaskPage || isReportsPage || isTeamHomePage
                 ? 'max-w-[80rem]'
                 : isWideBoardWorkspace
                   ? 'max-w-[96rem]'

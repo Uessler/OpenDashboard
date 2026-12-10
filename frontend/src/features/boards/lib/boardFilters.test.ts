@@ -17,6 +17,7 @@ describe('boardFilters URL helpers', () => {
     expect(parsed).toEqual({
       view: 'list',
       taskId: 't9',
+      mine: false,
       filters: {
         status: ['s1', 's2'],
         assignee: 'me',
@@ -27,6 +28,7 @@ describe('boardFilters URL helpers', () => {
       },
     });
     expect(countActiveFilters(parsed.filters)).toBe(8);
+    expect(parseBoardSearchParams(new URLSearchParams('mine=1')).mine).toBe(true);
   });
 
   it('preserves filters and task when switching between board and list views', () => {

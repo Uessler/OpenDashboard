@@ -48,6 +48,7 @@ const LazyAttachmentViewer = lazy(() => import('./AttachmentViewer'));
 interface TaskAttachmentsSectionProps {
   taskId: string;
   boardId: string;
+  teamId?: string;
   currentUserId?: string;
   myRole?: TeamRole;
 }
@@ -94,6 +95,7 @@ function AttachmentTypeGlyph({ kind }: { kind: AttachmentPreviewKind }) {
 export function TaskAttachmentsSection({
   taskId,
   boardId,
+  teamId,
   currentUserId,
   myRole,
 }: TaskAttachmentsSectionProps) {
@@ -120,8 +122,8 @@ export function TaskAttachmentsSection({
     error,
     refetch,
   } = useTaskAttachments(taskId);
-  const uploadAttachment = useUploadAttachment(boardId, taskId);
-  const deleteAttachment = useDeleteAttachment(boardId, taskId);
+  const uploadAttachment = useUploadAttachment(boardId, taskId, teamId);
+  const deleteAttachment = useDeleteAttachment(boardId, taskId, teamId);
 
   const list = attachments ?? [];
   const activePreviewId = readPreviewAttachmentId(location.state);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { teamReportsPrefixKey } from '@/features/reports/api/reportsApi';
+import { teamHomeQueryKey } from '@/features/teams/api/teamsApi';
 import {
   taskAttachmentsQueryKey,
   taskCommentsQueryKey,
@@ -180,6 +181,7 @@ export function useBoardEvents({
       if (teamIdRef.current) {
         enqueueInvalidation(teamBoardsQueryKey(teamIdRef.current), false);
         enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+        enqueueInvalidation(teamHomeQueryKey(teamIdRef.current), false);
       }
       const openTaskId = activeTaskIdRef.current;
       if (openTaskId) {
@@ -257,6 +259,7 @@ export function useBoardEvents({
       enqueueInvalidation(boardTasksPrefixKey(boardId!), false);
       if (teamIdRef.current) {
         enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+        enqueueInvalidation(teamHomeQueryKey(teamIdRef.current), false);
       }
       if (!data) {
         return;
@@ -285,6 +288,7 @@ export function useBoardEvents({
       enqueueInvalidation(boardTasksPrefixKey(boardId!), false);
       if (teamIdRef.current) {
         enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+        enqueueInvalidation(teamHomeQueryKey(teamIdRef.current), false);
       }
       if (!data) {
         return;
@@ -302,6 +306,7 @@ export function useBoardEvents({
       const data = parseJsonData<TaskEventData>(event.data);
       if (teamIdRef.current) {
         enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+        enqueueInvalidation(teamHomeQueryKey(teamIdRef.current), false);
       }
       if (!data) {
         return;
@@ -323,6 +328,7 @@ export function useBoardEvents({
       if (teamIdRef.current) {
         enqueueInvalidation(teamBoardsQueryKey(teamIdRef.current), false);
         enqueueInvalidation(teamReportsPrefixKey(teamIdRef.current), false);
+        enqueueInvalidation(teamHomeQueryKey(teamIdRef.current), false);
       }
     }
 
@@ -336,6 +342,9 @@ export function useBoardEvents({
         });
         void queryClient.invalidateQueries({
           queryKey: teamReportsPrefixKey(teamIdRef.current),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: teamHomeQueryKey(teamIdRef.current),
         });
       }
       onBoardDeletedRef.current?.();

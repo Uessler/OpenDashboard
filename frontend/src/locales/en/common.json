@@ -1,7 +1,6 @@
 {
   "app": {
-    "name": "OpenDashboard",
-    "tagline": "Organize teams, boards, and tasks with clarity."
+    "name": "OpenDashboard"
   },
   "common": {
     "retry": "Try again",
@@ -41,7 +40,7 @@
     "switchTeam": "Switch team",
     "switchTeamSuffix": ", switch team",
     "createTeam": "New team",
-    "noTeams": "No teams yet",
+    "noTeams": "No teams",
     "teamsError": "Could not load teams.",
     "createBoard": "New board",
     "noBoards": "No boards in this team.",
@@ -66,9 +65,8 @@
   "auth": {
     "login": {
       "title": "Sign in to OpenDashboard",
-      "subtitle": "Access your boards and tasks with your Google account.",
+      "subtitle": "Sign in with your Google account.",
       "googleButton": "Continue with Google",
-      "footerHint": "Sign in exclusively with a Google account.",
       "dividerOr": "or",
       "devSectionTitle": "Development sign-in",
       "devBadge": "DEV",
@@ -78,9 +76,9 @@
       "namePlaceholder": "Your name",
       "devSubmit": "Sign in as dev",
       "devSubmitting": "Signing in...",
-      "validationEmailRequired": "Please enter a valid email address.",
+      "validationEmailRequired": "Enter a valid email address.",
       "validationEmailMaxLength": "Email must be at most {{max}} characters.",
-      "validationNameRequired": "Please enter your name.",
+      "validationNameRequired": "Enter your name.",
       "validationNameMaxLength": "Name must be at most {{max}} characters."
     },
     "menu": {
@@ -102,36 +100,81 @@
     },
     "create": {
       "firstTeamTitle": "Hello, {{name}}",
-      "firstTeamSubtitle": "Create your first team to start organizing members, boards, and tasks.",
+      "firstTeamSubtitle": "Create a team to get started.",
       "title": "Create a new team",
-      "subtitle": "Choose a name for your team. You will start as owner and can invite teammates next.",
+      "subtitle": "You will be the team owner and can invite members.",
       "nameLabel": "Team name",
       "namePlaceholder": "e.g. Product, Engineering",
       "submit": "Create team",
       "submitting": "Creating...",
-      "validationNameRequired": "Please enter a team name.",
+      "validationNameRequired": "Enter a team name.",
       "validationNameMaxLength": "Team name must be at most {{max}} characters."
     },
     "overview": {
       "memberCount_one": "{{count}} member",
       "memberCount_other": "{{count}} members",
-      "yourRole": "Your role",
-      "manageMembers": "Manage members",
-      "viewMembers": "View members",
-      "renameTitle": "Team name",
+      "renameTitle": "Rename team",
       "renamePlaceholder": "Team name",
-      "renameSuccess": "Team name updated.",
-      "boardsSectionTitle": "Boards",
-      "boardsSectionDescription": "Create boards to track deliverables in kanban or list view.",
-      "membersSectionTitle": "Members & invitations",
-      "membersSectionDescription": "View team members, manage roles, and send email invitations.",
       "notFoundTitle": "Team not found",
       "notFoundDescription": "This team does not exist or you do not have access to it.",
       "backToTeams": "Back to my teams"
     },
+    "home": {
+      "greeting": "Hello, {{name}}",
+      "chooseBoardForTask": "Select a board",
+      "showMore": "Show more",
+      "myTasks": {
+        "title": "My tasks",
+        "empty": "No pending tasks.",
+        "completeAriaLabel": "Finish #{{number}} {{title}}",
+        "completedToast": "Task #{{number}} finished",
+        "undo": "Undo",
+        "dueToday": "today",
+        "dueOverdue_one": "overdue by {{count}} day",
+        "dueOverdue_other": "overdue by {{count}} days",
+        "groups": {
+          "overdue": "Overdue",
+          "today": "Today",
+          "next7Days": "Next 7 days",
+          "inProgress": "In progress",
+          "todo": "To do"
+        }
+      },
+      "teamNumbers": {
+        "title": "Team",
+        "openNow": "Open",
+        "needsAttention": "Need attention",
+        "deliveredWeek": "Delivered this week"
+      },
+      "boards": {
+        "noTasks": "No tasks",
+        "finishedCount_one": "{{count}} finished",
+        "finishedCount_other": "{{count}} finished",
+        "inProgressCount": "{{count}} in progress",
+        "notStartedCount": "{{count}} to do",
+        "legend": "{{finished}} · {{inProgress}} · {{notStarted}}",
+        "lastActivity": "updated {{time}}"
+      },
+      "activity": {
+        "title": "Activity",
+        "empty": "No activity.",
+        "you": "You",
+        "created": "{{actor}} created the task",
+        "moved": "{{actor}} moved from {{from}} to {{to}}",
+        "movedTo": "{{actor}} moved to {{to}}",
+        "assigned": "{{actor}} assigned the task to {{assignee}}",
+        "unassigned": "{{actor}} removed the assignee",
+        "dueDateSet": "{{actor}} set the due date to {{date}}",
+        "dueDateRemoved": "{{actor}} removed the due date",
+        "attached": "{{actor}} attached {{fileName}}",
+        "attachmentRemoved": "{{actor}} removed {{fileName}}",
+        "commented": "{{actor}} commented",
+        "updated": "{{actor}} updated the task"
+      }
+    },
     "members": {
       "title": "Members",
-      "subtitle": "Manage who has access to {{teamName}} and their roles.",
+      "subtitle": "People with access to {{teamName}}.",
       "table": {
         "member": "Member",
         "role": "Role",
@@ -144,28 +187,28 @@
       "leaveButton": "Leave team",
       "removeDialog": {
         "title": "Remove member",
-        "description": "Are you sure you want to remove {{name}} from {{teamName}}? They will lose access immediately.",
+        "description": "{{name}} will lose access to {{teamName}}.",
         "confirm": "Remove member"
       },
       "leaveDialog": {
         "title": "Leave team",
-        "description": "Are you sure you want to leave {{teamName}}? You will need a new invitation to rejoin.",
+        "description": "You will need a new invitation to rejoin {{teamName}}.",
         "confirm": "Leave team"
       },
       "invite": {
         "title": "Invite teammate",
-        "description": "We will send an email invitation valid for 7 days.",
+        "description": "The invitation is sent by email and expires in 7 days.",
         "emailLabel": "Email",
         "emailPlaceholder": "teammate@company.com",
         "roleLabel": "Role",
         "submit": "Send invitation",
         "submitting": "Sending...",
         "success": "Invitation sent to {{email}}.",
-        "validationEmailRequired": "Please enter a valid email address."
+        "validationEmailRequired": "Enter a valid email address."
       },
       "invitations": {
         "title": "Pending invitations",
-        "empty": "No pending invitations right now.",
+        "empty": "No pending invitations.",
         "email": "Email",
         "role": "Role",
         "expiresAt": "Expires",
@@ -173,7 +216,7 @@
         "revokeButton": "Revoke",
         "revokeDialog": {
           "title": "Revoke invitation",
-          "description": "The invitation link sent to {{email}} will stop working immediately.",
+          "description": "The link sent to {{email}} will stop working.",
           "confirm": "Revoke invitation"
         }
       }
@@ -192,7 +235,7 @@
       "goneTitle": "Invitation unavailable",
       "goneDescription": "This invitation has expired, already been accepted, or been revoked.",
       "notFoundTitle": "Invitation not found",
-      "notFoundDescription": "Check that the invitation link is complete or ask for a new one.",
+      "notFoundDescription": "Check the link or request a new invitation.",
       "goHome": "Go to home"
     }
   },
@@ -200,34 +243,31 @@
     "list": {
       "title": "Boards",
       "createButton": "New board",
-      "emptyTitle": "No boards yet",
-      "emptyDescription": "Create this team's first board to organize tasks in kanban or list view.",
-      "taskCount_one": "{{count}} task",
-      "taskCount_other": "{{count}} tasks",
-      "updatedAt": "Updated {{date}}",
-      "renameAction": "Rename",
+      "emptyTitle": "No boards",
+      "emptyDescription": "Create the team's first board.",
+      "renameAction": "Edit",
       "deleteAction": "Delete",
       "actionsMenuLabel": "Actions for board {{name}}"
     },
     "createDialog": {
       "title": "New board",
-      "description": "Your board starts with default statuses ready to use.",
+      "description": "The board starts with To do, In progress and Done.",
       "nameLabel": "Board name",
       "namePlaceholder": "e.g. Current sprint, Roadmap",
       "descriptionLabel": "Description (optional)",
       "descriptionPlaceholder": "Goal or scope for this board",
       "submit": "Create board",
-      "validationNameRequired": "Please enter a board name.",
+      "validationNameRequired": "Enter a board name.",
       "validationNameMaxLength": "Board name must be at most {{max}} characters."
     },
     "renameDialog": {
-      "title": "Rename board",
-      "description": "Update the board's name or description.",
+      "title": "Edit board",
+      "description": "Board name and description.",
       "submit": "Save changes"
     },
     "deleteDialog": {
       "title": "Delete board",
-      "description": "Are you sure you want to delete {{name}}? All of its tasks, statuses, and labels will be permanently removed.",
+      "description": "{{name}} and all its tasks, statuses and labels will be permanently deleted.",
       "confirm": "Delete board"
     },
     "workspace": {
@@ -251,6 +291,7 @@
     "filters": {
       "searchPlaceholder": "Search by title or description...",
       "searchLabel": "Search tasks",
+      "onlyMine": "My tasks",
       "status": "Status",
       "assignee": "Assignee",
       "assigneeAll": "All assignees",
@@ -262,7 +303,7 @@
       "clearAll": "Clear filters",
       "noLabels": "No labels in this board",
       "emptyResultTitle": "No matching tasks",
-      "emptyResultDescription": "Try adjusting or clearing your active filters."
+      "emptyResultDescription": "Change or clear the filters."
     },
     "kanban": {
       "emptyColumn": "No tasks",
@@ -275,10 +316,13 @@
       "collapseColumn": "Collapse column {{status}}",
       "expandColumn_one": "Expand column {{status}}, {{count}} task",
       "expandColumn_other": "Expand column {{status}}, {{count}} tasks",
-      "moveError": "Could not move the task. The previous position has been restored.",
-      "filteredDragHint": "Dragging is disabled while filters are active.",
+      "showOldDone_one": "Show {{count}} finished over 14 days ago",
+      "showOldDone_other": "Show {{count}} finished over 14 days ago",
+      "hideOldDone": "Hide finished over 14 days ago",
+      "moveError": "The task could not be moved.",
+      "filteredDragHint": "Clear the filters to reorder tasks.",
       "dnd": {
-        "instructions": "To pick up a card, press space. Use arrow keys to move and press space again to drop, or escape to cancel.",
+        "instructions": "To move a task, press space. Use the arrow keys and press space again to drop, or escape to cancel.",
         "pickedUp": "Picked up card #{{number}} {{title}}.",
         "movedOverColumn": "Card #{{number}} {{title}} is over column {{status}}.",
         "movedOverCard": "Card #{{number}} {{title}} is over #{{overNumber}} {{overTitle}} in column {{status}}.",
@@ -298,8 +342,8 @@
       "sortBy": "Sort by {{column}}",
       "unassigned": "Unassigned",
       "noDueDate": "—",
-      "emptyTitle": "No tasks yet",
-      "emptyDescription": "Create a task to start tracking work on this board."
+      "emptyTitle": "No tasks",
+      "emptyDescription": "Create this board's first task."
     },
     "settings": {
       "title": "Board settings",
@@ -310,11 +354,11 @@
         "descriptionLabel": "Description",
         "saved": "Changes saved.",
         "dangerTitle": "Danger zone",
-        "dangerDescription": "Deleting this board permanently removes all of its tasks, statuses, and labels."
+        "dangerDescription": "Deletes the board and all its tasks, statuses and labels."
       },
       "statuses": {
         "title": "Statuses",
-        "description": "Create as many columns as you want and drag to reorder them. Mark columns where work has ended as Finished, such as Done or Canceled: they count toward subtask progress and are not shown as overdue. Uncheck 'Counts as delivery' on statuses like Canceled. A status can only be deleted when empty.",
+        "description": "Drag to reorder. Check Finished on closing columns, such as Done or Canceled. On Canceled, uncheck Counts as delivery. Only empty columns can be deleted.",
         "namePlaceholder": "New status name",
         "nameLabel": "Status name",
         "addButton": "Add status",
@@ -330,7 +374,7 @@
         "deleteButton": "Delete",
         "deleteAriaLabel": "Delete {{name}}",
         "deleteDialogTitle": "Delete status",
-        "deleteDialogDescription": "Are you sure you want to delete status {{name}}?",
+        "deleteDialogDescription": "The status {{name}} will be deleted.",
         "dnd": {
           "instructions": "To reorder a status, press space, use up or down arrow keys to move, and press space to drop.",
           "pickedUp": "Picked up status {{name}}.",
@@ -341,15 +385,15 @@
       },
       "labels": {
         "title": "Labels",
-        "description": "Create labels with fixed palette colors to categorize tasks on this board.",
+        "description": "Categories for the board's tasks.",
         "nameLabel": "Label name",
         "namePlaceholder": "e.g. Bug, Design, Backend",
         "colorLabel": "Color",
         "addButton": "Add label",
-        "empty": "No labels created yet.",
+        "empty": "No labels.",
         "deleteAriaLabel": "Delete {{name}}",
         "deleteDialogTitle": "Delete label",
-        "deleteDialogDescription": "Deleting label {{name}} will also remove it from all tasks.",
+        "deleteDialogDescription": "{{name}} will be removed from all tasks.",
         "colors": {
           "gray": "Gray",
           "red": "Red",
@@ -374,13 +418,13 @@
     },
     "createModal": {
       "title": "New task",
-      "description": "Fill in the task details to add it to this board.",
+      "description": "Only the title is required.",
       "submit": "Create task"
     },
     "voice": {
       "openButton": "Create by voice",
       "backToForm": "Back to form",
-      "screenDescription": "Create a task by dictating title and description by voice.",
+      "screenDescription": "Dictate the title and description.",
       "recordTitle": "Record title",
       "recordDescription": "Record description",
       "tapAndSpeak": "Tap and speak",
@@ -396,20 +440,20 @@
       "transcribing": "Transcribing…",
       "speakNow": "Speak now…",
       "tapAnywhereToStop": "Tap anywhere to finish",
-      "titleOverflowNotice": "Title exceeded {{max}} characters; the remaining text was moved to the start of the description.",
+      "titleOverflowNotice": "Titles are limited to {{max}} characters. The excess was moved to the description.",
       "errors": {
-        "notAllowed": "Microphone access is blocked. Allow it in your browser site permissions.",
-        "network": "An internet connection is required for speech recognition.",
-        "audioCapture": "No microphone was found on this device.",
-        "generic": "Speech recognition could not be completed. Try again or type using the pencil icon."
+        "notAllowed": "Microphone blocked. Allow access in the browser permissions.",
+        "network": "Speech recognition requires an internet connection.",
+        "audioCapture": "No microphone found.",
+        "generic": "Speech recognition failed. Try again or use the keyboard."
       }
     },
     "fields": {
       "title": "Title",
-      "titlePlaceholder": "What needs to get done?",
+      "titlePlaceholder": "Task title",
       "description": "Description",
-      "descriptionPlaceholder": "Details, context, or criteria in markdown...",
-      "descriptionEmpty": "Click to add a markdown description...",
+      "descriptionPlaceholder": "Task details",
+      "descriptionEmpty": "Add a description",
       "editDescriptionLabel": "Edit description",
       "status": "Status",
       "priority": "Priority",
@@ -421,21 +465,21 @@
       "creator": "Created by",
       "createdAt": "Created",
       "updatedAt": "Updated",
-      "validationTitleRequired": "Please enter a task title.",
+      "validationTitleRequired": "Enter a task title.",
       "validationTitleMaxLength": "Title must be at most {{max}} characters."
     },
     "drawer": {
       "loading": "Loading task...",
-      "notFound": "This task was not found or was deleted.",
-      "externalUpdateBanner": "This task was changed by someone else.",
+      "notFound": "Task not found.",
+      "externalUpdateBanner": "Task changed by someone else.",
       "externalUpdateReload": "Reload",
       "saved": "Saved",
       "deleteButton": "Delete task",
       "deleteDialogTitle": "Delete task",
-      "deleteDialogDescription": "Are you sure you want to delete #{{number}} {{title}}? This action cannot be undone.",
-      "deleteWithSubtasksDescription_one": "Are you sure you want to delete #{{number}} {{title}}? Its {{count}} subtask will also be deleted. This action cannot be undone.",
-      "deleteWithSubtasksDescription_other": "Are you sure you want to delete #{{number}} {{title}}? All {{count}} subtasks will also be deleted. This action cannot be undone.",
-      "deleteTimeWarning": "The time logged on it ({{duration}}) will also be deleted.",
+      "deleteDialogDescription": "#{{number}} {{title}} will be permanently deleted.",
+      "deleteWithSubtasksDescription_one": "#{{number}} {{title}} and its subtask will be permanently deleted.",
+      "deleteWithSubtasksDescription_other": "#{{number}} {{title}} and its {{count}} subtasks will be permanently deleted.",
+      "deleteTimeWarning": "The logged time ({{duration}}) will also be deleted.",
       "deleteConfirm": "Delete task",
       "overdue": "Overdue",
       "parentLinkLabel": "Back to parent task #{{number}} {{title}}"
@@ -466,14 +510,14 @@
       "title": "Subtasks",
       "progress": "{{done}}/{{total}}",
       "progressLabel": "Subtasks progress: {{done}} of {{total}} finished",
-      "empty": "No subtasks yet.",
+      "empty": "No subtasks.",
       "inputPlaceholder": "Add a subtask...",
       "inputLabel": "New subtask title",
       "addButton": "Add",
       "toggleDoneLabel": "Mark subtask #{{number}} {{title}} as finished",
       "toggleTodoLabel": "Reopen subtask #{{number}} {{title}}",
-      "noDoneStatusHint": "Mark a status as Finished in board settings to complete subtasks.",
-      "noTodoStatusHint": "Add an unfinished status in board settings to reopen subtasks."
+      "noDoneStatusHint": "Set a status as Finished in the board settings.",
+      "noTodoStatusHint": "Create an unfinished status in the board settings."
     },
     "time": {
       "title": "Time spent",
@@ -488,22 +532,22 @@
       "quickAddSuffix": ", add",
       "submit": "Log time",
       "submitting": "Logging...",
-      "empty": "No time logged yet.",
+      "empty": "No time logged.",
       "showAll": "Show all ({{count}})",
       "editLabel": "Edit {{duration}} entry on {{date}}",
       "deleteLabel": "Delete {{duration}} entry on {{date}}",
       "deleteOtherLabel": "Delete {{duration}} entry by {{user}} on {{date}}",
       "deleteDialogTitle": "Delete time entry",
-      "deleteDialogDescription": "Are you sure you want to delete the {{duration}} entry on {{date}}? This action cannot be undone.",
-      "deleteOtherDialogDescription": "Are you sure you want to delete the {{duration}} entry by {{user}} on {{date}}? This action cannot be undone.",
+      "deleteDialogDescription": "The {{duration}} entry on {{date}} will be permanently deleted.",
+      "deleteOtherDialogDescription": "The {{duration}} entry by {{user}} on {{date}} will be permanently deleted.",
       "deleteConfirm": "Delete entry",
-      "entryRemovedWhileEditing": "This time entry was removed by someone else.",
+      "entryRemovedWhileEditing": "Entry deleted by someone else.",
       "conflictAttempted": "{{duration}} on {{date}}",
-      "conflictAttemptedWithNote": "{{duration}} on {{date}} — {{note}}",
+      "conflictAttemptedWithNote": "{{duration}} on {{date}}: {{note}}",
       "validation": {
         "required": "Enter a duration.",
-        "missingUnit": "Specify h or m: 1h 30m or 90m.",
-        "invalidFormat": "Invalid format. Use something like 1h 30m, 90m, or 1:30.",
+        "missingUnit": "Include the unit: 1h 30m or 90m.",
+        "invalidFormat": "Invalid format. Examples: 1h 30m, 90m, 1:30.",
         "outOfRange": "Enter a duration between 1m and 24h.",
         "dateRequired": "Select a date."
       }
@@ -514,13 +558,13 @@
       "chooseFileButton": "choose a file",
       "maxSizeHint": "Up to 25 MB per file",
       "uploading": "Uploading file...",
-      "empty": "No attachments yet.",
+      "empty": "No attachments.",
       "downloadLabel": "Download {{fileName}}",
       "deleteLabel": "Remove attachment {{fileName}}",
       "uploadedBy": "by {{name}}",
       "fileError": "{{fileName}}: {{message}}",
       "deleteDialogTitle": "Remove attachment",
-      "deleteDialogDescription": "Are you sure you want to remove attachment {{fileName}}? This action cannot be undone.",
+      "deleteDialogDescription": "{{fileName}} will be permanently removed.",
       "deleteConfirm": "Remove attachment",
       "previewLabel": "Preview {{fileName}}",
       "viewer": {
@@ -530,18 +574,18 @@
         "previous": "Previous attachment",
         "next": "Next attachment",
         "loading": "Loading preview…",
-        "notFound": "This attachment is no longer available.",
-        "loadError": "Could not load a preview for this attachment.",
-        "imageError": "Could not display this image.",
+        "notFound": "Attachment unavailable.",
+        "loadError": "The preview could not be loaded.",
+        "imageError": "The image could not be displayed.",
         "zoomActual": "Zoom image to actual size",
         "zoomFit": "Fit image to screen",
-        "textTruncated": "Showing only the beginning of the file (first 512 KB). Download to view the full content.",
+        "textTruncated": "Showing the first 512 KB.",
         "noPreview": "This file type has no preview.",
         "pdfDocumentLabel_one": "PDF document {{fileName}}, {{count}} page",
         "pdfDocumentLabel_other": "PDF document {{fileName}}, {{count}} pages",
         "pdfPageLabel": "Page {{page}}",
-        "pdfPasswordProtected": "This PDF is password-protected. Download the file to open it.",
-        "pdfCorrupted": "Could not display this PDF. The file may be corrupted."
+        "pdfPasswordProtected": "Password-protected PDF. Download the file to open it.",
+        "pdfCorrupted": "The PDF could not be displayed."
       }
     },
     "activity": {
@@ -551,7 +595,7 @@
       "historyTab": "History"
     },
     "comments": {
-      "empty": "No comments yet. Be the first to comment.",
+      "empty": "No comments.",
       "inputLabel": "New comment",
       "inputPlaceholder": "Write a comment...",
       "submit": "Comment",
@@ -561,11 +605,11 @@
       "editInputLabel": "Edit comment text",
       "deleteLabel": "Delete comment",
       "deleteDialogTitle": "Delete comment",
-      "deleteDialogDescription": "Are you sure you want to delete this comment? This action cannot be undone.",
+      "deleteDialogDescription": "The comment will be permanently deleted.",
       "deleteConfirm": "Delete comment"
     },
     "history": {
-      "empty": "No changes recorded yet.",
+      "empty": "No changes.",
       "created": "{{actor}} created this task",
       "titleChanged": "{{actor}} changed the title from \"{{oldValue}}\" to \"{{newValue}}\"",
       "descriptionAdded": "{{actor}} added a description",
@@ -592,8 +636,8 @@
       "timeChangedDate": "{{actor}} changed a time entry date from {{oldDate}} to {{newDate}}",
       "timeChangedDurationAndDate": "{{actor}} changed a time entry from {{oldDuration}} ({{oldDate}}) to {{newDuration}} ({{newDate}})",
       "timeUpdated": "{{actor}} updated a time entry ({{duration}} on {{date}})",
-      "timeRemovedSelf": "{{actor}} removed {{duration}} ({{date}})",
-      "timeRemovedOther": "{{actor}} removed {{duration}} from {{owner}} ({{date}})",
+      "timeRemovedSelf": "{{actor}} removed a {{duration}} entry ({{date}})",
+      "timeRemovedOther": "{{actor}} removed a {{duration}} entry by {{owner}} ({{date}})",
       "genericChange": "{{actor}} updated the task"
     }
   },
@@ -606,10 +650,10 @@
       "time": "Time spent"
     },
     "progress": {
-      "emptyTitle": "No tasks yet",
-      "emptyDescription": "Create tasks on a board to track deliveries, bottlenecks, and team workload.",
-      "emptyPeriodTitle": "Nothing happened in this period",
-      "emptyPeriodDescription": "Try another period or adjust your filters.",
+      "emptyTitle": "No tasks",
+      "emptyDescription": "Metrics will appear once there are tasks.",
+      "emptyPeriodTitle": "No data for this period",
+      "emptyPeriodDescription": "Select another period or change the filters.",
       "cards": {
         "delivered": "Delivered in period",
         "created": "Created in period",
@@ -620,16 +664,16 @@
         "title": "Needs attention",
         "snapshotHint": "Current snapshot",
         "staleTitle": "Stale",
-        "staleHint": "No updates for {{days}} days or more",
+        "staleHint": "No activity for {{days}} days or more",
         "overdueTitle": "Overdue",
         "unassignedTitle": "Unassigned",
         "none": "None",
-        "staleReason_one": "stale for {{count}} day",
-        "staleReason_other": "stale for {{count}} days",
+        "staleReason_one": "no activity for {{count}} day",
+        "staleReason_other": "no activity for {{count}} days",
         "overdueReason_one": "overdue by {{count}} day",
         "overdueReason_other": "overdue by {{count}} days",
         "showAll": "Show all ({{count}})",
-        "cappedAt100": "Showing the first 100 of {{count}} tasks."
+        "cappedAt100": "Showing 100 of {{count}} tasks."
       },
       "deliveries": {
         "titleWeekly": "Deliveries per week",
@@ -642,18 +686,18 @@
         "deliveredCount_zero": "{{count}} delivered",
         "deliveredCount_one": "{{count}} delivered",
         "deliveredCount_other": "{{count}} delivered",
-        "queueDeltaGrew_one": "{{count}} more came in than was delivered.",
-        "queueDeltaGrew_other": "{{count}} more came in than were delivered.",
-        "queueDeltaShrank_one": "{{count}} more was delivered than came in.",
-        "queueDeltaShrank_other": "{{count}} more were delivered than came in.",
-        "queueDeltaSame": "as many delivered as came in.",
+        "queueDeltaGrew_one": "net +{{count}}.",
+        "queueDeltaGrew_other": "net +{{count}}.",
+        "queueDeltaShrank_one": "net -{{count}}.",
+        "queueDeltaShrank_other": "net -{{count}}.",
+        "queueDeltaSame": "net zero.",
         "queueSentence": "{{created}} and {{delivered}}: {{delta}}",
         "queueZero": "0 created and 0 delivered.",
         "reopenedCount_one": "{{count}} reopened.",
         "reopenedCount_other": "{{count}} reopened.",
-        "empty": "No activity in this period.",
-        "tooltip": "{{range}} — Created: {{created}}, delivered: {{delivered}}",
-        "tooltipHint": "Hover, tap, or focus a bar to inspect its values.",
+        "empty": "No data for this period.",
+        "tooltip": "{{range}} · Created: {{created}}, delivered: {{delivered}}",
+        "tooltipHint": "Select a bar to see its values.",
         "chartAriaLabel": "Chart of tasks created and delivered in the period",
         "viewAsTable": "View as table",
         "tableWeek": "Week",
@@ -662,16 +706,16 @@
         "crossMonthRange": "{{start}}–{{end}}"
       },
       "cycle": {
-        "title": "Where work gets stuck",
-        "notEnoughData": "Not enough tasks yet.",
-        "medianLabel": "Half of tasks finish within",
-        "p85Label": "85% of tasks finish within",
+        "title": "Bottlenecks",
+        "notEnoughData": "Not enough data.",
+        "medianLabel": "Median completion time",
+        "p85Label": "85% completed within",
         "basedOn_one": "based on {{count}} task",
         "basedOn_other": "based on {{count}} tasks",
-        "lowSampleWarning": "Still too few tasks to rely on this number.",
+        "lowSampleWarning": "Small sample. The value may vary.",
         "byColumnTitle": "Median time per column",
-        "selectBoardHint": "Choose a board to see the time spent in each column.",
-        "noColumnData": "No column data for this period yet.",
+        "selectBoardHint": "Select a board to see the time per column.",
+        "noColumnData": "No data for this period.",
         "columnTaskCount_one": "{{count}} task",
         "columnTaskCount_other": "{{count}} tasks"
       },
@@ -686,8 +730,8 @@
       "workload": {
         "teamTitle": "Team workload",
         "selfTitle": "Your workload",
-        "memberScopeNotice": "You see your own workload. Other people's workload is visible to the owner and admins.",
-        "empty": "No assigned tasks yet.",
+        "memberScopeNotice": "Showing your workload only. The full view is limited to the owner and admins.",
+        "empty": "No assigned tasks.",
         "columns": {
           "person": "Person",
           "notStarted": "To do",
@@ -701,17 +745,17 @@
     "time": {
       "downloadCsv": "Download spreadsheet",
       "updating": "Updating report...",
-      "memberScopeNotice": "You see the team total and your own time. Individual breakdowns are visible to the owner and admins.",
+      "memberScopeNotice": "Showing the team total and your own time. The breakdown by person is limited to the owner and admins.",
       "emptyTitle": "No time logged in this period",
-      "emptyHowTo": "Time is logged inside each task, in the Time spent section. Open a task and log how long it took.",
-      "emptyAdjustFilters": "Or adjust the filters above.",
+      "emptyHowTo": "Log time in the Time spent section of each task.",
+      "emptyAdjustFilters": "Or change the filters.",
       "byPersonTitle": "By person",
       "byTaskTitle": "By task",
       "sortGroupLabel": "Sort tasks by",
       "totalRowLabel": "Total",
       "showMore": "Show more",
-      "formerMemberTag": "left the team",
-      "formerMemberOption": "{{name}} (left the team)",
+      "formerMemberTag": "former member",
+      "formerMemberOption": "{{name}} (former member)",
       "taskCount_one": "{{count}} task",
       "taskCount_other": "{{count}} tasks",
       "clearPersonFilter": "Clear person filter",
@@ -761,19 +805,19 @@
       },
       "validation": {
         "invalidDates": "Select both start and end dates.",
-        "invertedRange": "The start date must be on or before the end date.",
+        "invertedRange": "The start date cannot be after the end date.",
         "rangeTooLong": "The period can span at most 366 days."
       }
     }
   },
   "hooks": {
     "sectionTitle": "Notifications",
-    "sectionHint": "Send automatic emails when this task changes.",
+    "sectionHint": "Email notifications about changes to the task.",
     "addButton": "Add notification",
     "removeDraftButton": "Remove notification",
-    "empty": "No notifications configured yet.",
-    "limitReached": "Maximum limit of {{max}} notifications per task reached.",
-    "creatorOnlyNote": "Visible only to the task creator.",
+    "empty": "No notifications.",
+    "limitReached": "Limit of {{max}} notifications per task.",
+    "creatorOnlyNote": "Visible only to the task's creator.",
     "channelLabel": "Channel",
     "channels": {
       "EMAIL": "Email"
@@ -794,14 +838,14 @@
     "recipientSelf": "{{name}} (you)",
     "formerMemberHint": "no longer in the team",
     "formerMemberTag": "(no longer in the team)",
-    "formerMembersRemovedNote": "Recipients who left the team were automatically unselected.",
+    "formerMembersRemovedNote": "Former members were removed from the recipients.",
     "statusActive": "Active",
     "statusPaused": "Paused",
     "toggleActiveLabel": "Enable or pause notification: {{summary}}",
     "editLabel": "Edit notification: {{summary}}",
     "deleteLabel": "Delete notification: {{summary}}",
     "deleteDialogTitle": "Delete notification",
-    "deleteDialogDescription": "Are you sure you want to delete this notification? No future emails will be sent by it.",
+    "deleteDialogDescription": "Recipients will stop receiving emails.",
     "deleteConfirm": "Delete notification",
     "validation": {
       "targetStatusRequired": "Select a target status.",
@@ -813,19 +857,19 @@
     "writeTab": "Write",
     "previewTab": "Preview",
     "editorTabsLabel": "Editor mode",
-    "emptyPreview": "Nothing to preview yet.",
+    "emptyPreview": "Nothing to show.",
     "imageFallback": "External image",
     "taskChecked": "Completed item",
     "taskUnchecked": "Pending item"
   },
   "conflict": {
     "dialog": {
-      "title": "Someone else saved before you",
-      "description": "Your changes were not saved to avoid overwriting the latest version.",
-      "attemptedValueLabel": "What you tried to save",
+      "title": "Edit conflict",
+      "description": "Someone else changed this item. Your changes were not saved.",
+      "attemptedValueLabel": "Your change",
       "copyButton": "Copy",
-      "copied": "Copied!",
-      "copyFailed": "Could not copy automatically. The text has been selected for manual copy.",
+      "copied": "Copied",
+      "copyFailed": "Copy failed. The text is selected.",
       "reloadButton": "Reload"
     },
     "fieldValue": "{{field}}: {{value}}",
@@ -833,14 +877,14 @@
     "statusNotDone": "{{name}}: not finished",
     "statusCountsAsDelivery": "{{name}}: Counts as delivery",
     "statusNotCountsAsDelivery": "{{name}}: does not count as delivery",
-    "hookToggleValue": "{{summary}} — {{state}}"
+    "hookToggleValue": "{{summary}}: {{state}}"
   },
   "accessTokens": {
     "title": "Connect an AI",
-    "subtitle": "Create personal tokens to connect AI assistants via MCP. They act on your behalf to read teams, boards, and tasks, create, edit, or move tasks, and log time.",
+    "subtitle": "Personal tokens allow AI assistants to read, create and update tasks and log time on your behalf.",
     "create": {
       "title": "Create new token",
-      "description": "Name where this token will be used and choose when it expires.",
+      "description": "The name identifies where the token is used.",
       "nameLabel": "Name",
       "namePlaceholder": "e.g. Claude Code, Cursor",
       "expirationLabel": "Expiration",
@@ -857,21 +901,21 @@
     },
     "created": {
       "title": "Token created: {{name}}",
-      "warning": "Copy this token now — it will not be shown again.",
+      "warning": "Copy the token now. It will not be shown again.",
       "tokenLabel": "Personal access token"
     },
     "copy": {
       "button": "Copy",
-      "copied": "Copied!",
-      "failed": "Could not copy automatically. Select the text and copy it manually.",
+      "copied": "Copied",
+      "failed": "Copy failed. Select the text and copy it.",
       "tokenTargetSuffix": ", token",
       "claudeTargetSuffix": ", Claude Code command",
       "jsonTargetSuffix": ", JSON configuration"
     },
     "list": {
       "title": "Active tokens",
-      "description": "You can keep up to 20 active tokens. Revoke any token you no longer need.",
-      "empty": "You have not created any personal access tokens yet.",
+      "description": "Limit of 20 active tokens.",
+      "empty": "No tokens.",
       "neverUsed": "never",
       "noExpiration": "Never expires",
       "revokeButton": "Revoke",
@@ -887,121 +931,121 @@
     },
     "instructions": {
       "title": "How to configure your AI",
-      "descriptionWithToken": "The examples below already include the newly created token and this server's MCP endpoint.",
-      "descriptionPlaceholder": "Use one of the examples below in your MCP client, replacing the placeholder with your generated token.",
+      "descriptionWithToken": "The examples already include your token.",
+      "descriptionPlaceholder": "Replace the placeholder with your token.",
       "tokenPlaceholder": "<your-token>",
       "claudeCodeTitle": "Claude Code",
       "jsonTitle": "Cursor and VS Code (JSON)"
     },
     "revokeDialog": {
       "title": "Revoke token",
-      "description": "Any client using \"{{name}}\" will lose access immediately. This action cannot be undone.",
+      "description": "Applications using \"{{name}}\" will lose access immediately.",
       "confirm": "Revoke",
       "revoking": "Revoking..."
     }
   },
   "errors": {
-    "unknown": "Something went wrong. Please try again.",
-    "network": "Could not reach the server. Check your connection and try again.",
+    "unknown": "Unexpected error. Try again.",
+    "network": "Could not connect to the server.",
     "http": {
-      "400": "Some provided fields are invalid. Review the form and try again.",
-      "401": "Your session has expired. Please sign in again.",
-      "403": "You do not have permission to perform this action.",
-      "404": "The requested resource could not be found.",
-      "409": "This record was updated by someone else. Reload to see the latest version.",
-      "410": "This resource is no longer available.",
-      "413": "The file exceeds the 25 MB limit.",
-      "422": "The submitted data could not be processed.",
-      "429": "Too many requests. Please wait a moment and try again.",
-      "500": "Internal server error. Please try again shortly.",
-      "502": "The server is temporarily unavailable.",
-      "503": "Service temporarily unavailable."
+      "400": "Check the fields and try again.",
+      "401": "Session expired. Sign in again.",
+      "403": "You do not have permission for this action.",
+      "404": "Not found.",
+      "409": "Item changed by someone else. Reload the page.",
+      "410": "Item unavailable.",
+      "413": "The file exceeds 25 MB.",
+      "422": "Could not save. Check the data.",
+      "429": "Too many attempts. Wait a moment.",
+      "500": "Server error. Try again shortly.",
+      "502": "Server unavailable. Try again shortly.",
+      "503": "Server unavailable. Try again shortly."
     },
     "codes": {
       "auth": {
-        "csrf_invalid": "Your security session has expired or is invalid. Reload the page and try again.",
-        "forbidden": "You do not have permission to perform this action.",
-        "unauthenticated": "Your session has expired. Please sign in again.",
+        "csrf_invalid": "Page expired. Reload and try again.",
+        "forbidden": "You do not have permission for this action.",
+        "unauthenticated": "Session expired. Sign in again.",
         "invalid_token": "Invalid, revoked, or expired access token.",
-        "token_scope": "This action is not allowed with a personal access token.",
-        "rate_limited": "Access token rate limit reached. Wait a moment and try again."
+        "token_scope": "Action not allowed for tokens.",
+        "rate_limited": "Request limit reached. Wait a moment."
       },
       "access_token": {
-        "limit_reached": "You have reached the maximum limit of 20 active tokens. Revoke a token before creating another."
+        "limit_reached": "Limit of 20 active tokens reached."
       },
       "internal": {
-        "error": "Internal server error. Please try again shortly."
+        "error": "Server error. Try again shortly."
       },
       "request": {
-        "failed": "Could not process the request. Please try again.",
-        "invalid": "The provided request data is invalid. Review and try again.",
+        "failed": "Could not complete the request. Try again.",
+        "invalid": "Invalid data.",
         "method_not_allowed": "This operation is not supported for this resource.",
         "not_acceptable": "Requested response format is not supported.",
         "unsupported_media_type": "Submitted content format is not supported.",
-        "validation_failed": "Some provided fields are invalid. Review the form and try again."
+        "validation_failed": "Check the fields and try again."
       },
       "resource": {
-        "not_found": "The requested resource could not be found.",
-        "version_conflict": "This record was updated by someone else. Reload to see the latest version."
+        "not_found": "Not found.",
+        "version_conflict": "Item changed by someone else. Reload the page."
       },
       "team": {
-        "last_owner": "A team must keep at least one owner. Promote another member before changing roles or leaving.",
+        "last_owner": "The team must have at least one owner.",
         "already_member": "This person is already a member of the team."
       },
       "invitation": {
-        "email_mismatch": "This invitation was sent to a different email address. Sign in with the matching account to accept.",
+        "email_mismatch": "Invitation sent to another email. Sign in with the correct account.",
         "gone": "This invitation has expired, already been used, or been revoked.",
-        "rate_limited": "This team reached its daily invitation limit. Try again later."
+        "rate_limited": "Daily invitation limit reached."
       },
       "board": {
-        "last_status": "A board must keep at least one status."
+        "last_status": "The board must have at least one status."
       },
       "status": {
-        "not_empty": "Move or delete the tasks in this status before deleting it.",
-        "order_mismatch": "The status list changed. Reload the page and try reordering again."
+        "not_empty": "Move this status's tasks before deleting it.",
+        "order_mismatch": "The statuses were changed. Reload the page."
       },
       "label": {
-        "duplicate_name": "A label with this name already exists on this board."
+        "duplicate_name": "A label with that name already exists."
       },
       "task": {
-        "version_conflict": "This task was updated by someone else. Reload to see the latest version.",
-        "assignee_not_member": "The selected assignee is not a member of this team.",
-        "label_not_in_board": "One of the selected labels does not belong to this board.",
-        "invalid_position": "Could not place the task in that column. Refresh the board and try again.",
-        "invalid_parent": "The parent task must be a top-level task on this board."
+        "version_conflict": "Task changed by someone else. Reload the page.",
+        "assignee_not_member": "The assignee is not a team member.",
+        "label_not_in_board": "The label does not belong to this board.",
+        "invalid_position": "The task could not be moved. Reload the board.",
+        "invalid_parent": "The parent task must belong to this board and cannot be a subtask."
       },
       "comment": {
-        "version_conflict": "This comment was updated by someone else. Reload to see the latest version."
+        "version_conflict": "Comment changed by someone else. Reload the page."
       },
       "attachment": {
-        "too_large": "The file exceeds the 25 MB limit.",
-        "empty": "Empty files cannot be uploaded.",
-        "limit_reached": "This task has reached the maximum limit of 100 attachments."
+        "too_large": "The file exceeds 25 MB.",
+        "empty": "The file is empty.",
+        "limit_reached": "Limit of 100 attachments per task reached."
       },
       "hook": {
-        "forbidden": "Only the task creator can manage its notifications.",
-        "target_status_required": "Select a target status for this trigger.",
-        "invalid_status": "The selected status does not belong to this board.",
-        "recipient_not_member": "All recipients must be active members of this team.",
-        "limit_reached": "This task has reached the maximum limit of 10 notifications.",
-        "version_conflict": "This notification was updated elsewhere. The list has been reloaded."
+        "forbidden": "Only the task's creator can change its notifications.",
+        "target_status_required": "Select a status.",
+        "invalid_status": "The status does not belong to this board.",
+        "recipient_not_member": "Recipients must be team members.",
+        "limit_reached": "Limit of 10 notifications per task reached.",
+        "version_conflict": "Notification changed in another session. List updated."
       },
       "time_entry": {
         "invalid_date": "The date must be between 2000-01-01 and tomorrow.",
-        "limit_reached": "This task has reached the maximum limit of 1,000 time entries.",
-        "version_conflict": "This time entry was updated by someone else. Reload to see the latest version."
+        "limit_reached": "Limit of 1,000 entries per task reached.",
+        "version_conflict": "Entry changed by someone else. Reload the page."
       },
       "report": {
-        "invalid_period": "Invalid period. Choose valid dates spanning at most 366 days.",
+        "invalid_period": "Invalid period. Maximum of 366 days.",
         "invalid_timezone": "Invalid time zone.",
-        "forbidden_user": "You can only view your own records in this report."
+        "forbidden_user": "You can only view your own data."
       }
     },
     "validation": {
       "NotBlank": "This field is required.",
       "NotNull": "This field is required.",
       "Email": "Enter a valid email address.",
-      "Size": "Value length is outside the allowed range.",
+      "Size": "Invalid length.",
       "invalid": "Invalid value."
     }
   }

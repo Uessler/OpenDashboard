@@ -206,6 +206,40 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
       if (pathname === `/api/teams/${TEAM_ID}/boards` && method === 'GET') {
         return jsonResponse(boards);
       }
+      if (pathname === `/api/teams/${TEAM_ID}/home` && method === 'GET') {
+        return jsonResponse({
+          myTasks: { count: 0, tasks: [] },
+          boards: boards.map((b) => ({
+            boardId: b.id,
+            name: b.name,
+            finished: 0,
+            inProgress: 1,
+            notStarted: 1,
+            lastActivityAt: b.updatedAt,
+          })),
+          activity: [],
+        });
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/reports/progress` && method === 'GET') {
+        return jsonResponse({
+          from: '2026-12-07',
+          to: '2026-12-10',
+          scope: 'SELF',
+          attention: {
+            staleDays: 7,
+            taskCount: 0,
+            stale: { count: 0, tasks: [] },
+            overdue: { count: 0, tasks: [] },
+            unassigned: { count: 0, tasks: [] },
+          },
+          deliveries: { created: 0, delivered: 0, reopened: 0, openNow: 2, weeks: [] },
+          cycle: { measuredCount: 0, medianHours: null, p85Hours: null, statuses: [] },
+          workload: [],
+        });
+      }
+      if (pathname === `/api/boards/${BOARD_ID}` && method === 'GET') {
+        return jsonResponse(BASE_BOARD);
+      }
       if (pathname === `/api/teams/${TEAM_ID}/boards` && method === 'POST') {
         const body = (await request?.json()) as { name: string };
         const created: Board = {
@@ -240,7 +274,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
 
     // MEMBER sees Rename but NOT Delete in board actions menu
     await user.click(screen.getByRole('button', { name: 'Ações do quadro Sprint 1' }));
-    expect(await screen.findByRole('menuitem', { name: 'Renomear' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Editar' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
     await user.keyboard('{Escape}');
 
@@ -464,9 +498,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     await user.type(titleInput, 'Minha edição local');
     await user.tab();
 
-    expect(
-      await screen.findByText('Outra pessoa salvou antes de você'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Conflito de edição')).toBeInTheDocument();
     expect(screen.getByText('Minha edição local')).toBeInTheDocument();
 
     // Clicking Reload fetches version 2 and updates input to colleague's title
@@ -477,9 +509,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
         'Título atualizado por outro colega',
       );
     });
-    expect(
-      screen.queryByText('Outra pessoa salvou antes de você'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Conflito de edição')).not.toBeInTheDocument();
 
     // Toggling a label preserves an unsaved description draft (no remount on version bump)
     await user.click(screen.getByRole('button', { name: 'Editar descrição' }));
@@ -568,7 +598,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     await user.click(screen.getByRole('button', { name: 'Trigger Move' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Não foi possível posicionar a tarefa nessa coluna.',
+      'Não foi possível mover a tarefa. Recarregue o quadro.',
     );
 
     // Rolled back: task 1 is still in "A fazer"
@@ -693,7 +723,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     const confirmDelete = await screen.findByRole('button', { name: 'Excluir' });
     await user.click(confirmDelete);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Mova ou exclua as tarefas deste status antes de removê-lo.',
+      'Mova as tarefas deste status antes de excluí-lo.',
     );
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
@@ -701,7 +731,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     await user.type(screen.getByLabelText('Nome da etiqueta'), 'Bug');
     await user.click(screen.getByRole('button', { name: 'Adicionar etiqueta' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Já existe uma etiqueta com este nome neste quadro.',
+      'Já existe uma etiqueta com esse nome.',
     );
 
     // Valid label succeeds
@@ -860,9 +890,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
 
     // Help text explains "Conta como entrega"
     expect(
-      await screen.findByText(
-        /Desmarque 'Conta como entrega' em status como Cancelado\./,
-      ),
+      await screen.findByText(/Em Cancelado, desmarque Conta como entrega\./),
     ).toBeInTheDocument();
 
     // Non-DONE statuses do NOT show "Conta como entrega"
@@ -898,9 +926,7 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     // 409 on toggle opens ConflictDialog with attempted value
     failNextWithConflict = true;
     await user.click(deliveryToggle);
-    expect(
-      await screen.findByText('Outra pessoa salvou antes de você'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Conflito de edição')).toBeInTheDocument();
     expect(screen.getByText('Concluído: Conta como entrega')).toBeInTheDocument();
   });
 
@@ -1046,6 +1072,266 @@ describe('Phase 2: boards, kanban, list, filters, task drawer, and settings', ()
     expect(screen.getByText('Configurar proxy reverso')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Recolher coluna A fazer' }),
+    ).toBeInTheDocument();
+  });
+
+  it('supports client-side "Minhas tarefas" without disabling drag, collapses >14d DONE tasks, and hides MEDIUM priority only on kanban cards', async () => {
+    const user = userEvent.setup();
+    const oldUpdatedAt = new Date(Date.now() - 20 * 86_400_000).toISOString();
+    const recentUpdatedAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+
+    const TASK_MEDIUM_OTHER: TaskSummary = {
+      ...TASK_2_SUMMARY,
+      id: '01950000-0000-7000-8000-000000000605',
+      number: 5,
+      title: 'Tarefa média de outra pessoa',
+      statusId: STATUS_DOING.id,
+      priority: 'MEDIUM',
+      assignee: { id: 'other-user', name: 'Outro', avatarUrl: null },
+      updatedAt: recentUpdatedAt,
+    };
+
+    const TASK_OLD_DONE_1: TaskSummary = {
+      ...TASK_2_SUMMARY,
+      id: '01950000-0000-7000-8000-000000000606',
+      number: 6,
+      title: 'Entrega antiga 1',
+      statusId: STATUS_DONE.id,
+      priority: 'MEDIUM',
+      assignee: { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null },
+      updatedAt: oldUpdatedAt,
+    };
+
+    const TASK_OLD_DONE_2: TaskSummary = {
+      ...TASK_2_SUMMARY,
+      id: '01950000-0000-7000-8000-000000000607',
+      number: 7,
+      title: 'Entrega antiga 2',
+      statusId: STATUS_DONE.id,
+      priority: 'LOW',
+      assignee: null,
+      updatedAt: oldUpdatedAt,
+    };
+
+    const allTasks = [
+      TASK_1_SUMMARY,
+      TASK_MEDIUM_OTHER,
+      TASK_OLD_DONE_1,
+      TASK_OLD_DONE_2,
+    ];
+    let serverTasksCalls = 0;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, searchParams, method } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(OWNER_USER);
+      if (pathname === '/api/teams') return jsonResponse([TEAM_OWNER]);
+      if (pathname === `/api/teams/${TEAM_ID}`) return jsonResponse(TEAM_OWNER);
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/boards/${BOARD_ID}`) return jsonResponse(BASE_BOARD);
+      if (pathname === `/api/boards/${BOARD_ID}/tasks` && method === 'GET') {
+        serverTasksCalls += 1;
+        // "Minhas tarefas" must NEVER send assignee query param to the server
+        expect(searchParams.get('assignee')).toBeNull();
+        return jsonResponse(allTasks);
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}`]);
+
+    expect(
+      await screen.findByRole('button', { name: 'Configurar proxy reverso' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Tarefa média de outra pessoa' }),
+    ).toBeInTheDocument();
+
+    // Kanban cards hide MEDIUM priority badge, while keeping HIGH
+    expect(screen.getByText('Alta')).toBeInTheDocument();
+    expect(screen.queryByText('Média')).not.toBeInTheDocument();
+
+    // DONE column has ONLY old tasks (>14d): shows "Exibir 2 finalizadas há mais de 14 dias", NOT "Sem tarefas", and header counts all (2)
+    const doneColumn = screen.getByRole('region', { name: 'Coluna Concluído' });
+    expect(within(doneColumn).getByText('2')).toBeInTheDocument();
+    expect(within(doneColumn).queryByText('Entrega antiga 1')).not.toBeInTheDocument();
+    expect(within(doneColumn).queryByText('Sem tarefas')).not.toBeInTheDocument();
+
+    const showOldBtn = within(doneColumn).getByRole('button', {
+      name: 'Exibir 2 finalizadas há mais de 14 dias',
+    });
+    await user.click(showOldBtn);
+    expect(within(doneColumn).getByText('Entrega antiga 1')).toBeInTheDocument();
+    expect(within(doneColumn).getByText('Entrega antiga 2')).toBeInTheDocument();
+
+    await user.click(
+      within(doneColumn).getByRole('button', {
+        name: 'Ocultar finalizadas há mais de 14 dias',
+      }),
+    );
+    expect(within(doneColumn).queryByText('Entrega antiga 1')).not.toBeInTheDocument();
+
+    // Toggle "Minhas tarefas": filters client-side (no extra server call), drag stays enabled (no filteredDragHint)
+    const callsBeforeMine = serverTasksCalls;
+    const onlyMineBtn = screen.getByRole('button', { name: 'Minhas tarefas' });
+    expect(onlyMineBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(onlyMineBtn);
+
+    expect(onlyMineBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(serverTasksCalls).toBe(callsBeforeMine);
+    expect(
+      screen.queryByRole('button', { name: 'Tarefa média de outra pessoa' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Configurar proxy reverso' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Limpe os filtros para reordenar as tarefas.'),
+    ).not.toBeInTheDocument();
+
+    // In List view, old DONE tasks are shown and MEDIUM priority stays visible
+    await user.click(onlyMineBtn);
+    await user.click(screen.getByRole('button', { name: 'Lista' }));
+    expect(await screen.findByText('Entrega antiga 1')).toBeInTheDocument();
+    expect(screen.getAllByText('Média').length).toBeGreaterThan(0);
+  });
+
+  it('pre-selects current user when creating tasks with "Minhas tarefas" active and combines cleanly with "Atribuídas a mim"', async () => {
+    const user = userEvent.setup();
+    const createdPayloads: Array<{ title: string; assigneeId?: string | null }> = [];
+    const members = [
+      {
+        userId: OWNER_USER.id,
+        name: OWNER_USER.name,
+        email: OWNER_USER.email,
+        avatarUrl: null,
+        role: 'OWNER' as const,
+        joinedAt: '2026-12-01T12:00:00Z',
+      },
+      {
+        userId: 'other-user',
+        name: 'Outro Membro',
+        email: 'outro@opendashboard.dev',
+        avatarUrl: null,
+        role: 'MEMBER' as const,
+        joinedAt: '2026-12-02T12:00:00Z',
+      },
+    ];
+    let boardTasks: TaskSummary[] = [
+      TASK_1_SUMMARY,
+      {
+        ...TASK_2_SUMMARY,
+        id: '01950000-0000-7000-8000-000000000608',
+        number: 8,
+        title: 'Tarefa de outro',
+        assignee: { id: 'other-user', name: 'Outro Membro', avatarUrl: null },
+      },
+    ];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, searchParams, method, request } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(OWNER_USER);
+      if (pathname === '/api/teams') return jsonResponse([TEAM_OWNER]);
+      if (pathname === `/api/teams/${TEAM_ID}`) return jsonResponse(TEAM_OWNER);
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse(members);
+      if (pathname === `/api/boards/${BOARD_ID}`) return jsonResponse(BASE_BOARD);
+      if (pathname === `/api/boards/${BOARD_ID}/tasks` && method === 'GET') {
+        if (searchParams.get('assignee') === 'me') {
+          return jsonResponse(
+            boardTasks.filter((task) => task.assignee?.id === OWNER_USER.id),
+          );
+        }
+        return jsonResponse(boardTasks);
+      }
+      if (pathname === `/api/boards/${BOARD_ID}/tasks` && method === 'POST') {
+        const body = (await request?.json()) as {
+          title: string;
+          statusId?: string;
+          assigneeId?: string | null;
+        };
+        createdPayloads.push({ title: body.title, assigneeId: body.assigneeId });
+        const createdTask: Task = {
+          ...TASK_1_SUMMARY,
+          id: `01950000-0000-7000-8000-00000000070${createdPayloads.length}`,
+          boardId: BOARD_ID,
+          number: 20 + createdPayloads.length,
+          title: body.title,
+          description: null,
+          statusId: body.statusId ?? STATUS_TODO.id,
+          assignee:
+            body.assigneeId === OWNER_USER.id
+              ? { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null }
+              : null,
+          parent: null,
+          creator: { id: OWNER_USER.id, name: OWNER_USER.name, avatarUrl: null },
+          timeSpentMinutes: 0,
+        };
+        boardTasks = [...boardTasks, createdTask];
+        return jsonResponse(createdTask, 201);
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}/boards/${BOARD_ID}?mine=1`]);
+
+    expect(
+      await screen.findByRole('button', { name: 'Configurar proxy reverso' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Tarefa de outro' }),
+    ).not.toBeInTheDocument();
+
+    // "Nova tarefa" dialog pre-selects current user (Ada Lovelace) as assignee
+    await user.click(screen.getByRole('button', { name: 'Nova tarefa' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Responsável')).toHaveTextContent(
+      OWNER_USER.name,
+    );
+    await user.type(within(dialog).getByLabelText('Título'), 'Minha tarefa pelo modal');
+    await user.click(within(dialog).getByRole('button', { name: 'Criar tarefa' }));
+
+    await waitFor(() => {
+      expect(createdPayloads[0]).toEqual({
+        title: 'Minha tarefa pelo modal',
+        assigneeId: OWNER_USER.id,
+      });
+    });
+
+    // Quick-create ("Adicionar tarefa") in a column also assigns to current user
+    const todoColumn = screen.getByRole('region', { name: 'Coluna A fazer' });
+    await user.click(
+      within(todoColumn).getByRole('button', { name: 'Adicionar tarefa' }),
+    );
+    await user.type(
+      within(todoColumn).getByLabelText('Título da nova tarefa em A fazer'),
+      'Minha tarefa rápida{Enter}',
+    );
+    await waitFor(() => {
+      expect(createdPayloads[1]).toEqual({
+        title: 'Minha tarefa rápida',
+        assigneeId: OWNER_USER.id,
+      });
+    });
+
+    // Combining "Atribuídas a mim" (server filter) + "Minhas tarefas" (?mine=1) works without breaking
+    // jsdom doesn't implement scrollIntoView, which Radix Select calls on open
+    Element.prototype.scrollIntoView ??= () => {};
+    screen.getByLabelText('Responsável').focus();
+    await user.keyboard('{Enter}');
+    (await screen.findByRole('option', { name: 'Atribuídas a mim' })).focus();
+    await user.keyboard('{Enter}');
+    expect(
+      await screen.findByRole('button', { name: 'Configurar proxy reverso' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Tarefa de outro' }),
+    ).not.toBeInTheDocument();
+
+    // Clear filters clears both server filter and "Minhas tarefas"
+    await user.click(screen.getAllByRole('button', { name: 'Limpar filtros' })[0]!);
+    expect(
+      await screen.findByRole('button', { name: 'Tarefa de outro' }),
     ).toBeInTheDocument();
   });
 });

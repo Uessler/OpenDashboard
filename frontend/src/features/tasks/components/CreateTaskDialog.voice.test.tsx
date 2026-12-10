@@ -359,7 +359,7 @@ describe('CreateTaskDialog voice mode', () => {
 
     expect(FakeSpeechRecognition.instances).toHaveLength(1);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'O microfone está bloqueado. Libere nas permissões do site no navegador.',
+      'Microfone bloqueado. Libere o acesso nas permissões do navegador.',
     );
   });
 
@@ -471,7 +471,7 @@ describe('CreateTaskDialog voice mode', () => {
     });
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'O título passou de 200 caracteres; o restante foi movido para o início da descrição.',
+      'O título é limitado a 200 caracteres. O excedente foi movido para a descrição.',
     );
     expect(screen.getByText(/restante que vai para descricao/i)).toBeInTheDocument();
   });

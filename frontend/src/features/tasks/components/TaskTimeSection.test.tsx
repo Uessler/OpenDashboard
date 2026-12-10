@@ -281,7 +281,7 @@ describe('TaskTimeSection and time_entry history formatting', () => {
       within(dialog).getAllByRole('button', { name: /^Editar registro/ }),
     ).toHaveLength(1);
     expect(
-      within(dialog).getAllByRole('button', { name: /^Apagar registro/ }),
+      within(dialog).getAllByRole('button', { name: /^Excluir registro/ }),
     ).toHaveLength(2);
 
     // Quick-add shortcuts sum up: 30m + 1h = 1h 30m with live preview "= 1h 30m"
@@ -309,7 +309,7 @@ describe('TaskTimeSection and time_entry history formatting', () => {
     await user.type(durationInput, '90');
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
     expect(
-      await within(dialog).findByText('Diga h ou m: 1h 30m ou 90m.'),
+      await within(dialog).findByText('Informe a unidade: 1h 30m ou 90m.'),
     ).toBeInTheDocument();
 
     // Edit Ana's original 2h entry -> triggers 409 ConflictDialog -> Reload fetches updated 3h
@@ -324,7 +324,7 @@ describe('TaskTimeSection and time_entry history formatting', () => {
     await user.type(editDuration, '2h 30m');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
 
-    const conflictTitle = await screen.findByText('Outra pessoa salvou antes de você');
+    const conflictTitle = await screen.findByText('Conflito de edição');
     const conflictDialog = conflictTitle.closest('[role="dialog"]') as HTMLElement;
     expect(within(conflictDialog).getByText(/2h 30m/)).toBeInTheDocument();
 
@@ -335,17 +335,17 @@ describe('TaskTimeSection and time_entry history formatting', () => {
 
     // OWNER deletes Beto's entry -> accessible label & confirmation name Beto
     const betoDeleteBtn = within(dialog).getByRole('button', {
-      name: /^Apagar registro de 1h de Beto Costa em/,
+      name: /^Excluir registro de 1h de Beto Costa em/,
     });
     await user.click(betoDeleteBtn);
     const confirmDeleteEntry = await screen.findByRole('dialog', {
-      name: 'Apagar registro de tempo',
+      name: 'Excluir registro de tempo',
     });
     expect(
-      within(confirmDeleteEntry).getByText(/o registro de 1h de Beto Costa em/),
+      within(confirmDeleteEntry).getByText(/O registro de 1h de Beto Costa em/),
     ).toBeInTheDocument();
     await user.click(
-      within(confirmDeleteEntry).getByRole('button', { name: 'Apagar registro' }),
+      within(confirmDeleteEntry).getByRole('button', { name: 'Excluir registro' }),
     );
     await waitFor(() => {
       expect(within(dialog).queryByText('Beto Costa')).not.toBeInTheDocument();
@@ -358,7 +358,7 @@ describe('TaskTimeSection and time_entry history formatting', () => {
     });
     expect(
       within(deleteTaskDialog).getByText(
-        /O tempo registrado nela \(5h 30m\) também será apagado/,
+        /O tempo registrado \(5h 30m\) também será excluído/,
       ),
     ).toBeInTheDocument();
   });
@@ -420,7 +420,7 @@ describe('TaskTimeSection and time_entry history formatting', () => {
       newValue: null,
     };
     expect(formatHistoryEntryMessage(removedOther, t, 'pt-BR')).toMatch(
-      /^Ana removeu 2h de Beto \(10/,
+      /^Ana removeu um registro de 2h de Beto \(10/,
     );
 
     const malformed: HistoryEntry = {
@@ -561,7 +561,7 @@ describe('TaskTimeSection and time_entry history formatting', () => {
     const describedById = durationInput.getAttribute('aria-describedby');
     expect(describedById).toBeTruthy();
     expect(document.getElementById(describedById!)?.textContent).toBe(
-      'Diga h ou m: 1h 30m ou 90m.',
+      'Informe a unidade: 1h 30m ou 90m.',
     );
 
     // Quick-add clamps sum to 24h (1440m)
@@ -622,13 +622,11 @@ describe('TaskTimeSection and time_entry history formatting', () => {
     await waitFor(() => {
       expect(sentVersions).toEqual([1]);
     });
-    expect(
-      await screen.findByText('Outra pessoa salvou antes de você'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Conflito de edição')).toBeInTheDocument();
     // Dismiss ConflictDialog to keep editing, then simulate remote deletion of entry
     await user.click(
       within(
-        screen.getByText('Outra pessoa salvou antes de você').closest('[role="dialog"]')!,
+        screen.getByText('Conflito de edição').closest('[role="dialog"]')!,
       ).getByRole('button', { name: 'Cancelar' }),
     );
 
@@ -638,9 +636,7 @@ describe('TaskTimeSection and time_entry history formatting', () => {
     });
 
     expect(
-      await within(dialog).findByText(
-        'Este registro de tempo foi removido por outra pessoa.',
-      ),
+      await within(dialog).findByText('Registro excluído por outra pessoa.'),
     ).toBeInTheDocument();
   });
 });

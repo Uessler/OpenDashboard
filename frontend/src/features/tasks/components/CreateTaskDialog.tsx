@@ -57,6 +57,7 @@ interface CreateTaskDialogProps {
   labels: Label[];
   members: Member[];
   defaultStatusId?: string;
+  defaultAssigneeId?: string;
 }
 
 function CreateTaskForm({
@@ -66,6 +67,7 @@ function CreateTaskForm({
   labels,
   members,
   defaultStatusId,
+  defaultAssigneeId,
   voiceMode,
   onEnterVoiceMode,
   onExitVoiceMode,
@@ -93,7 +95,9 @@ function CreateTaskForm({
   const [description, setDescription] = useState('');
   const [statusId, setStatusId] = useState(defaultStatusId ?? statuses[0]?.id ?? '');
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
-  const [assigneeId, setAssigneeId] = useState<string>(UNASSIGNED_SENTINEL);
+  const [assigneeId, setAssigneeId] = useState<string>(
+    defaultAssigneeId ?? UNASSIGNED_SENTINEL,
+  );
   const [dueDate, setDueDate] = useState('');
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
   const [hooksExpanded, setHooksExpanded] = useState(false);
@@ -329,6 +333,11 @@ function CreateTaskForm({
               <SelectItem value={UNASSIGNED_SENTINEL}>
                 {t('tasks.fields.unassigned')}
               </SelectItem>
+              {defaultAssigneeId &&
+                currentUser?.id === defaultAssigneeId &&
+                !members.some((member) => member.userId === defaultAssigneeId) && (
+                  <SelectItem value={currentUser.id}>{currentUser.name}</SelectItem>
+                )}
               {members.map((member) => (
                 <SelectItem key={member.userId} value={member.userId}>
                   {member.name}

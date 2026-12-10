@@ -12,11 +12,21 @@ export type InvitationPreview = components['schemas']['InvitationPreview'];
 export type TeamNameRequest = components['schemas']['TeamNameRequest'];
 export type CreateInvitationRequest = components['schemas']['CreateInvitationRequest'];
 export type UpdateMemberRoleRequest = components['schemas']['UpdateMemberRoleRequest'];
+export type TeamHome = components['schemas']['TeamHome'];
+export type HomeMyTask = TeamHome['myTasks']['tasks'][number];
+export type HomeBoard = TeamHome['boards'][number];
+export type HomeActivity = TeamHome['activity'][number];
+
+const HOME_STALE_TIME_MS = 30_000;
 
 export const TEAMS_QUERY_KEY = ['teams'] as const;
 
 export function teamQueryKey(teamId: string) {
   return ['teams', teamId] as const;
+}
+
+export function teamHomeQueryKey(teamId: string) {
+  return ['teams', teamId, 'home'] as const;
 }
 
 export function teamMembersQueryKey(teamId: string) {
@@ -62,6 +72,27 @@ export function useTeam(teamId: string | undefined) {
         throw new ApiError(response.status, isApiProblem(error) ? error : undefined);
       }
       setLastTeamId(data.id);
+      return data;
+    },
+  });
+}
+
+export function useTeamHome(teamId: string | undefined) {
+  return useQuery({
+    queryKey: teamId ? teamHomeQueryKey(teamId) : ['teams', 'none', 'home'],
+    enabled: Boolean(teamId),
+    staleTime: HOME_STALE_TIME_MS,
+    refetchOnWindowFocus: true,
+    queryFn: async (): Promise<TeamHome> => {
+      if (!teamId) {
+        throw new Error('Team id is required');
+      }
+      const { data, error, response } = await apiClient.GET('/api/teams/{teamId}/home', {
+        params: { path: { teamId } },
+      });
+      if (error || !response.ok || !data) {
+        throw new ApiError(response.status, isApiProblem(error) ? error : undefined);
+      }
       return data;
     },
   });

@@ -101,9 +101,6 @@ export function LoginPage({ showDevLogin = import.meta.env.DEV }: LoginPageProps
                     <span>{t('auth.login.googleButton')}</span>
                   </a>
                 </Button>
-                <p className="text-muted-foreground text-center text-xs">
-                  {t('auth.login.footerHint')}
-                </p>
               </div>
 
               {showDevLogin && (

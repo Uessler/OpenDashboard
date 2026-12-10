@@ -97,7 +97,7 @@ export function KanbanCardContent({
           )}
         </div>
 
-        <PriorityBadge priority={task.priority} compact />
+        {task.priority !== 'MEDIUM' && <PriorityBadge priority={task.priority} compact />}
       </div>
 
       <button

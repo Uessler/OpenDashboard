@@ -43,7 +43,7 @@ describe('formatHistoryEntryMessage', () => {
     ).toBe('Ana atualizou a descrição');
     expect(
       formatHistoryEntryMessage(entry('priority', 'MEDIUM', 'URGENT'), i18n.t, 'pt-BR'),
-    ).toBe('Ana mudou a prioridade de Média para Urgente');
+    ).toBe('Ana alterou a prioridade de Média para Urgente');
     expect(
       formatHistoryEntryMessage(
         entry(
@@ -54,14 +54,14 @@ describe('formatHistoryEntryMessage', () => {
         i18n.t,
         'pt-BR',
       ),
-    ).toBe('Ana mudou o status de A fazer para Em andamento');
+    ).toBe('Ana alterou o status de A fazer para Em andamento');
     expect(
       formatHistoryEntryMessage(
         entry('assignee', null, { id: 'u2', name: 'Bruno' }),
         i18n.t,
         'pt-BR',
       ),
-    ).toBe('Ana atribuiu a tarefa para Bruno');
+    ).toBe('Ana atribuiu a tarefa a Bruno');
     expect(
       formatHistoryEntryMessage(
         entry('assignee', { id: 'u2', name: 'Bruno' }, null),

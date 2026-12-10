@@ -1,55 +1,91 @@
-import { type FormEvent, useId, useState } from 'react';
-import { Kanban, MoreHorizontal, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
+import { type FormEvent, useId, useState, useSyncExternalStore } from 'react';
+import { ChevronDown, Pencil, Plus, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useCurrentUser } from '@/features/auth/api/authApi';
 import {
-  type BoardSummary,
   useBoard,
   useCreateBoard,
   useDeleteBoard,
-  useTeamBoards,
   useUpdateBoard,
 } from '@/features/boards/api/boardsApi';
 import { BoardDialog } from '@/features/boards/components/BoardDialog';
+import { CreateTaskDialog } from '@/features/tasks/components/CreateTaskDialog';
 import {
   ApiError,
   isVersionConflictError,
   translateApiError,
 } from '@/shared/api/problemDetail';
-import { formatShortDate } from '@/shared/lib/formatDate';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card, CardContent } from '@/shared/ui/card';
 import { ConflictDialog } from '@/shared/ui/conflict-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { useTeam, useUpdateTeam } from '../api/teamsApi';
+import {
+  type HomeBoard,
+  useTeam,
+  useTeamHome,
+  useTeamMembers,
+  useUpdateTeam,
+} from '../api/teamsApi';
 import { ConfirmActionDialog } from '../components/ConfirmActionDialog';
+import { HomeActivitySection } from '../components/HomeActivitySection';
+import { HomeBoardsSection } from '../components/HomeBoardsSection';
+import { HomeMyTasksSection } from '../components/HomeMyTasksSection';
+import { HomeTeamNumbersCard } from '../components/HomeTeamNumbersCard';
 import { RoleBadge } from '../components/RoleBadge';
+import { getFirstName } from '../lib/teamHome';
 
 const MAX_TEAM_NAME_LENGTH = 100;
+const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 
-function RenameTeamCard({
+function subscribeDesktopViewport(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  mql.addEventListener('change', onStoreChange);
+  return () => mql.removeEventListener('change', onStoreChange);
+}
+
+function getDesktopViewportSnapshot(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
+
+function RenameTeamDialog({
+  open,
+  onOpenChange,
   teamId,
   currentName,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   teamId: string;
   currentName: string;
 }) {
   const { t } = useTranslation();
   const inputId = useId();
   const updateTeam = useUpdateTeam(teamId);
-
   const [name, setName] = useState(currentName);
   const [clientError, setClientError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
 
   const apiError = updateTeam.error ? translateApiError(updateTeam.error, t) : null;
   const fieldError = clientError ?? apiError?.fieldErrors.name;
@@ -69,50 +105,48 @@ function RenameTeamCard({
     }
 
     setClientError(null);
-    setSavedNotice(false);
     updateTeam.mutate(
       { name: trimmed },
       {
         onSuccess: () => {
-          setSavedNotice(true);
+          onOpenChange(false);
         },
       },
     );
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-4">
-        <CardTitle>{t('teams.overview.renameTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {apiError && !apiError.fieldErrors.name && (
-          <div
-            role="alert"
-            className="border-destructive/25 bg-destructive/5 text-destructive rounded-lg border px-3.5 py-2.5 text-sm"
-          >
-            {apiError.message}
-          </div>
-        )}
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          setClientError(null);
+          updateTeam.reset();
+        }
+        onOpenChange(nextOpen);
+      }}
+    >
+      <DialogContent
+        className="sm:max-w-md"
+        closeLabel={t('common.close')}
+        aria-describedby={undefined}
+      >
+        <DialogHeader>
+          <DialogTitle>{t('teams.overview.renameTitle')}</DialogTitle>
+        </DialogHeader>
 
-        {savedNotice && !apiError && (
-          <div
-            role="status"
-            className="border-primary/20 bg-accent/60 text-accent-foreground rounded-lg border px-3.5 py-2.5 text-sm"
-          >
-            {t('teams.overview.renameSuccess')}
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {apiError && !apiError.fieldErrors.name && (
+            <div
+              role="alert"
+              className="border-destructive/25 bg-destructive/5 text-destructive rounded-lg border px-3.5 py-2.5 text-sm"
+            >
+              {apiError.message}
+            </div>
+          )}
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-3 sm:flex-row sm:items-end"
-          noValidate
-        >
-          <div className="flex-1 space-y-1.5">
-            <Label htmlFor={inputId} className="sr-only">
-              {t('teams.overview.renameTitle')}
-            </Label>
+          <div className="space-y-1.5">
+            <Label htmlFor={inputId}>{t('teams.create.nameLabel')}</Label>
             <Input
               id={inputId}
               name="name"
@@ -122,37 +156,46 @@ function RenameTeamCard({
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                setSavedNotice(false);
                 if (clientError) {
                   setClientError(null);
                 }
               }}
               aria-invalid={Boolean(fieldError)}
               disabled={updateTeam.isPending}
+              autoFocus
             />
             {fieldError && <p className="text-destructive text-xs">{fieldError}</p>}
           </div>
 
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={updateTeam.isPending || name.trim() === currentName}
-          >
-            {updateTeam.isPending ? t('common.saving') : t('common.save')}
-          </Button>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={updateTeam.isPending}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={updateTeam.isPending || name.trim() === currentName}
+            >
+              {updateTeam.isPending ? t('common.saving') : t('common.save')}
+            </Button>
+          </DialogFooter>
         </form>
-      </CardContent>
-    </Card>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function RenameBoardModal({
   teamId,
-  boardSummary,
+  board,
   onClose,
 }: {
   teamId: string;
-  boardSummary: BoardSummary | null;
+  board: HomeBoard | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -160,7 +203,7 @@ function RenameBoardModal({
     data: fullBoard,
     isPending: isLoadingBoard,
     refetch: refetchBoard,
-  } = useBoard(boardSummary?.id);
+  } = useBoard(board?.boardId);
   const updateBoard = useUpdateBoard(teamId);
   const [resetToken, setResetToken] = useState(0);
   const [isReloadingConflict, setIsReloadingConflict] = useState(false);
@@ -177,7 +220,7 @@ function RenameBoardModal({
   return (
     <>
       <BoardDialog
-        open={Boolean(boardSummary)}
+        open={Boolean(board)}
         onOpenChange={(open) => {
           if (!open) {
             setConflict(null);
@@ -190,7 +233,7 @@ function RenameBoardModal({
         submitLabel={t('boards.renameDialog.submit')}
         initialName={fullBoard?.name ?? ''}
         initialDescription={fullBoard?.description ?? ''}
-        isLoadingInitial={Boolean(boardSummary) && (isLoadingBoard || !fullBoard)}
+        isLoadingInitial={Boolean(board) && (isLoadingBoard || !fullBoard)}
         formKey={fullBoard ? `${fullBoard.id}:${resetToken}` : undefined}
         isPending={updateBoard.isPending}
         error={nonConflictError}
@@ -254,10 +297,16 @@ function RenameBoardModal({
 }
 
 export function TeamOverviewPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { teamId } = useParams<{ teamId: string }>();
+
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktopViewport,
+    getDesktopViewportSnapshot,
+    () => false,
+  );
 
   const rawNoticeKey = (location.state as { noticeKey?: unknown } | null)?.noticeKey;
   const activeNotice =
@@ -267,34 +316,49 @@ export function TeamOverviewPage() {
         ? t('boards.realtime.boardUnavailableNotice')
         : null;
 
+  const { data: currentUser } = useCurrentUser();
   const { data: team, isPending, isError, error, refetch, isFetching } = useTeam(teamId);
-  const {
-    data: boards,
-    isPending: isBoardsPending,
-    isError: isBoardsError,
-    error: boardsError,
-    refetch: refetchBoards,
-  } = useTeamBoards(team?.id);
+  const homeQuery = useTeamHome(team?.id);
+  const { data: members } = useTeamMembers(team?.id);
 
   const resolvedTeamId = team?.id ?? teamId ?? '';
   const createBoard = useCreateBoard(resolvedTeamId);
   const deleteBoard = useDeleteBoard(resolvedTeamId);
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [boardToRename, setBoardToRename] = useState<BoardSummary | null>(null);
-  const [boardToDelete, setBoardToDelete] = useState<BoardSummary | null>(null);
+  const [createBoardOpen, setCreateBoardOpen] = useState(false);
+  const [renameTeamOpen, setRenameTeamOpen] = useState(false);
+  const [boardToRename, setBoardToRename] = useState<HomeBoard | null>(null);
+  const [boardToDelete, setBoardToDelete] = useState<HomeBoard | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [createTaskBoardId, setCreateTaskBoardId] = useState<string | null>(null);
+
+  const homeBoards = Array.isArray(homeQuery.data?.boards) ? homeQuery.data.boards : [];
+  const homeMyTasks = Array.isArray(homeQuery.data?.myTasks?.tasks)
+    ? homeQuery.data.myTasks.tasks
+    : [];
+  const homeActivity = Array.isArray(homeQuery.data?.activity)
+    ? homeQuery.data.activity
+    : [];
+  const boardIdToLoad =
+    createTaskBoardId ?? (homeBoards.length === 1 ? homeBoards[0]?.boardId : undefined);
+  const { data: createTaskBoard } = useBoard(boardIdToLoad);
 
   if (isPending) {
     return (
-      <div className="space-y-8">
-        <div className="space-y-2.5">
-          <Skeleton className="h-9 w-56" />
-          <Skeleton className="h-5 w-40" />
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-9 w-52" />
+          <Skeleton className="h-5 w-44" />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="space-y-6">
+            <Skeleton className="h-64 rounded-xl" />
+            <Skeleton className="h-48 rounded-xl" />
+          </div>
+          <div className="space-y-6">
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-72 rounded-xl" />
+          </div>
         </div>
       </div>
     );
@@ -340,9 +404,82 @@ export function TeamOverviewPage() {
   }
 
   const canManageTeam = team.myRole === 'OWNER' || team.myRole === 'ADMIN';
+  const firstName = getFirstName(currentUser?.name);
+  const greetingText = firstName
+    ? t('teams.home.greeting', { name: firstName })
+    : team.name;
+
+  function openCreateBoardDialog() {
+    createBoard.reset();
+    setCreateBoardOpen(true);
+  }
+
+  const primaryAction =
+    homeBoards.length === 0 ? (
+      <Button type="button" onClick={openCreateBoardDialog}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        <span>{t('boards.list.createButton')}</span>
+      </Button>
+    ) : homeBoards.length === 1 ? (
+      <Button type="button" onClick={() => setCreateTaskBoardId(homeBoards[0]!.boardId)}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        <span>{t('boards.workspace.newTask')}</span>
+      </Button>
+    ) : (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('boards.workspace.newTask')}</span>
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+            {t('teams.home.chooseBoardForTask')}
+          </DropdownMenuLabel>
+          {homeBoards.map((board) => (
+            <DropdownMenuItem
+              key={board.boardId}
+              onSelect={() => setCreateTaskBoardId(board.boardId)}
+            >
+              <span className="truncate">{board.name}</span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+
+  const myTasksSection = homeQuery.data ? (
+    <HomeMyTasksSection key={team.id} teamId={team.id} tasks={homeMyTasks} />
+  ) : null;
+
+  const teamNumbersSection = <HomeTeamNumbersCard teamId={team.id} />;
+
+  const boardsSection = homeQuery.data ? (
+    <HomeBoardsSection
+      teamId={team.id}
+      boards={homeBoards}
+      canManageTeam={canManageTeam}
+      onCreateBoard={openCreateBoardDialog}
+      onRenameBoard={(board) => setBoardToRename(board)}
+      onDeleteBoard={(board) => {
+        setDeleteError(null);
+        setBoardToDelete(board);
+      }}
+    />
+  ) : null;
+
+  const activitySection = homeQuery.data ? (
+    <HomeActivitySection
+      teamId={team.id}
+      activity={homeActivity}
+      currentUserId={currentUser?.id}
+    />
+  ) : null;
 
   return (
-    <div className="space-y-10">
+    <div className="min-w-0 space-y-6">
       {activeNotice && (
         <div
           role="status"
@@ -368,185 +505,111 @@ export function TeamOverviewPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2.5">
-          <h1 className="text-foreground text-3xl font-semibold tracking-tight">
-            {team.name}
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">
+            {greetingText}
           </h1>
-          <div className="flex flex-wrap items-center gap-2">
+
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="text-foreground font-medium">{team.name}</span>
+            {canManageTeam && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground h-6 w-6"
+                aria-label={t('teams.overview.renameTitle')}
+                title={t('teams.overview.renameTitle')}
+                onClick={() => setRenameTeamOpen(true)}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            )}
             <RoleBadge role={team.myRole} />
-            <Badge variant="outline">
-              {t('teams.overview.memberCount', { count: team.memberCount })}
-            </Badge>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button asChild variant="outline">
-            <Link to={`/teams/${team.id}/members`}>
-              <Users className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {canManageTeam
-                  ? t('teams.overview.manageMembers')
-                  : t('teams.overview.viewMembers')}
-              </span>
+            <Link
+              to={`/teams/${team.id}/members`}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-sm text-xs hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('teams.overview.memberCount', { count: team.memberCount })}</span>
             </Link>
-          </Button>
-          <Button
-            type="button"
-            onClick={() => {
-              createBoard.reset();
-              setCreateOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t('boards.list.createButton')}</span>
-          </Button>
-        </div>
-      </div>
-
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-foreground text-lg font-semibold tracking-tight">
-            {t('boards.list.title')}
-          </h2>
-        </div>
-
-        {isBoardsPending ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Skeleton className="h-32 rounded-xl" />
-            <Skeleton className="h-32 rounded-xl" />
           </div>
-        ) : isBoardsError ? (
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {!homeQuery.isPending && !homeQuery.isError && primaryAction}
+        </div>
+      </header>
+
+      {homeQuery.isPending ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="space-y-6">
+            <Skeleton className="h-64 rounded-xl" />
+            <Skeleton className="h-48 rounded-xl" />
+          </div>
+          <div className="space-y-6">
+            {teamNumbersSection}
+            <Skeleton className="h-72 rounded-xl" />
+          </div>
+        </div>
+      ) : homeQuery.isError ? (
+        <div className="space-y-6">
           <Card>
             <CardContent
-              className="flex flex-col items-center gap-3 p-6 text-center"
+              className="flex flex-col items-center gap-3 p-8 text-center"
               role="alert"
             >
               <p className="text-muted-foreground text-sm">
-                {translateApiError(boardsError, t).message}
+                {translateApiError(homeQuery.error, t).message}
               </p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => void refetchBoards()}
+                onClick={() => void homeQuery.refetch()}
+                disabled={homeQuery.isFetching}
               >
                 {t('common.retry')}
               </Button>
             </CardContent>
           </Card>
-        ) : !boards || boards.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-4 px-6 py-12 text-center">
-              <div className="bg-accent text-accent-foreground flex h-11 w-11 items-center justify-center rounded-xl">
-                <Kanban className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div className="max-w-sm space-y-1.5">
-                <h3 className="text-foreground text-base font-semibold">
-                  {t('boards.list.emptyTitle')}
-                </h3>
-                <p className="text-muted-foreground text-sm leading-relaxed">
-                  {t('boards.list.emptyDescription')}
-                </p>
-              </div>
-              <Button
-                type="button"
-                onClick={() => {
-                  createBoard.reset();
-                  setCreateOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{t('boards.list.createButton')}</span>
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {boards.map((board) => (
-              <Card
-                key={board.id}
-                className="group hover:border-primary/40 relative transition-colors"
-              >
-                <div className="flex items-start justify-between gap-2 p-5">
-                  <Link
-                    to={`/teams/${team.id}/boards/${board.id}`}
-                    className="focus-visible:ring-ring min-w-0 flex-1 space-y-3 rounded-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="bg-accent text-accent-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-                        <Kanban className="h-4 w-4" aria-hidden="true" />
-                      </div>
-                      <h3 className="text-foreground group-hover:text-primary truncate text-base font-semibold">
-                        {board.name}
-                      </h3>
-                    </div>
-
-                    <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-                      <Badge variant="secondary">
-                        {t('boards.list.taskCount', { count: board.taskCount })}
-                      </Badge>
-                      <span>
-                        {t('boards.list.updatedAt', {
-                          date: formatShortDate(board.updatedAt, i18n.language),
-                        })}
-                      </span>
-                    </div>
-                  </Link>
-
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground hover:text-foreground h-8 w-8 shrink-0"
-                        aria-label={t('boards.list.actionsMenuLabel', {
-                          name: board.name,
-                        })}
-                      >
-                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => setBoardToRename(board)}>
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                        <span>{t('boards.list.renameAction')}</span>
-                      </DropdownMenuItem>
-                      {canManageTeam && (
-                        <DropdownMenuItem
-                          className="text-destructive focus:bg-destructive/5 focus:text-destructive"
-                          onSelect={() => {
-                            setDeleteError(null);
-                            setBoardToDelete(board);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          <span>{t('boards.list.deleteAction')}</span>
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </Card>
-            ))}
+          {teamNumbersSection}
+        </div>
+      ) : isDesktop ? (
+        <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start gap-6">
+          <div className="min-w-0 space-y-6">
+            {myTasksSection}
+            {boardsSection}
           </div>
-        )}
-      </section>
+          <div className="min-w-0 space-y-6">
+            {teamNumbersSection}
+            {activitySection}
+          </div>
+        </div>
+      ) : (
+        <div className="min-w-0 space-y-6">
+          {myTasksSection}
+          {teamNumbersSection}
+          {boardsSection}
+          {activitySection}
+        </div>
+      )}
 
       {canManageTeam && (
-        <RenameTeamCard
-          key={`${team.id}:${team.name}`}
+        <RenameTeamDialog
+          key={`${team.id}:${renameTeamOpen ? 'open' : 'closed'}`}
+          open={renameTeamOpen}
+          onOpenChange={setRenameTeamOpen}
           teamId={team.id}
           currentName={team.name}
         />
       )}
 
       <BoardDialog
-        open={createOpen}
+        open={createBoardOpen}
         onOpenChange={(open) => {
-          setCreateOpen(open);
+          setCreateBoardOpen(open);
           if (!open) {
             createBoard.reset();
           }
@@ -561,7 +624,7 @@ export function TeamOverviewPage() {
             { name, description: description || null },
             {
               onSuccess: (created) => {
-                setCreateOpen(false);
+                setCreateBoardOpen(false);
                 void navigate(`/teams/${team.id}/boards/${created.id}`);
               },
             },
@@ -571,7 +634,7 @@ export function TeamOverviewPage() {
 
       <RenameBoardModal
         teamId={team.id}
-        boardSummary={boardToRename}
+        board={boardToRename}
         onClose={() => setBoardToRename(null)}
       />
 
@@ -595,7 +658,7 @@ export function TeamOverviewPage() {
             return;
           }
           setDeleteError(null);
-          deleteBoard.mutate(boardToDelete.id, {
+          deleteBoard.mutate(boardToDelete.boardId, {
             onSuccess: () => {
               setBoardToDelete(null);
             },
@@ -605,6 +668,22 @@ export function TeamOverviewPage() {
           });
         }}
       />
+
+      {createTaskBoard && createTaskBoard.id === createTaskBoardId && (
+        <CreateTaskDialog
+          open={Boolean(createTaskBoardId)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setCreateTaskBoardId(null);
+            }
+          }}
+          boardId={createTaskBoard.id}
+          teamId={team.id}
+          statuses={createTaskBoard.statuses}
+          labels={createTaskBoard.labels}
+          members={members ?? []}
+        />
+      )}
     </div>
   );
 }

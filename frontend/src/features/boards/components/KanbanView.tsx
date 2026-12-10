@@ -37,8 +37,9 @@ import {
 } from '../lib/collapsedColumnsStorage';
 import {
   applyOptimisticTaskMove,
-  computeKanbanMove,
+  computeKanbanMoveFromVisibleDrop,
   groupTasksByStatus,
+  isOldFinishedTask,
   type KanbanMoveDescriptor,
   resolveDropDestination,
 } from '../lib/kanbanMove';
@@ -55,10 +56,15 @@ interface KanbanColumnProps {
   teamId?: string;
   status: Status;
   tasks: TaskSummary[];
+  totalCount: number;
+  hiddenOldCount: number;
+  oldDoneCount: number;
+  showingOld: boolean;
   collapsed: boolean;
   dragDisabled: boolean;
   isCreatingTask: boolean;
   onToggleCollapsed: () => void;
+  onToggleShowOld: () => void;
   onSelectTask: (taskId: string) => void;
   onQuickCreate: (statusId: string, title: string, onSuccess: () => void) => void;
 }
@@ -68,10 +74,15 @@ function KanbanColumn({
   teamId,
   status,
   tasks,
+  totalCount,
+  hiddenOldCount,
+  oldDoneCount,
+  showingOld,
   collapsed,
   dragDisabled,
   isCreatingTask,
   onToggleCollapsed,
+  onToggleShowOld,
   onSelectTask,
   onQuickCreate,
 }: KanbanColumnProps) {
@@ -125,7 +136,7 @@ function KanbanColumn({
   if (collapsed) {
     const expandLabel = t('boards.kanban.expandColumn', {
       status: status.name,
-      count: tasks.length,
+      count: totalCount,
     });
 
     return (
@@ -155,7 +166,7 @@ function KanbanColumn({
               accessible name to contain the visible text in the same order. */}
           <span
             aria-hidden="true"
-            data-count={tasks.length}
+            data-count={totalCount}
             className="bg-card text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums before:content-[attr(data-count)]"
           />
           <span
@@ -199,7 +210,7 @@ function KanbanColumn({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <span className="bg-card text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums">
-            {tasks.length}
+            {totalCount}
           </span>
           <Button
             ref={collapseButtonRef}
@@ -225,7 +236,7 @@ function KanbanColumn({
           items={tasks.map((task) => task.id)}
           strategy={verticalListSortingStrategy}
         >
-          {tasks.length === 0 ? (
+          {tasks.length === 0 && hiddenOldCount === 0 ? (
             <div className="border-border/80 text-muted-foreground flex flex-1 items-center justify-center rounded-lg border border-dashed px-3 py-6 text-center text-xs">
               {t('boards.kanban.emptyColumn')}
             </div>
@@ -244,6 +255,30 @@ function KanbanColumn({
             ))
           )}
         </SortableContext>
+
+        {hiddenOldCount > 0 && !showingOld && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onToggleShowOld}
+            className="border-border/80 text-muted-foreground hover:bg-card hover:text-foreground h-8 w-full border border-dashed text-xs"
+          >
+            {t('boards.kanban.showOldDone', { count: hiddenOldCount })}
+          </Button>
+        )}
+
+        {oldDoneCount > 0 && showingOld && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onToggleShowOld}
+            className="text-muted-foreground hover:bg-card hover:text-foreground h-8 w-full text-xs"
+          >
+            {t('boards.kanban.hideOldDone')}
+          </Button>
+        )}
       </div>
 
       <footer className="border-border/60 border-t p-2.5">
@@ -310,6 +345,8 @@ interface KanbanViewProps {
   statuses: Status[];
   tasks: TaskSummary[];
   hasFilters?: boolean;
+  onlyMine?: boolean;
+  currentUserId?: string;
   moveError: unknown;
   isCreatingTask: boolean;
   onClearFilters?: () => void;
@@ -337,6 +374,8 @@ export function KanbanView({
   statuses,
   tasks,
   hasFilters = false,
+  onlyMine = false,
+  currentUserId,
   moveError,
   isCreatingTask,
   onClearFilters,
@@ -356,6 +395,10 @@ export function KanbanView({
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
     () => new Set(getCollapsedColumnIds(boardId)),
   );
+  const [expandedOldColumnIds, setExpandedOldColumnIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [renderNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     return () => {
@@ -396,6 +439,18 @@ export function KanbanView({
     [boardId, statusIds],
   );
 
+  const handleToggleShowOld = useCallback((statusId: string) => {
+    setExpandedOldColumnIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(statusId)) {
+        next.delete(statusId);
+      } else {
+        next.add(statusId);
+      }
+      return next;
+    });
+  }, []);
+
   const collisionDetection: CollisionDetection = useCallback(
     (args) => {
       if (args.pointerCoordinates && collapsedIds.size > 0) {
@@ -424,12 +479,84 @@ export function KanbanView({
     setDroppedPreview(null);
   }
   const settledTasks = droppedPreview?.base === tasks ? droppedPreview.result : tasks;
-  const visibleTasks = dragTasks ?? settledTasks;
-  const columns = groupTasksByStatus(visibleTasks, statusIds);
+  const fullBoardTasks = dragTasks ?? settledTasks;
+  const fullColumns = groupTasksByStatus(fullBoardTasks, statusIds);
+
+  const computeColumnView = useCallback(
+    (sourceTasks: readonly TaskSummary[], draggedId: string | null) => {
+      const grouped = groupTasksByStatus(sourceTasks, statusIds);
+      const visibleIds = new Set<string>();
+      const byStatus: Record<
+        string,
+        {
+          visibleTasks: TaskSummary[];
+          totalCount: number;
+          hiddenOldCount: number;
+          oldDoneCount: number;
+        }
+      > = {};
+
+      for (const status of statuses) {
+        const rawCol = grouped[status.id] ?? [];
+        const mineCol =
+          onlyMine && currentUserId
+            ? rawCol.filter(
+                (task) => task.assignee?.id === currentUserId || task.id === draggedId,
+              )
+            : rawCol;
+
+        const hideOld =
+          !hasFilters &&
+          status.category === 'DONE' &&
+          !expandedOldColumnIds.has(status.id);
+
+        let oldDoneCount = 0;
+        let hiddenOldCount = 0;
+        const visibleTasks: TaskSummary[] = [];
+
+        for (const task of mineCol) {
+          const isOld =
+            !hasFilters && isOldFinishedTask(task, status.category, renderNowMs);
+          if (isOld) {
+            oldDoneCount += 1;
+          }
+          if (hideOld && isOld && task.id !== draggedId) {
+            hiddenOldCount += 1;
+            continue;
+          }
+          visibleTasks.push(task);
+          visibleIds.add(task.id);
+        }
+
+        byStatus[status.id] = {
+          visibleTasks,
+          totalCount: mineCol.length,
+          hiddenOldCount,
+          oldDoneCount,
+        };
+      }
+
+      return { byStatus, visibleIds };
+    },
+    [
+      currentUserId,
+      expandedOldColumnIds,
+      hasFilters,
+      onlyMine,
+      renderNowMs,
+      statusIds,
+      statuses,
+    ],
+  );
+
+  const columnView = computeColumnView(fullBoardTasks, activeTaskId);
   const activeTask = activeTaskId
-    ? visibleTasks.find((task) => task.id === activeTaskId)
+    ? fullBoardTasks.find((task) => task.id === activeTaskId)
     : undefined;
   const activeTaskStatus = activeTask ? statusById.get(activeTask.statusId) : undefined;
+  const hasAnyVisibleTask = Object.values(columnView.byStatus).some(
+    (col) => col.totalCount > 0,
+  );
 
   const announcements: Announcements = useMemo(
     () => ({
@@ -527,8 +654,14 @@ export function KanbanView({
         return current;
       }
 
+      const { visibleIds } = computeColumnView(base, draggedId);
+      const visibleBase = base.filter(
+        (item) => item.id === draggedId || visibleIds.has(item.id),
+      );
+
+      const isColumnTarget = overId.startsWith('column:');
       const destination = resolveDropDestination(
-        base,
+        visibleBase,
         statusIds,
         draggedId,
         overId,
@@ -549,12 +682,13 @@ export function KanbanView({
         return current;
       }
 
-      const move = computeKanbanMove(
+      const move = computeKanbanMoveFromVisibleDrop(
         base,
+        visibleIds,
         statusIds,
         draggedId,
         destination.targetStatusId,
-        destination.targetIndex,
+        isColumnTarget ? 'end' : destination.targetIndex,
       );
       if (!move) {
         return current;
@@ -586,32 +720,52 @@ export function KanbanView({
       return;
     }
 
-    const destination =
-      draggedId === overId
-        ? {
-            targetStatusId: previewTask.statusId,
-            targetIndex: (
-              groupTasksByStatus(previewTasks, statusIds)[previewTask.statusId] ?? []
-            ).findIndex((item) => item.id === draggedId),
-          }
-        : resolveDropDestination(
-            previewTasks,
-            statusIds,
-            draggedId,
-            overId,
-            isDroppedBelowMidpoint(event),
-          );
+    const { visibleIds: previewVisibleIds } = computeColumnView(previewTasks, draggedId);
+    const visiblePreviewTasks = previewTasks.filter(
+      (item) => item.id === draggedId || previewVisibleIds.has(item.id),
+    );
+    const { visibleIds: baseVisibleIds } = computeColumnView(tasks, draggedId);
 
-    if (!destination || destination.targetIndex < 0) {
-      return;
+    let targetStatusId: string;
+    let visibleTargetIndex: number | 'end';
+
+    if (overId.startsWith('column:')) {
+      const destId = overId.slice('column:'.length);
+      if (!statusIds.includes(destId)) {
+        return;
+      }
+      targetStatusId = destId;
+      visibleTargetIndex = 'end';
+    } else if (draggedId === overId) {
+      targetStatusId = previewTask.statusId;
+      const visibleCol =
+        groupTasksByStatus(visiblePreviewTasks, statusIds)[previewTask.statusId] ?? [];
+      visibleTargetIndex = visibleCol.findIndex((item) => item.id === draggedId);
+      if (visibleTargetIndex < 0) {
+        return;
+      }
+    } else {
+      const destination = resolveDropDestination(
+        visiblePreviewTasks,
+        statusIds,
+        draggedId,
+        overId,
+        isDroppedBelowMidpoint(event),
+      );
+      if (!destination || destination.targetIndex < 0) {
+        return;
+      }
+      targetStatusId = destination.targetStatusId;
+      visibleTargetIndex = destination.targetIndex;
     }
 
-    const move = computeKanbanMove(
+    const move = computeKanbanMoveFromVisibleDrop(
       tasks,
+      baseVisibleIds,
       statusIds,
       draggedId,
-      destination.targetStatusId,
-      destination.targetIndex,
+      targetStatusId,
+      visibleTargetIndex,
     );
     if (!move) {
       return;
@@ -671,7 +825,7 @@ export function KanbanView({
         </div>
       )}
 
-      {hasFilters && tasks.length === 0 ? (
+      {(hasFilters && tasks.length === 0) || (onlyMine && !hasAnyVisibleTask) ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 px-6 py-12 text-center">
             <div className="space-y-1">
@@ -705,21 +859,34 @@ export function KanbanView({
           onDragCancel={handleDragCancel}
         >
           <div className="flex w-full items-start gap-4 overflow-x-auto pb-4">
-            {statuses.map((status) => (
-              <KanbanColumn
-                key={status.id}
-                boardId={boardId}
-                teamId={teamId}
-                status={status}
-                tasks={columns[status.id] ?? []}
-                collapsed={collapsedIds.has(status.id)}
-                dragDisabled={hasFilters}
-                isCreatingTask={isCreatingTask}
-                onToggleCollapsed={() => handleToggleColumn(status.id)}
-                onSelectTask={onSelectTask}
-                onQuickCreate={onQuickCreate}
-              />
-            ))}
+            {statuses.map((status) => {
+              const colInfo = columnView.byStatus[status.id] ?? {
+                visibleTasks: fullColumns[status.id] ?? [],
+                totalCount: (fullColumns[status.id] ?? []).length,
+                hiddenOldCount: 0,
+                oldDoneCount: 0,
+              };
+              return (
+                <KanbanColumn
+                  key={status.id}
+                  boardId={boardId}
+                  teamId={teamId}
+                  status={status}
+                  tasks={colInfo.visibleTasks}
+                  totalCount={colInfo.totalCount}
+                  hiddenOldCount={colInfo.hiddenOldCount}
+                  oldDoneCount={colInfo.oldDoneCount}
+                  showingOld={expandedOldColumnIds.has(status.id)}
+                  collapsed={collapsedIds.has(status.id)}
+                  dragDisabled={hasFilters}
+                  isCreatingTask={isCreatingTask}
+                  onToggleCollapsed={() => handleToggleColumn(status.id)}
+                  onToggleShowOld={() => handleToggleShowOld(status.id)}
+                  onSelectTask={onSelectTask}
+                  onQuickCreate={onQuickCreate}
+                />
+              );
+            })}
           </div>
 
           <DragOverlay>
