@@ -24,9 +24,16 @@ class TaskHistoryOpenApi {
             models.readAll(TaskDetailsDtos.HistoryReference.class).forEach(components::addSchemas);
             models.readAll(TaskDetailsDtos.HistoryAttachment.class).forEach(components::addSchemas);
             models.readAll(TimeEntryDtos.HistoryTimeEntry.class).forEach(components::addSchemas);
+            addHistoryValues(entry);
+            addHistoryValues(components.getSchemas().get("HomeActivity"));
+        };
+    }
+
+    private static void addHistoryValues(Schema<?> entry) {
+        if (entry != null) {
             entry.addProperty("oldValue", historyValue());
             entry.addProperty("newValue", historyValue());
-        };
+        }
     }
 
     private static Schema<?> historyValue() {

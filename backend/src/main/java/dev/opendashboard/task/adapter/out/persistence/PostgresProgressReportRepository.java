@@ -1,14 +1,12 @@
 package dev.opendashboard.task.adapter.out.persistence;
 
 import dev.opendashboard.task.domain.port.out.ProgressReportRepository;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -24,7 +22,7 @@ class PostgresProgressReportRepository implements ProgressReportRepository {
     PostgresProgressReportRepository(JdbcClient database, JsonMapper json) throws IOException {
         this.database = database;
         this.json = json;
-        this.query = new ClassPathResource("sql/progress-report.sql").getContentAsString(StandardCharsets.UTF_8);
+        this.query = TaskReportingSql.read("progress-report.sql");
     }
 
     @Override

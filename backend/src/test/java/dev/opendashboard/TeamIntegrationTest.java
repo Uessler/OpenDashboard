@@ -228,7 +228,7 @@ class TeamIntegrationTest extends PostgresIntegrationTest {
         assertThat(mail.html()).contains("mail-inviter convidou você", "Produto &lt;Beta&gt; &amp; Dados",
                 "Aceitar convite");
         assertThat(mail.html()).doesNotContain("Produto <Beta>");
-        assertThat(mail.text()).contains("Produto <Beta> & Dados", "Papel: Administrador", "Expira em", "UTC", mail.token());
+        assertThat(mail.text()).contains("Produto <Beta> & Dados", "Papel: Admin", "Expira em", "UTC", mail.token());
         assertThat(body(owner.get(team + "/invitations"), 200)).containsExactly(invitation);
 
         String token = mail.token();

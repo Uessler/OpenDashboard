@@ -2644,6 +2644,47 @@
         "tags" : [ "board-controller" ]
       }
     },
+    "/api/teams/{teamId}/home" : {
+      "get" : {
+        "description" : "Returns the caller's open tasks, board progress and the latest team activity. The activity feed excludes comment text and time entries. Personal access tokens cannot access this endpoint.",
+        "operationId" : "getTeamHome",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeamHome"
+                }
+              }
+            },
+            "description" : "Team home dashboard"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Get the team home dashboard",
+        "tags" : [ "team-home-controller" ]
+      }
+    },
     "/api/teams/{teamId}/reports/progress" : {
       "get" : {
         "description" : "The inclusive period applies to deliveries and cycle metrics. Attention and openNow reflect the current board. The userId filter selects the current assignee across the report. Members see the team's progress but only their own workload row. Personal access tokens cannot access this report.",
@@ -3585,6 +3626,113 @@
           }
         }
       },
+      "HomeActivity" : {
+        "required" : [ "actor", "at", "boardId", "boardName", "field", "id", "kind", "newValue", "oldValue", "taskId", "taskNumber", "taskTitle" ],
+        "type" : "object",
+        "properties" : {
+          "actor" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "boardName" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string",
+            "nullable" : true,
+            "enum" : [ "created", "status", "assignee", "dueDate", "attachment" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "HISTORY", "COMMENT" ]
+          },
+          "newValue" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "nullable" : true
+            }, {
+              "$ref" : "#/components/schemas/HistoryReference"
+            }, {
+              "$ref" : "#/components/schemas/HistoryAttachment"
+            }, {
+              "$ref" : "#/components/schemas/HistoryTimeEntry"
+            }, {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/Label"
+              }
+            } ]
+          },
+          "oldValue" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "nullable" : true
+            }, {
+              "$ref" : "#/components/schemas/HistoryReference"
+            }, {
+              "$ref" : "#/components/schemas/HistoryAttachment"
+            }, {
+              "$ref" : "#/components/schemas/HistoryTimeEntry"
+            }, {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/Label"
+              }
+            } ]
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "taskNumber" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taskTitle" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HomeBoard" : {
+        "required" : [ "boardId", "finished", "inProgress", "lastActivityAt", "name", "notStarted" ],
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "finished" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inProgress" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastActivityAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "notStarted" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "Hook" : {
         "required" : [ "active", "channel", "createdAt", "id", "recipients", "targetStatusId", "taskId", "trigger", "version" ],
         "type" : "object",
@@ -3862,6 +4010,75 @@
           "statusId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "MyTask" : {
+        "required" : [ "boardId", "boardName", "dueDate", "finishStatusId", "parentNumber", "priority", "started", "statusId", "statusName", "taskId", "taskNumber", "taskTitle" ],
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "boardName" : {
+            "type" : "string"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date",
+            "nullable" : true
+          },
+          "finishStatusId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "parentNumber" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "URGENT" ]
+          },
+          "started" : {
+            "type" : "boolean"
+          },
+          "statusId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "statusName" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "taskNumber" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taskTitle" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MyTasks" : {
+        "required" : [ "count", "tasks" ],
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tasks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyTask"
+            }
           }
         }
       },
@@ -4585,6 +4802,27 @@
           },
           "name" : {
             "type" : "string"
+          }
+        }
+      },
+      "TeamHome" : {
+        "required" : [ "activity", "boards", "myTasks" ],
+        "type" : "object",
+        "properties" : {
+          "activity" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeActivity"
+            }
+          },
+          "boards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeBoard"
+            }
+          },
+          "myTasks" : {
+            "$ref" : "#/components/schemas/MyTasks"
           }
         }
       },
