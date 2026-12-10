@@ -328,6 +328,8 @@ export function BoardPage() {
         </Card>
       ) : view === 'list' ? (
         <BoardListView
+          boardId={board.id}
+          teamId={resolvedTeamId}
           statuses={board.statuses}
           tasks={taskList}
           hasFilters={hasActiveFilters(filters)}
@@ -339,6 +341,7 @@ export function BoardPage() {
         <KanbanView
           key={board.id}
           boardId={board.id}
+          teamId={resolvedTeamId}
           statuses={board.statuses}
           tasks={taskList}
           hasFilters={hasActiveFilters(filters)}

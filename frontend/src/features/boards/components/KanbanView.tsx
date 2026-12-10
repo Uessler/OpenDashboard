@@ -9,8 +9,9 @@ import {
   DragOverlay,
   type DragStartEvent,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   pointerWithin,
+  TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
@@ -23,6 +24,7 @@ import {
 import { ChevronsLeft, ChevronsRight, Filter, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/features/tasks/api/tasksApi';
+import { getTaskPagePath } from '@/features/tasks/lib/taskRoutes';
 import { translateApiError } from '@/shared/api/problemDetail';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -49,6 +51,8 @@ const CATEGORY_DOT_CLASS: Record<StatusCategory, string> = {
 };
 
 interface KanbanColumnProps {
+  boardId: string;
+  teamId?: string;
   status: Status;
   tasks: TaskSummary[];
   collapsed: boolean;
@@ -60,6 +64,8 @@ interface KanbanColumnProps {
 }
 
 function KanbanColumn({
+  boardId,
+  teamId,
   status,
   tasks,
   collapsed,
@@ -229,6 +235,9 @@ function KanbanColumn({
                 key={task.id}
                 task={task}
                 statusCategory={status.category}
+                taskPageHref={
+                  teamId ? getTaskPagePath(teamId, boardId, task.id) : undefined
+                }
                 dragDisabled={dragDisabled}
                 onSelect={onSelectTask}
               />
@@ -297,6 +306,7 @@ function KanbanColumn({
 
 interface KanbanViewProps {
   boardId: string;
+  teamId?: string;
   statuses: Status[];
   tasks: TaskSummary[];
   hasFilters?: boolean;
@@ -323,6 +333,7 @@ function isDroppedBelowMidpoint(event: DragOverEvent | DragEndEvent): boolean {
 
 export function KanbanView({
   boardId,
+  teamId,
   statuses,
   tasks,
   hasFilters = false,
@@ -338,6 +349,10 @@ export function KanbanView({
   const { t } = useTranslation();
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [dragTasks, setDragTasks] = useState<TaskSummary[] | null>(null);
+  const [droppedPreview, setDroppedPreview] = useState<{
+    base: TaskSummary[];
+    result: TaskSummary[];
+  } | null>(null);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
     () => new Set(getCollapsedColumnIds(boardId)),
   );
@@ -349,7 +364,10 @@ export function KanbanView({
   }, [onDraggingChange]);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // The whole card is draggable: a mouse needs a small move (so clicks still open the task)
+    // and touch needs a short press (so swiping still scrolls the board).
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -400,7 +418,13 @@ export function KanbanView({
     [collapsedIds],
   );
 
-  const visibleTasks = dragTasks ?? tasks;
+  // The optimistic cache update lands a moment after the drop. Until `tasks` changes, keep showing
+  // the dropped order; otherwise the card flashes in its old column and the drop animation flies there.
+  if (droppedPreview && droppedPreview.base !== tasks) {
+    setDroppedPreview(null);
+  }
+  const settledTasks = droppedPreview?.base === tasks ? droppedPreview.result : tasks;
+  const visibleTasks = dragTasks ?? settledTasks;
   const columns = groupTasksByStatus(visibleTasks, statusIds);
   const activeTask = activeTaskId
     ? visibleTasks.find((task) => task.id === activeTaskId)
@@ -593,6 +617,10 @@ export function KanbanView({
       return;
     }
 
+    setDroppedPreview({
+      base: tasks,
+      result: applyOptimisticTaskMove(tasks, statusIds, move),
+    });
     onMoveTask(move);
   }
 
@@ -680,6 +708,8 @@ export function KanbanView({
             {statuses.map((status) => (
               <KanbanColumn
                 key={status.id}
+                boardId={boardId}
+                teamId={teamId}
                 status={status}
                 tasks={columns[status.id] ?? []}
                 collapsed={collapsedIds.has(status.id)}

@@ -29,6 +29,9 @@
     "closeMenu": "Fechar menu de navegação",
     "primaryLabel": "Navegação principal",
     "sidebarLabel": "Barra lateral",
+    "hideSidebar": "Ocultar menu lateral",
+    "showSidebar": "Mostrar menu lateral",
+    "toggleSidebarTitle": "{{label}} ({{shortcut}})",
     "mobileMenuLabel": "Menu de navegação",
     "skipToContent": "Pular para o conteúdo"
   },
@@ -432,6 +435,19 @@
       "deleteConfirm": "Excluir tarefa",
       "overdue": "Vencido",
       "parentLinkLabel": "Voltar para a tarefa pai #{{number}} {{title}}"
+    },
+    "fullPage": {
+      "openFullScreen": "Abrir em tela cheia",
+      "opensInNewTabSuffix": " (abre em nova aba)",
+      "openTaskInNewTab": "#{{number}} {{title}} (abre em nova aba)",
+      "breadcrumbLabel": "Caminho de navegação",
+      "heading": "#{{number}} {{title}}",
+      "detailsTitle": "Detalhes",
+      "notFoundTitle": "Tarefa não encontrada",
+      "notFoundDescription": "Esta tarefa não existe, foi excluída ou não pertence a este quadro.",
+      "backToBoard": "Voltar ao quadro",
+      "backToTeam": "Voltar para a equipe",
+      "documentTitle": "#{{number}} {{title}} · {{appName}}"
     },
     "counters": {
       "subtasks": "{{done}} de {{total}} subtarefas finalizadas",

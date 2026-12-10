@@ -2,6 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Calendar, GripVertical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import type { TaskSummary } from '@/features/tasks/api/tasksApi';
 import { TaskCounters } from '@/features/tasks/components/TaskCounters';
 import { hasTaskCounters } from '@/features/tasks/lib/taskCounters';
@@ -16,15 +17,17 @@ import { PriorityBadge } from './PriorityBadge';
 interface KanbanCardContentProps {
   task: TaskSummary;
   statusCategory?: StatusCategory;
+  taskPageHref?: string;
   isDragging?: boolean;
   isOverlay?: boolean;
   onSelect?: () => void;
-  dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
+  dragHandleProps?: React.ComponentProps<'button'>;
 }
 
 export function KanbanCardContent({
   task,
   statusCategory,
+  taskPageHref,
   isDragging = false,
   isOverlay = false,
   onSelect,
@@ -58,9 +61,27 @@ export function KanbanCardContent({
               <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
-          <span className="text-muted-foreground font-mono text-[11px] font-medium tabular-nums">
-            #{task.number}
-          </span>
+          {!isOverlay && taskPageHref ? (
+            <Link
+              to={taskPageHref}
+              target="_blank"
+              rel="noopener"
+              onMouseDown={(event) => event.stopPropagation()}
+              onTouchStart={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+              aria-label={t('tasks.fullPage.openTaskInNewTab', {
+                number: task.number,
+                title: task.title,
+              })}
+              className="text-muted-foreground hover:text-primary focus-visible:ring-ring rounded-xs font-mono text-[11px] font-medium tabular-nums hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            >
+              #{task.number}
+            </Link>
+          ) : (
+            <span className="text-muted-foreground font-mono text-[11px] font-medium tabular-nums">
+              #{task.number}
+            </span>
+          )}
           {task.parentNumber !== null && (
             <span
               className="text-muted-foreground font-mono text-[11px] tabular-nums"
@@ -135,6 +156,7 @@ export function KanbanCardContent({
 interface SortableKanbanCardProps {
   task: TaskSummary;
   statusCategory: StatusCategory;
+  taskPageHref?: string;
   dragDisabled?: boolean;
   onSelect: (taskId: string) => void;
 }
@@ -142,11 +164,19 @@ interface SortableKanbanCardProps {
 export function SortableKanbanCard({
   task,
   statusCategory,
+  taskPageHref,
   dragDisabled = false,
   onSelect,
 }: SortableKanbanCardProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: task.id, disabled: dragDisabled });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id, disabled: dragDisabled });
 
   return (
     <div
@@ -156,13 +186,22 @@ export function SortableKanbanCard({
         transition,
       }}
       data-task-id={task.id}
+      className={cn(
+        !dragDisabled &&
+          'cursor-grab touch-manipulation select-none active:cursor-grabbing',
+      )}
+      {...(dragDisabled ? undefined : listeners)}
     >
       <KanbanCardContent
         task={task}
         statusCategory={statusCategory}
+        taskPageHref={taskPageHref}
         isDragging={isDragging}
         onSelect={() => onSelect(task.id)}
-        dragHandleProps={dragDisabled ? undefined : { ...attributes, ...listeners }}
+        // Mouse and touch drag the whole card; the handle stays as the keyboard activator.
+        dragHandleProps={
+          dragDisabled ? undefined : { ...attributes, ref: setActivatorNodeRef }
+        }
       />
     </div>
   );

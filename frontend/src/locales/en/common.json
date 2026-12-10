@@ -29,6 +29,9 @@
     "closeMenu": "Close navigation menu",
     "primaryLabel": "Primary navigation",
     "sidebarLabel": "Sidebar",
+    "hideSidebar": "Hide sidebar",
+    "showSidebar": "Show sidebar",
+    "toggleSidebarTitle": "{{label}} ({{shortcut}})",
     "mobileMenuLabel": "Navigation menu",
     "skipToContent": "Skip to content"
   },
@@ -432,6 +435,19 @@
       "deleteConfirm": "Delete task",
       "overdue": "Overdue",
       "parentLinkLabel": "Back to parent task #{{number}} {{title}}"
+    },
+    "fullPage": {
+      "openFullScreen": "Open in full screen",
+      "opensInNewTabSuffix": " (opens in a new tab)",
+      "openTaskInNewTab": "#{{number}} {{title}} (opens in a new tab)",
+      "breadcrumbLabel": "Breadcrumb",
+      "heading": "#{{number}} {{title}}",
+      "detailsTitle": "Details",
+      "notFoundTitle": "Task not found",
+      "notFoundDescription": "This task does not exist, was deleted, or does not belong to this board.",
+      "backToBoard": "Back to board",
+      "backToTeam": "Back to team",
+      "documentTitle": "#{{number}} {{title}} · {{appName}}"
     },
     "counters": {
       "subtasks": "{{done}} of {{total}} subtasks finished",

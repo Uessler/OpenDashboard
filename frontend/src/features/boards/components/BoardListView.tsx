@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Calendar } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import type { TaskSummary } from '@/features/tasks/api/tasksApi';
 import { TaskCounters } from '@/features/tasks/components/TaskCounters';
 import { hasTaskCounters } from '@/features/tasks/lib/taskCounters';
+import { getTaskPagePath } from '@/features/tasks/lib/taskRoutes';
 import { formatShortDate } from '@/shared/lib/formatDate';
 import { getInitials } from '@/shared/lib/initials';
 import { cn } from '@/shared/lib/utils';
@@ -64,6 +66,8 @@ function SortColumnButton({
 }
 
 interface BoardListViewProps {
+  boardId?: string;
+  teamId?: string;
   statuses: Status[];
   tasks: TaskSummary[];
   hasFilters: boolean;
@@ -73,6 +77,8 @@ interface BoardListViewProps {
 }
 
 export function BoardListView({
+  boardId,
+  teamId,
   statuses,
   tasks,
   hasFilters,
@@ -282,19 +288,32 @@ export function BoardListView({
             const statusEntry = statusMap.get(task.statusId);
             const overdue = isDueDateOverdue(task.dueDate, statusEntry?.status.category);
             const showMetaRow = task.labels.length > 0 || hasTaskCounters(task);
+            const taskPageHref =
+              teamId && boardId ? getTaskPagePath(teamId, boardId, task.id) : undefined;
 
             return (
               <TableRow key={task.id}>
                 <TableCell className="max-w-md min-w-[14rem]">
-                  <button
-                    type="button"
-                    onClick={() => onSelectTask(task.id)}
-                    className="group focus-visible:ring-ring flex w-full cursor-pointer flex-col gap-1.5 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
-                  >
+                  <div className="flex flex-col gap-1.5">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                        #{task.number}
-                      </span>
+                      {taskPageHref ? (
+                        <Link
+                          to={taskPageHref}
+                          target="_blank"
+                          rel="noopener"
+                          aria-label={t('tasks.fullPage.openTaskInNewTab', {
+                            number: task.number,
+                            title: task.title,
+                          })}
+                          className="text-muted-foreground hover:text-primary focus-visible:ring-ring shrink-0 rounded-xs font-mono text-xs tabular-nums hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          #{task.number}
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                          #{task.number}
+                        </span>
+                      )}
                       {task.parentNumber !== null && (
                         <span
                           className="text-muted-foreground font-mono text-[11px] tabular-nums"
@@ -312,9 +331,13 @@ export function BoardListView({
                           </span>
                         </span>
                       )}
-                      <span className="text-foreground group-hover:text-primary font-medium">
+                      <button
+                        type="button"
+                        onClick={() => onSelectTask(task.id)}
+                        className="text-foreground hover:text-primary focus-visible:ring-ring min-w-0 cursor-pointer rounded-sm text-left font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+                      >
                         {task.title}
-                      </span>
+                      </button>
                     </div>
                     {showMetaRow && (
                       <div className="flex flex-wrap items-center gap-2">
@@ -332,7 +355,7 @@ export function BoardListView({
                         <TaskCounters task={task} />
                       </div>
                     )}
-                  </button>
+                  </div>
                 </TableCell>
                 <TableCell>
                   <Badge variant="secondary">{statusEntry?.status.name ?? '—'}</Badge>
