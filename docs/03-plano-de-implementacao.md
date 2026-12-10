@@ -333,7 +333,9 @@ Um vizinho fora do status de destino, ou que não cumpra essas regras, responde 
 - **Download seguro**, porque o arquivo é servido na mesma origem da SPA:
   - sempre com `Content-Disposition: attachment` e `filename*=UTF-8''…`;
   - `X-Content-Type-Options: nosniff` e `Content-Security-Policy: sandbox`;
-  - o `Content-Type` só é repassado se estiver numa lista segura (imagens png, jpeg, gif e webp, pdf e `text/plain`). Fora dela, vai `application/octet-stream`.
+  - o `Content-Type` só é repassado se estiver numa lista segura (imagens png, jpeg, gif e webp, pdf e `text/plain`). Fora dela, vai `application/octet-stream`;
+  - `Cache-Control: private, no-cache` e `ETag: "<attachmentId>"`. O navegador guarda o arquivo, mas sempre revalida: a permissão é conferida a cada uso, e só então a API responde 304. Um anexo ainda autorizado cujo arquivo sumiu do disco pode responder 304 a quem já o tem.
+- **Prévia no front:** imagens (png, jpeg, gif e webp), PDF (pdf.js, em canvas), vídeo, áudio e texto puro. SVG e HTML **nunca** são abertos como documento. Vídeo e áudio viram `blob:` com um tipo da lista permitida, por isso a CSP tem `media-src 'self' blob:`.
 - **Consistência entre o banco e o disco:**
   - se a transação falhar depois de gravar o arquivo, o arquivo é apagado;
   - ao remover um anexo, o arquivo é apagado depois do commit;

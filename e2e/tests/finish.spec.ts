@@ -175,7 +175,7 @@ test.describe('acessibilidade: axe sem serious/critical (fase 6)', () => {
 
     await page.goto(boardUrl(f, `?task=${f.taskId}`));
     const panel = taskPanel(page);
-    await expect(panel.getByText('anexo-e2e.txt')).toBeVisible();
+    await expect(panel.getByText('anexo-e2e.txt', { exact: true })).toBeVisible();
     await openCommentsTab(panel);
     await expect(commentItem(panel, 'Comentário de teste')).toBeVisible();
     await expectNoSeriousA11yViolations(page, 'painel da tarefa (aba comentários)');
@@ -492,7 +492,7 @@ test.describe('idioma en (fase 6)', () => {
 
     await page.goto(boardUrl(f, `?task=${f.taskId}`));
     const panel = taskPanel(page);
-    await expect(panel.getByText('anexo-e2e.txt')).toBeVisible();
+    await expect(panel.getByText('anexo-e2e.txt', { exact: true })).toBeVisible();
     await openCommentsTab(panel);
     await expect(commentItem(panel, 'Comentário de teste')).toBeVisible();
     await expectNoPortuguese('painel da tarefa (comentários)', panel);

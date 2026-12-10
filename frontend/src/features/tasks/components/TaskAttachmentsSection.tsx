@@ -1,6 +1,26 @@
-import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
-import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
+import {
+  type ChangeEvent,
+  type DragEvent,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Download,
+  File,
+  FileCode,
+  FileText,
+  Image as ImageIcon,
+  Music,
+  Play,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router';
 import type { TeamRole } from '@/features/teams/api/teamsApi';
 import { ConfirmActionDialog } from '@/features/teams/components/ConfirmActionDialog';
 import { translateApiError } from '@/shared/api/problemDetail';
@@ -17,12 +37,58 @@ import {
   useTaskAttachments,
   useUploadAttachment,
 } from '../api/tasksApi';
+import {
+  type AttachmentPreviewKind,
+  getAttachmentExtensionLabel,
+  getAttachmentPreviewKind,
+} from '../lib/attachmentPreview';
+
+const LazyAttachmentViewer = lazy(() => import('./AttachmentViewer'));
 
 interface TaskAttachmentsSectionProps {
   taskId: string;
   boardId: string;
   currentUserId?: string;
   myRole?: TeamRole;
+}
+
+function readPreviewAttachmentId(state: unknown): string | null {
+  if (!state || typeof state !== 'object') {
+    return null;
+  }
+  const value = (state as Record<string, unknown>).attachmentPreview;
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function buildStateRecord(state: unknown): Record<string, unknown> {
+  if (!state || typeof state !== 'object') {
+    return {};
+  }
+  return { ...(state as Record<string, unknown>) };
+}
+
+function AttachmentTypeGlyph({ kind }: { kind: AttachmentPreviewKind }) {
+  switch (kind) {
+    case 'pdf':
+      return <FileText className="h-8 w-8 text-red-700/80" aria-hidden="true" />;
+    case 'video':
+      return (
+        <span
+          aria-hidden="true"
+          className="bg-foreground/85 text-background flex h-10 w-10 items-center justify-center rounded-full"
+        >
+          <Play className="ml-0.5 h-5 w-5 fill-current" />
+        </span>
+      );
+    case 'audio':
+      return <Music className="text-primary h-8 w-8" aria-hidden="true" />;
+    case 'text':
+      return <FileCode className="text-muted-foreground h-8 w-8" aria-hidden="true" />;
+    case 'image':
+      return <ImageIcon className="text-muted-foreground h-8 w-8" aria-hidden="true" />;
+    case 'none':
+      return <File className="text-muted-foreground h-8 w-8" aria-hidden="true" />;
+  }
 }
 
 export function TaskAttachmentsSection({
@@ -32,11 +98,20 @@ export function TaskAttachmentsSection({
   myRole,
 }: TaskAttachmentsSectionProps) {
   const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const lastOpenedAttachmentIdRef = useRef<string | null>(null);
+  const isClosingViewerRef = useRef(false);
+  const wasViewerOpenRef = useRef(false);
+
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<Attachment | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [failedImageIds, setFailedImageIds] = useState<Set<string>>(() => new Set());
 
   const {
     data: attachments,
@@ -49,6 +124,107 @@ export function TaskAttachmentsSection({
   const deleteAttachment = useDeleteAttachment(boardId, taskId);
 
   const list = attachments ?? [];
+  const activePreviewId = readPreviewAttachmentId(location.state);
+  const activeAttachment = activePreviewId
+    ? list.find((item) => item.id === activePreviewId)
+    : undefined;
+  const isViewerOpen = Boolean(activeAttachment);
+
+  // Reset double-close guard whenever the router location updates.
+  useEffect(() => {
+    isClosingViewerRef.current = false;
+  }, [location.key, activePreviewId]);
+
+  // If the previewed attachment disappeared (e.g. deleted remotely), clear stale state without going back.
+  useEffect(() => {
+    if (
+      attachments !== undefined &&
+      activePreviewId &&
+      !activeAttachment &&
+      !isClosingViewerRef.current
+    ) {
+      const nextState = buildStateRecord(location.state);
+      delete nextState.attachmentPreview;
+      void navigate(
+        {
+          pathname: location.pathname,
+          search: location.search,
+          hash: location.hash,
+        },
+        {
+          replace: true,
+          state: Object.keys(nextState).length > 0 ? nextState : null,
+        },
+      );
+    }
+  }, [
+    activeAttachment,
+    activePreviewId,
+    attachments,
+    location.hash,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+  ]);
+
+  // Restore focus to the attachment card button when the viewer closes.
+  useEffect(() => {
+    if (wasViewerOpenRef.current && !isViewerOpen) {
+      const targetId = lastOpenedAttachmentIdRef.current;
+      if (targetId) {
+        previewTriggerRefs.current.get(targetId)?.focus({ preventScroll: true });
+      }
+    }
+    wasViewerOpenRef.current = isViewerOpen;
+  }, [isViewerOpen]);
+
+  const handleOpenPreview = useCallback(
+    (attachmentId: string) => {
+      isClosingViewerRef.current = false;
+      lastOpenedAttachmentIdRef.current = attachmentId;
+      const nextState = {
+        ...buildStateRecord(location.state),
+        attachmentPreview: attachmentId,
+      };
+      void navigate(
+        {
+          pathname: location.pathname,
+          search: location.search,
+          hash: location.hash,
+        },
+        { state: nextState },
+      );
+    },
+    [location.hash, location.pathname, location.search, location.state, navigate],
+  );
+
+  const handleSelectPreview = useCallback(
+    (attachmentId: string) => {
+      lastOpenedAttachmentIdRef.current = attachmentId;
+      const nextState = {
+        ...buildStateRecord(location.state),
+        attachmentPreview: attachmentId,
+      };
+      void navigate(
+        {
+          pathname: location.pathname,
+          search: location.search,
+          hash: location.hash,
+        },
+        { replace: true, state: nextState },
+      );
+    },
+    [location.hash, location.pathname, location.search, location.state, navigate],
+  );
+
+  const handleClosePreview = useCallback(() => {
+    if (!isViewerOpen || isClosingViewerRef.current) {
+      return;
+    }
+    isClosingViewerRef.current = true;
+    void navigate(-1);
+  }, [isViewerOpen, navigate]);
 
   function canDeleteAttachment(attachment: Attachment): boolean {
     return Boolean(
@@ -56,6 +232,17 @@ export function TaskAttachmentsSection({
       myRole === 'OWNER' ||
       myRole === 'ADMIN',
     );
+  }
+
+  function markImageFailed(attachmentId: string) {
+    setFailedImageIds((prev) => {
+      if (prev.has(attachmentId)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(attachmentId);
+      return next;
+    });
   }
 
   async function processFiles(files: FileList | File[]) {
@@ -202,8 +389,9 @@ export function TaskAttachmentsSection({
       )}
 
       {isPending ? (
-        <div className="space-y-2">
-          <Skeleton className="h-12 w-full" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Skeleton className="h-44 w-full rounded-lg" />
+          <Skeleton className="h-44 w-full rounded-lg" />
         </div>
       ) : isError ? (
         <div
@@ -225,30 +413,72 @@ export function TaskAttachmentsSection({
       ) : list.length === 0 ? (
         <p className="text-muted-foreground text-xs">{t('tasks.attachments.empty')}</p>
       ) : (
-        <ul className="divide-border/60 border-border divide-y rounded-lg border">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {list.map((attachment) => {
             const downloadUrl = getAttachmentDownloadUrl(attachment.id);
             const canDelete = canDeleteAttachment(attachment);
+            const kind = getAttachmentPreviewKind(attachment);
+            const extensionLabel = getAttachmentExtensionLabel(attachment);
+            const showImageThumb = kind === 'image' && !failedImageIds.has(attachment.id);
 
             return (
               <li
                 key={attachment.id}
-                className="flex items-center justify-between gap-3 px-3 py-2.5"
+                className="border-border bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border"
               >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Paperclip
-                    className="text-muted-foreground h-3.5 w-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
+                <button
+                  ref={(node) => {
+                    if (node) {
+                      previewTriggerRefs.current.set(attachment.id, node);
+                    } else {
+                      previewTriggerRefs.current.delete(attachment.id);
+                    }
+                  }}
+                  type="button"
+                  onClick={() => handleOpenPreview(attachment.id)}
+                  className="group border-border/60 bg-muted/40 hover:bg-muted/70 focus-visible:ring-ring relative flex h-28 w-full cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden border-b transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                >
+                  <span className="sr-only">
+                    {t('tasks.attachments.previewLabel', {
+                      fileName: attachment.fileName,
+                    })}
+                  </span>
+
+                  {showImageThumb ? (
+                    <img
+                      src={downloadUrl}
+                      loading="lazy"
+                      decoding="async"
+                      alt=""
+                      onError={() => markImageFailed(attachment.id)}
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    />
+                  ) : (
+                    <>
+                      <AttachmentTypeGlyph kind={kind} />
+                      {extensionLabel && (
+                        <span
+                          aria-hidden="true"
+                          className="text-muted-foreground bg-card/80 border-border/80 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide uppercase"
+                        >
+                          {extensionLabel}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-2.5">
+                  <div className="min-w-0 space-y-1">
                     <a
                       href={downloadUrl}
                       download={attachment.fileName}
-                      className="text-foreground hover:text-primary focus-visible:ring-ring block truncate rounded-sm text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
+                      title={attachment.fileName}
+                      className="text-foreground hover:text-primary focus-visible:ring-ring block truncate rounded-sm text-xs font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
                     >
                       {attachment.fileName}
                     </a>
-                    <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px]">
                       <span className="tabular-nums">
                         {formatFileSize(attachment.size, i18n.language)}
                       </span>
@@ -267,47 +497,71 @@ export function TaskAttachmentsSection({
                       </time>
                     </p>
                   </div>
-                </div>
 
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:text-foreground h-7 w-7"
-                  >
-                    <a
-                      href={downloadUrl}
-                      download={attachment.fileName}
-                      aria-label={t('tasks.attachments.downloadLabel', {
-                        fileName: attachment.fileName,
-                      })}
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  </Button>
-                  {canDelete && (
+                  <div className="flex items-center justify-end gap-1">
                     <Button
-                      type="button"
+                      asChild
                       variant="ghost"
                       size="icon"
-                      className="text-muted-foreground hover:bg-destructive/5 hover:text-destructive h-7 w-7"
-                      aria-label={t('tasks.attachments.deleteLabel', {
-                        fileName: attachment.fileName,
-                      })}
-                      onClick={() => {
-                        setDeleteError(null);
-                        setPendingDelete(attachment);
-                      }}
+                      className="text-muted-foreground hover:text-foreground h-9 w-9"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <a
+                        href={downloadUrl}
+                        download={attachment.fileName}
+                        aria-label={t('tasks.attachments.downloadLabel', {
+                          fileName: attachment.fileName,
+                        })}
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                      </a>
                     </Button>
-                  )}
+                    {canDelete && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-muted-foreground hover:bg-destructive/5 hover:text-destructive h-9 w-9"
+                        aria-label={t('tasks.attachments.deleteLabel', {
+                          fileName: attachment.fileName,
+                        })}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setPendingDelete(attachment);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </li>
             );
           })}
         </ul>
+      )}
+
+      {isViewerOpen && activeAttachment && (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/95 text-zinc-100"
+            >
+              <div
+                className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-600 border-t-zinc-100 motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              <span className="sr-only">{t('tasks.attachments.viewer.loading')}</span>
+            </div>
+          }
+        >
+          <LazyAttachmentViewer
+            attachments={list}
+            activeAttachmentId={activeAttachment.id}
+            onSelectAttachment={handleSelectPreview}
+            onClose={handleClosePreview}
+          />
+        </Suspense>
       )}
 
       <ConfirmActionDialog

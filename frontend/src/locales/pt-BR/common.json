@@ -484,7 +484,28 @@
       "fileError": "{{fileName}}: {{message}}",
       "deleteDialogTitle": "Remover anexo",
       "deleteDialogDescription": "Tem certeza de que deseja remover o anexo {{fileName}}? Essa ação não pode ser desfeita.",
-      "deleteConfirm": "Remover anexo"
+      "deleteConfirm": "Remover anexo",
+      "previewLabel": "Ver prévia de {{fileName}}",
+      "viewer": {
+        "counter": "{{current}} de {{total}}",
+        "download": "Baixar",
+        "fileTargetSuffix": ", {{fileName}}",
+        "previous": "Anexo anterior",
+        "next": "Próximo anexo",
+        "loading": "Carregando prévia…",
+        "notFound": "Este anexo não está mais disponível.",
+        "loadError": "Não foi possível carregar a prévia deste anexo.",
+        "imageError": "Não foi possível exibir esta imagem.",
+        "zoomActual": "Ampliar imagem para tamanho real",
+        "zoomFit": "Ajustar imagem à tela",
+        "textTruncated": "Mostrando apenas o começo do arquivo (primeiros 512 KB). Baixe para ver o conteúdo completo.",
+        "noPreview": "Este tipo de arquivo não tem prévia.",
+        "pdfDocumentLabel_one": "Documento PDF {{fileName}}, {{count}} página",
+        "pdfDocumentLabel_other": "Documento PDF {{fileName}}, {{count}} páginas",
+        "pdfPageLabel": "Página {{page}}",
+        "pdfPasswordProtected": "Este PDF está protegido por senha. Baixe o arquivo para abri-lo.",
+        "pdfCorrupted": "Não foi possível exibir este PDF. O arquivo pode estar corrompido."
+      }
     },
     "activity": {
       "title": "Atividade",

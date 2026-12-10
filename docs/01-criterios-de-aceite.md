@@ -52,7 +52,7 @@ Gerenciador de tarefas (estilo Jira/ClickUp) com visual simples e limpo.
   - data de criação e de atualização
 - [x] Subtarefas: uma tarefa pode ter tarefas filhas (um nível só), com progresso visível na tarefa pai.
 - [x] Comentários: qualquer membro da equipe comenta. O autor pode editar e apagar os próprios comentários.
-- [x] Anexos: upload de arquivos com até 25 MB cada. É possível baixar e remover.
+- [x] Anexos: upload de arquivos com até 25 MB cada. É possível baixar, remover e ver a prévia de imagens, PDF, vídeo, áudio e texto.
 - [x] Dá para criar, editar e excluir tarefas.
 - [x] Histórico: toda alteração é registrada (quem mudou, quando, campo, valor antes e depois) e aparece na tarefa.
 

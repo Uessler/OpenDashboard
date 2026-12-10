@@ -484,7 +484,28 @@
       "fileError": "{{fileName}}: {{message}}",
       "deleteDialogTitle": "Remove attachment",
       "deleteDialogDescription": "Are you sure you want to remove attachment {{fileName}}? This action cannot be undone.",
-      "deleteConfirm": "Remove attachment"
+      "deleteConfirm": "Remove attachment",
+      "previewLabel": "Preview {{fileName}}",
+      "viewer": {
+        "counter": "{{current}} of {{total}}",
+        "download": "Download",
+        "fileTargetSuffix": ", {{fileName}}",
+        "previous": "Previous attachment",
+        "next": "Next attachment",
+        "loading": "Loading preview…",
+        "notFound": "This attachment is no longer available.",
+        "loadError": "Could not load a preview for this attachment.",
+        "imageError": "Could not display this image.",
+        "zoomActual": "Zoom image to actual size",
+        "zoomFit": "Fit image to screen",
+        "textTruncated": "Showing only the beginning of the file (first 512 KB). Download to view the full content.",
+        "noPreview": "This file type has no preview.",
+        "pdfDocumentLabel_one": "PDF document {{fileName}}, {{count}} page",
+        "pdfDocumentLabel_other": "PDF document {{fileName}}, {{count}} pages",
+        "pdfPageLabel": "Page {{page}}",
+        "pdfPasswordProtected": "This PDF is password-protected. Download the file to open it.",
+        "pdfCorrupted": "Could not display this PDF. The file may be corrupted."
+      }
     },
     "activity": {
       "title": "Activity",
