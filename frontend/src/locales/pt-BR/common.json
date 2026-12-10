@@ -371,6 +371,33 @@
       "description": "Preencha os detalhes da tarefa para adicioná-la ao quadro.",
       "submit": "Criar tarefa"
     },
+    "voice": {
+      "openButton": "Criar por voz",
+      "backToForm": "Voltar ao formulário",
+      "screenDescription": "Crie uma tarefa ditando título e descrição por voz.",
+      "recordTitle": "Gravar título",
+      "recordDescription": "Gravar descrição",
+      "tapAndSpeak": "Toque e fale",
+      "tapToContinue": "Toque para continuar falando",
+      "editTitle": "Editar título com teclado",
+      "editDescription": "Editar descrição com teclado",
+      "clearTitle": "Limpar título",
+      "clearDescription": "Limpar descrição",
+      "doneEditing": "Pronto",
+      "saveButton": "Salvar",
+      "listeningTitle": "Ouvindo título",
+      "listeningDescription": "Ouvindo descrição",
+      "transcribing": "Transcrevendo…",
+      "speakNow": "Fale agora…",
+      "tapAnywhereToStop": "Toque em qualquer lugar para terminar",
+      "titleOverflowNotice": "O título passou de {{max}} caracteres; o restante foi movido para o início da descrição.",
+      "errors": {
+        "notAllowed": "O microfone está bloqueado. Libere nas permissões do site no navegador.",
+        "network": "É preciso estar conectado à internet para transcrever voz.",
+        "audioCapture": "Nenhum microfone foi encontrado neste dispositivo.",
+        "generic": "Não foi possível usar o reconhecimento de voz. Tente novamente ou digite pelo ícone de lápis."
+      }
+    },
     "fields": {
       "title": "Título",
       "titlePlaceholder": "O que precisa ser feito?",

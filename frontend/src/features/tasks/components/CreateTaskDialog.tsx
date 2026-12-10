@@ -1,5 +1,5 @@
-import { type FormEvent, useId, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { type FormEvent, useCallback, useId, useRef, useState } from 'react';
+import { Check, Mic } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '@/features/auth/api/authApi';
 import type { Label, Status } from '@/features/boards/api/boardsApi';
@@ -41,6 +41,8 @@ import {
   type TaskPriority,
   useCreateTask,
 } from '../api/tasksApi';
+import { getSpeechRecognitionConstructor } from '../lib/speechText';
+import { VoiceTaskComposer } from './VoiceTaskComposer';
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 20_000;
@@ -64,8 +66,20 @@ function CreateTaskForm({
   labels,
   members,
   defaultStatusId,
+  voiceMode,
+  onEnterVoiceMode,
+  onExitVoiceMode,
+  onRecordingActiveChange,
+  onRegisterStopRecording,
   onClose,
-}: Omit<CreateTaskDialogProps, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+}: Omit<CreateTaskDialogProps, 'open' | 'onOpenChange'> & {
+  voiceMode: boolean;
+  onEnterVoiceMode: () => void;
+  onExitVoiceMode: () => void;
+  onRecordingActiveChange: (active: boolean) => void;
+  onRegisterStopRecording: (stopFn: (() => void) | null) => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const titleId = useId();
   const descId = useId();
@@ -73,6 +87,7 @@ function CreateTaskForm({
   const nextHookKeyRef = useRef(0);
   const { data: currentUser } = useCurrentUser();
   const createTask = useCreateTask(boardId, teamId);
+  const isSpeechSupported = Boolean(getSpeechRecognitionConstructor());
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -173,12 +188,49 @@ function CreateTaskForm({
     });
   }
 
+  if (voiceMode) {
+    return (
+      <VoiceTaskComposer
+        title={title}
+        description={description}
+        maxTitleLength={MAX_TITLE_LENGTH}
+        maxDescriptionLength={MAX_DESCRIPTION_LENGTH}
+        isSubmitting={createTask.isPending}
+        errorMessage={titleError ?? apiError?.message ?? null}
+        onChangeTitle={(next) => {
+          setTitle(next);
+          if (clientError) setClientError(null);
+        }}
+        onChangeDescription={setDescription}
+        onExitVoiceMode={onExitVoiceMode}
+        onSubmit={handleSubmit}
+        onRecordingActiveChange={onRecordingActiveChange}
+        onRegisterStopRecording={onRegisterStopRecording}
+      />
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <DialogHeader>
         <DialogTitle>{t('tasks.createModal.title')}</DialogTitle>
         <DialogDescription>{t('tasks.createModal.description')}</DialogDescription>
       </DialogHeader>
+
+      {isSpeechSupported && (
+        <div className="md:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-primary/40 text-primary h-12 w-full gap-2 text-base"
+            onClick={onEnterVoiceMode}
+            disabled={createTask.isPending}
+          >
+            <Mic className="h-5 w-5" aria-hidden="true" />
+            <span>{t('tasks.voice.openButton')}</span>
+          </Button>
+        </div>
+      )}
 
       {apiError && !apiError.fieldErrors.title && (
         <div
@@ -370,14 +422,55 @@ export function CreateTaskDialog({
   ...props
 }: CreateTaskDialogProps) {
   const { t } = useTranslation();
+  const [voiceMode, setVoiceMode] = useState(false);
+  const isRecordingVoiceRef = useRef(false);
+  const stopRecordingRef = useRef<(() => void) | null>(null);
+
+  const handleRecordingActiveChange = useCallback((active: boolean) => {
+    isRecordingVoiceRef.current = active;
+  }, []);
+
+  const handleRegisterStopRecording = useCallback((stopFn: (() => void) | null) => {
+    stopRecordingRef.current = stopFn;
+  }, []);
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      setVoiceMode(false);
+      isRecordingVoiceRef.current = false;
+    }
+    onOpenChange(nextOpen);
+  }
+
+  const activeVoiceMode = open && voiceMode;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="sm:max-h-[90vh] sm:max-w-lg"
-        closeLabel={t('common.close')}
+        className={
+          activeVoiceMode
+            ? 'inset-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 p-0 shadow-none sm:inset-0 sm:top-0 sm:left-0 sm:flex sm:h-dvh sm:max-h-none sm:w-full sm:max-w-none sm:translate-x-0 sm:translate-y-0 sm:rounded-none sm:border-0 sm:p-0 sm:shadow-none'
+            : 'sm:max-h-[90vh] sm:max-w-lg'
+        }
+        closeLabel={activeVoiceMode ? undefined : t('common.close')}
+        onEscapeKeyDown={(event) => {
+          if (isRecordingVoiceRef.current) {
+            event.preventDefault();
+            stopRecordingRef.current?.();
+          }
+        }}
       >
-        {open && <CreateTaskForm {...props} onClose={() => onOpenChange(false)} />}
+        {open && (
+          <CreateTaskForm
+            {...props}
+            voiceMode={activeVoiceMode}
+            onEnterVoiceMode={() => setVoiceMode(true)}
+            onExitVoiceMode={() => setVoiceMode(false)}
+            onRecordingActiveChange={handleRecordingActiveChange}
+            onRegisterStopRecording={handleRegisterStopRecording}
+            onClose={() => handleOpenChange(false)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

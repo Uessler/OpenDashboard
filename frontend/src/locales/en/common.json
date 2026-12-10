@@ -371,6 +371,33 @@
       "description": "Fill in the task details to add it to this board.",
       "submit": "Create task"
     },
+    "voice": {
+      "openButton": "Create by voice",
+      "backToForm": "Back to form",
+      "screenDescription": "Create a task by dictating title and description by voice.",
+      "recordTitle": "Record title",
+      "recordDescription": "Record description",
+      "tapAndSpeak": "Tap and speak",
+      "tapToContinue": "Tap to keep speaking",
+      "editTitle": "Edit title with keyboard",
+      "editDescription": "Edit description with keyboard",
+      "clearTitle": "Clear title",
+      "clearDescription": "Clear description",
+      "doneEditing": "Done",
+      "saveButton": "Save",
+      "listeningTitle": "Listening for title",
+      "listeningDescription": "Listening for description",
+      "transcribing": "Transcribing…",
+      "speakNow": "Speak now…",
+      "tapAnywhereToStop": "Tap anywhere to finish",
+      "titleOverflowNotice": "Title exceeded {{max}} characters; the remaining text was moved to the start of the description.",
+      "errors": {
+        "notAllowed": "Microphone access is blocked. Allow it in your browser site permissions.",
+        "network": "An internet connection is required for speech recognition.",
+        "audioCapture": "No microphone was found on this device.",
+        "generic": "Speech recognition could not be completed. Try again or type using the pencil icon."
+      }
+    },
     "fields": {
       "title": "Title",
       "titlePlaceholder": "What needs to get done?",
