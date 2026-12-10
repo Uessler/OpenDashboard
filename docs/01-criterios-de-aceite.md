@@ -118,3 +118,10 @@ Gerenciador de tarefas (estilo Jira/ClickUp) com visual simples e limpo.
 - [x] Mostra quanto tempo as tarefas levam até a entrega e quanto ficam em cada coluna.
 - [x] Mostra a carga de cada pessoa. Um membro comum vê só a própria linha.
 - [x] Um status finalizado pode não contar como entrega (por exemplo, "Cancelado").
+
+## 16. Início
+- [x] Mostra as minhas tarefas de todos os quadros da equipe: atrasadas, de hoje, dos próximos 7 dias, em andamento e a fazer. Dá para concluir ali e desfazer.
+- [x] Mostra quantas tarefas estão em aberto, precisam de atenção e foram entregues na semana.
+- [x] Mostra as últimas atividades da equipe e quanto já andou cada quadro.
+- [x] No quadro, "Minhas tarefas" filtra sem impedir de arrastar.
+- [x] No quadro, tarefas finalizadas sem mudança há mais de 2 semanas ficam recolhidas, com um botão para mostrar.

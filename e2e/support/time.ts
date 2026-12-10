@@ -85,10 +85,10 @@ export const TIME_RX = {
   submit: /^(registrar|log time)$/i,
   save: /^(salvar|save)$/i,
   edit: /^(editar registro|edit .* entry)/i,
-  remove: /^(apagar registro|delete .* entry)/i,
-  removeDialog: /^(apagar registro de tempo|delete time entry)$/i,
-  confirmRemove: /^(apagar registro|delete entry)$/i,
-  missingUnit: /(diga h ou m|specify h or m)/i,
+  remove: /^(excluir registro|delete .* entry)/i,
+  removeDialog: /^(excluir registro de tempo|delete time entry)$/i,
+  confirmRemove: /^(excluir registro|delete entry)$/i,
+  missingUnit: /^(informe a unidade: 1h 30m ou 90m\.|include the unit: 1h 30m or 90m\.)$/i,
   tab: /^(tempo gasto|time spent)$/i,
   reports: /^(relatórios|reports)$/i,
   download: /^(baixar planilha|download spreadsheet)$/i,
@@ -102,7 +102,7 @@ export const TIME_RX = {
   selectedTotal: /^(total selecionado|selected total)$/i,
   teamCard: /^(equipe|team)$/i,
   youCard: /^(você|you)$/i,
-  memberNotice: /(você vê o total da equipe e o seu próprio tempo|you see the team total and your own time)/i,
+  memberNotice: /^(exibindo o total da equipe e o seu tempo\.|showing the team total and your own time\.)/i,
 };
 
 /** Atalho de duração: "30m, somar" / "30m, add". */

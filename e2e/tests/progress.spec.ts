@@ -157,7 +157,7 @@ test.describe('relatório de andamento (fase 9)', () => {
     // Precisa de atenção.
     await expect(attentionGroup(page, PROGRESS_RX.stale)).toContainText('Nenhuma');
     const overdue = attentionGroup(page, PROGRESS_RX.overdue);
-    await expect(overdue).toContainText(/venceu há \d+ dias/);
+    await expect(overdue).toContainText(/atrasada há \d+ dias/);
     await expect(overdue.getByRole('link', { name: /E2E Atrasada/ })).toHaveAttribute(
       'href',
       `/teams/${team.id}/boards/${board.id}/tasks/${late.id}`,
@@ -165,13 +165,13 @@ test.describe('relatório de andamento (fase 9)', () => {
     await expect(attentionGroup(page, PROGRESS_RX.unassigned).getByRole('link')).toHaveText(/E2E Sem dono/);
 
     // Entregas.
-    await expect(main.getByText('5 criadas e 2 entregues: entraram 3 a mais do que foram entregues.')).toBeVisible();
+    await expect(main.getByText('5 criadas e 2 entregues: saldo de +3.')).toBeVisible();
     await expect(main.getByText('1 reaberta.')).toBeVisible();
 
     // Onde trava: pouca amostra, e as colunas na ordem do quadro.
     await expect(main.getByText('com base em 1 tarefa')).toBeVisible();
-    await expect(main.getByText('Ainda são poucas tarefas para confiar neste número.')).toBeVisible();
-    const columns = main.getByRole('heading', { name: 'Tempo mediano em cada coluna' }).locator('xpath=..').getByRole('listitem');
+    await expect(main.getByText('Amostra pequena. O valor pode variar.')).toBeVisible();
+    const columns = main.getByRole('heading', { name: 'Tempo mediano por coluna' }).locator('xpath=..').getByRole('listitem');
     await expect(columns).toHaveText([/A fazer.*5 tarefas/, /Em andamento.*2 tarefas/]);
 
     // Carga: a fazer, em andamento, atrasadas, paradas, entregues.

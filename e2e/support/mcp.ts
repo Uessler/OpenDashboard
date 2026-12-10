@@ -45,7 +45,7 @@ export const MCP_RX = {
   connectAi: /^(conectar uma ia|connect an ai)$/i,
   tokenName: /^(nome|name)( do token| of the token)?$/i,
   createToken: /^(criar token|gerar token|criar|create token|generate token|create)$/i,
-  shownOnce: /(não será mostrado de novo|will not be shown again|won't be shown again)/i,
+  shownOnce: /(ele não será exibido novamente\.|it will not be shown again\.)/i,
   revoke: /^(revogar|revoke)( token)?/i,
   confirmRevoke: /^(revogar|confirmar|revoke|confirm)( token)?$/i,
   never: /^(nunca|never)$/i,

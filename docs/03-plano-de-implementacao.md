@@ -951,3 +951,36 @@ AttentionTask { taskId, taskNumber, taskTitle, parentNumber, boardId, boardName,
 - O token pessoal (MCP) não acessa.
 
 **Front:** a tela de Relatórios passa a ter duas abas, **Andamento** (padrão) e **Tempo gasto** (`?tab=time`), com os mesmos filtros. Nas configurações do quadro, um status Finalizado ganha a opção "Conta como entrega". Períodos com mais de 26 semanas aparecem no gráfico em blocos de 4 semanas.
+
+---
+
+## Fase 10: Início como painel
+
+A página da equipe (`/teams/:teamId`) deixa de ser só a lista de quadros e vira o painel do dia: minhas tarefas, números da equipe, o que aconteceu e o andamento de cada quadro. No quadro: "Minhas tarefas", etiqueta de prioridade só quando não for Média, e tarefas prontas antigas recolhidas.
+
+Critérios: seção 16.
+
+### Fase 10: contrato e regras (definido pelo coordenador)
+
+**`GET /api/teams/{teamId}/home`** → 200 `TeamHome`. Qualquer membro; outra equipe: 404. O token pessoal (MCP) não acessa.
+
+```
+TeamHome {
+  myTasks { count, tasks: MyTask[] },    // responsável = quem pede, em status não finalizado; no máximo 100
+  boards: [HomeBoard],                   // todos os quadros, do mexido por último para o mais parado
+  activity: [HomeActivity]               // as 30 mais novas
+}
+MyTask { taskId, taskNumber, taskTitle, parentNumber | null, boardId, boardName, statusId, statusName,
+         started, priority, dueDate | null, finishStatusId | null }
+HomeBoard { boardId, name, notStarted, inProgress, finished, lastActivityAt }
+HomeActivity { id, kind, actor {id,name,avatarUrl}, at, taskId, taskNumber, taskTitle, boardId, boardName,
+               field | null, oldValue | null, newValue | null }
+```
+- `started`: pelas definições da Fase 9 (não finalizado e fora da primeira coluna e de `TODO`).
+- `myTasks.tasks`: por prazo (sem prazo por último), depois iniciadas antes das não iniciadas, depois prioridade (urgente primeiro), depois `number`.
+- `finishStatusId`: para onde vai ao concluir: o primeiro status finalizado que conta como entrega, na ordem das colunas; não havendo, o primeiro finalizado; não havendo, `null`.
+- `lastActivityAt`: o mais novo entre a criação do quadro, a criação das tarefas, o histórico e os comentários.
+- `activity`: `kind` é `HISTORY` ou `COMMENT`. Do histórico entram só `created`, `status`, `assignee`, `dueDate` e `attachment`; `field`, `oldValue` e `newValue` têm o mesmo formato de `HistoryEntry`. Em `COMMENT`, os três são `null` (o texto não vai). Tempo registrado **não** entra, para não expor as horas de cada um.
+- Os números da equipe vêm do relatório de andamento que já existe (`/reports/progress`, da segunda-feira até hoje).
+
+**Front:** ver a seção 16 dos critérios.

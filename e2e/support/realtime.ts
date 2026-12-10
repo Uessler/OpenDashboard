@@ -8,9 +8,9 @@ export const LIVE_TIMEOUT = 5_000;
 export const RT_RX = {
   live: /^(ao vivo|live)$/i,
   reconnecting: /^(reconectando…?|reconectando\.\.\.|reconnecting…?|reconnecting\.\.\.)$/i,
-  changedBanner: /(esta tarefa foi alterada por outra pessoa|this task was changed by someone else)/i,
+  changedBanner: /^(tarefa alterada por outra pessoa\.|task changed by someone else\.)$/i,
   reload: /^(recarregar|reload)$/i,
-  conflictTitle: /^(outra pessoa salvou antes de você|someone else saved before you)$/i,
+  conflictTitle: /^(conflito de edição|edit conflict)$/i,
   copy: /^(copiar|copy)$/i,
   cancel: /^(cancelar|cancel)$/i,
   boardDeleted: /(quadro.*(excluído|apagado|removido)|board.*(deleted|removed))/i,

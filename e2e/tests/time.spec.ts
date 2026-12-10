@@ -154,7 +154,7 @@ test.describe('tempo gasto na tarefa (fase 8)', () => {
     const timeline = panel.getByRole('tabpanel');
     await expect(timeline.getByText(/registrou 1h 30m em/)).toBeVisible();
     await expect(timeline.getByText(/registro de tempo de 1h 30m para 2h/)).toBeVisible();
-    await expect(timeline.getByText(/removeu 45m/)).toBeVisible();
+    await expect(timeline.getByText(/removeu um registro de 45m/)).toBeVisible();
     expect((await historyApi(page, task.id)).filter((h) => (h.field as string) === 'time_entry')).toHaveLength(5);
 
     // Membro comum: edita e apaga o próprio; no do dono, nada.
@@ -167,7 +167,7 @@ test.describe('tempo gasto na tarefa (fase 8)', () => {
 
     // Excluir a tarefa avisa quanto tempo se perde (com o da subtarefa). Cancela.
     await panel.getByRole('button', { name: /^(excluir|excluir tarefa|delete|delete task)$/i }).click();
-    const warning = page.getByRole('dialog').filter({ hasText: 'O tempo registrado nela (4h 45m) também será apagado.' });
+    const warning = page.getByRole('dialog').filter({ hasText: 'O tempo registrado (4h 45m) também será excluído.' });
     await expect(warning).toBeVisible();
     await warning.getByRole('button', { name: /^(cancelar|cancel)$/i }).click();
 
@@ -377,7 +377,7 @@ test.describe('relatório de tempo (fase 8)', () => {
 
     // Período invertido: aviso, sem dados.
     await main.getByLabel(TIME_RX.to, { exact: true }).fill('2024-02-01');
-    await expect(main.getByRole('alert')).toContainText('A data inicial precisa ser anterior');
+    await expect(main.getByRole('alert')).toContainText('A data inicial não pode ser posterior');
     await expect(rows).toHaveCount(0);
 
     // API: a subtarefa tem linha própria e conta uma vez; período inválido é 400.
@@ -412,7 +412,7 @@ test.describe('relatório de tempo (fase 8)', () => {
 
     // Forçar o userId do dono na URL: mensagem traduzida, sem dados.
     await page.goto(`/teams/${team.id}/reports?tab=time&${MARCH_URL}&userId=${owner.id}`);
-    await expect(main.getByRole('alert')).toContainText('Você só pode consultar os seus próprios registros');
+    await expect(main.getByRole('alert')).toContainText('Você só pode consultar os próprios dados.');
     await expect(main.getByText(owner.user.name)).toHaveCount(0);
 
     const own = await reportApi(page, team.id, MARCH);

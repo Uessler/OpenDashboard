@@ -158,7 +158,7 @@ test.describe('quadros e tarefas (fase 2)', () => {
 
     await a.page.goto(`/teams/${team.id}/boards/${board.id}?priority=HIGH`);
     await expect(card(a.page, 'E2E H1')).toBeVisible();
-    await expect(a.page.getByText(/arraste desativado|drag(ging)? (is )?disabled/i)).toBeVisible();
+    await expect(a.page.getByText(/^(limpe os filtros para reordenar as tarefas\.|clear the filters to reorder tasks\.)$/i)).toBeVisible();
 
     // Teclado na alça não dispara move.
     let moveRequests = 0;

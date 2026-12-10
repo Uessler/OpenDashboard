@@ -75,7 +75,7 @@ export const PROGRESS_RX = {
   delivered: /^(entregues no período|delivered in period)$/i,
   created: /^(criadas no período|created in period)$/i,
   openNow: /^(em aberto agora|open now)$/i,
-  needsAttention: /^(precisam de atenção|need attention|needs attention)$/i,
+  needsAttention: /^(requerem atenção|need attention)$/i,
   stale: /^(paradas|stale)$/i,
   overdue: /^(atrasadas|overdue)$/i,
   unassigned: /^(sem responsável|unassigned)$/i,
