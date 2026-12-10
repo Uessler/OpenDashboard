@@ -8,8 +8,8 @@ WITH
         %1$s
     ),
     selected_tasks AS (
-        SELECT t.id, t.number, t.board_id, t.status_id, t.created_at, t.assignee_id, t.creator_id,
-               t.due_date, t.priority, s.done, s.not_started
+        SELECT t.id, t.number, t.board_id, t.status_id, t.created_at, t.assignee_id, t.due_date, t.priority,
+               s.done, s.not_started
         FROM tasks t
         JOIN statuses s ON s.board_id = t.board_id AND s.id = t.status_id
     ),
@@ -25,7 +25,7 @@ WITH
                CASE t.priority WHEN 'URGENT' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END AS priority_order
         FROM selected_tasks t
         WHERE NOT t.done
-          AND (t.assignee_id = :actor OR (t.assignee_id IS NULL AND t.creator_id = :actor))
+          AND (t.assignee_id = :actor OR t.assignee_id IS NULL)
     ),
     open_counts AS (
         SELECT source, count(*) AS total

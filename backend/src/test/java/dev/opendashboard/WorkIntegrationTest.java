@@ -1742,7 +1742,7 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void listsOnlyOpenUnassignedTasksCreatedByTheRequesterOnTheSelectedTeam() throws Exception {
+    void listsEveryOpenUnassignedTaskOfTheSelectedTeam() throws Exception {
         var owner = login("home-unassigned-owner", "en");
         var member = login("home-unassigned-member", "en");
         String team = createTeam(owner);
@@ -1766,19 +1766,19 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         String endpoint = homePath(team);
         var home = body(member.get(endpoint), 200);
         var unassigned = home.path("unassignedTasks");
-        assertThat(unassigned.path("count").asLong()).isEqualTo(3);
-        assertThat(values(unassigned.path("tasks"), "taskId")).containsExactly(id(inProgress), id(toDo), id(noDue));
-        assertThat(values(unassigned.path("tasks"), "started")).containsExactly("true", "false", "true");
+        assertThat(unassigned.path("count").asLong()).isEqualTo(4);
+        assertThat(values(unassigned.path("tasks"), "taskId"))
+                .containsExactly(id(inProgress), id(toDo), id(noDue), id(byOwner));
+        assertThat(values(unassigned.path("tasks"), "started")).containsExactly("true", "false", "true", "false");
         assertThat(values(unassigned.path("tasks"), "finishStatusId")).containsOnly(finished);
         assertThat(values(home.path("myTasks").path("tasks"), "taskId")).containsExactly(id(assigned));
-        var ownerTasks = body(owner.get(endpoint), 200).path("unassignedTasks");
-        assertThat(ownerTasks.path("count").asLong()).isEqualTo(1);
-        assertThat(values(ownerTasks.path("tasks"), "taskId")).containsExactly(id(byOwner));
+        assertThat(body(owner.get(endpoint), 200).path("unassignedTasks")).isEqualTo(unassigned);
 
         body(member.write("PATCH", taskPath(id(inProgress)), Map.of("assigneeId", member.id, "version", 0)), 200);
         var after = body(member.get(endpoint), 200);
-        assertThat(after.path("unassignedTasks").path("count").asLong()).isEqualTo(2);
-        assertThat(values(after.path("unassignedTasks").path("tasks"), "taskId")).containsExactly(id(toDo), id(noDue));
+        assertThat(after.path("unassignedTasks").path("count").asLong()).isEqualTo(3);
+        assertThat(values(after.path("unassignedTasks").path("tasks"), "taskId"))
+                .containsExactly(id(toDo), id(noDue), id(byOwner));
         assertThat(values(after.path("myTasks").path("tasks"), "taskId")).containsExactly(id(inProgress), id(assigned));
     }
 
