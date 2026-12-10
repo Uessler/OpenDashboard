@@ -107,7 +107,7 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool('get_task', {
     title: 'Get task',
-    description: `Returns a task with its description, subtasks and the latest ${RECENT_COMMENTS} comments.`,
+    description: `Returns a task with its description, time spent (including subtasks), subtasks and the latest ${RECENT_COMMENTS} comments.`,
     inputSchema: { taskId: id('Task') },
     annotations: READ_ONLY,
   }, ({ taskId }) => run(async () => {
@@ -233,6 +233,31 @@ export function registerTools(server: McpServer, api: Api): void {
     }));
     return detail(moved, await statusNamesOf(api, moved.boardId));
   }));
+
+  server.registerTool('log_time', {
+    title: 'Log time',
+    description: 'Records time the user spent on a task. Each call adds a new entry, so do not repeat it to "fix" a value: '
+      + 'entries can only be edited or deleted in OpenDashboard. Returns the entry and the task\'s new total.',
+    inputSchema: {
+      taskId: id('Task'),
+      minutes: z.number().int().min(1).max(1440).describe('Minutes spent, e.g. 90 for 1h30'),
+      workedOn: isoDate.describe('Day the work was done (YYYY-MM-DD), in the user\'s time zone'),
+      note: z.string().trim().max(500).optional().describe('What was done'),
+    },
+    annotations: { ...WRITE, idempotentHint: false },
+  }, ({ taskId, minutes, workedOn, note }) => run(async () => {
+    const path = { params: { path: { taskId } } };
+    const entry = await unwrap(api.POST('/api/tasks/{taskId}/time-entries', {
+      ...path,
+      body: { minutes, workedOn, note },
+    }));
+    // The entry is already saved: a failure reading the total must not look like a failure to log it.
+    const total = await unwrap(api.GET('/api/tasks/{taskId}/time-entries', path)).catch(() => null);
+    return {
+      entry: { id: entry.id, taskId: entry.taskId, minutes: entry.minutes, workedOn: entry.workedOn, note: entry.note },
+      taskTotalMinutes: total?.totalMinutes ?? null,
+    };
+  }));
 }
 
 type Failure = { readonly failure: true; readonly message: string; readonly extra?: Record<string, unknown> };
@@ -314,6 +339,7 @@ function detail(task: Schemas['Task'], statusNames?: Map<string, string>) {
     ...summarize(task, statusNames),
     boardId: task.boardId,
     description: task.description,
+    timeSpentMinutes: task.timeSpentMinutes,
     creator: { id: task.creator.id, name: task.creator.name },
     createdAt: task.createdAt,
   };

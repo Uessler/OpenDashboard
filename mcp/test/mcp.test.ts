@@ -31,7 +31,7 @@ function task(overrides: Record<string, unknown> = {}) {
     assignee: null, dueDate: null, labels: [], creatorId: USER, createdAt: '2026-12-08T10:00:00Z',
     updatedAt: '2026-12-08T10:00:00Z', version: 3, parentId: null, parentNumber: null, subtaskCount: 0,
     subtaskDoneCount: 0, commentCount: 0, attachmentCount: 0, boardId: BOARD, description: 'Old',
-    creator: { id: USER, name: 'Ana', avatarUrl: null }, parent: null, ...overrides,
+    creator: { id: USER, name: 'Ana', avatarUrl: null }, parent: null, timeSpentMinutes: 0, ...overrides,
   };
 }
 
@@ -128,8 +128,8 @@ describe('HTTP endpoint', () => {
     const { tools } = await client.listTools();
     await client.close();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      'create_task', 'get_board', 'get_me', 'get_task', 'list_boards', 'list_teams', 'move_task', 'search_tasks',
-      'update_task',
+      'create_task', 'get_board', 'get_me', 'get_task', 'list_boards', 'list_teams', 'log_time', 'move_task',
+      'search_tasks', 'update_task',
     ]);
     expect(tools.find((tool) => tool.name === 'search_tasks')?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((tool) => tool.name === 'move_task')?.annotations?.readOnlyHint).toBe(false);
@@ -231,6 +231,43 @@ describe('tools', () => {
 
     expect(calls.filter((call) => call.method !== 'GET').map((call) => call.path)).toEqual([`/api/tasks/${TASK}/move`]);
     expect(calls.find((call) => call.method === 'POST')!.body).toEqual({ statusId: DOING });
+  });
+
+  it('logs time as the connected user and returns the new total', async () => {
+    const entry = { id: OTHER, taskId: TASK, user: { id: USER, name: 'Ana', avatarUrl: null }, minutes: 90,
+      workedOn: '2026-12-10', note: 'Review', createdAt: '2026-12-10T10:00:00Z', updatedAt: '2026-12-10T10:00:00Z', version: 0 };
+    routes.push(
+      on('POST', `/api/tasks/${TASK}/time-entries`, () => json(201, entry)),
+      on('GET', `/api/tasks/${TASK}/time-entries`, () =>
+        json(200, { entries: [entry], ownMinutes: 90, subtaskMinutes: 30, totalMinutes: 120 })),
+    );
+    const { isError, value } = await callTool('log_time', { taskId: TASK, minutes: 90, workedOn: '2026-12-10', note: 'Review' });
+    expect(isError).toBe(false);
+    expect(calls[0]?.body).toEqual({ minutes: 90, workedOn: '2026-12-10', note: 'Review' });
+    expect(value).toEqual({
+      entry: { id: OTHER, taskId: TASK, minutes: 90, workedOn: '2026-12-10', note: 'Review' },
+      taskTotalMinutes: 120,
+    });
+  });
+
+  it('still reports the logged time when reading the total fails', async () => {
+    routes.push(
+      on('POST', `/api/tasks/${TASK}/time-entries`, () =>
+        json(201, { id: OTHER, taskId: TASK, minutes: 30, workedOn: '2026-12-10', note: null })),
+      on('GET', `/api/tasks/${TASK}/time-entries`, () => problem(429, 'rate_limited', 'Slow down.')),
+    );
+    const { isError, value } = await callTool('log_time', { taskId: TASK, minutes: 30, workedOn: '2026-12-10' });
+    expect(isError).toBe(false);
+    expect(value.taskTotalMinutes).toBeNull();
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  });
+
+  it('rejects an invalid duration without calling the API', async () => {
+    const client = await connect();
+    const result = await client.callTool({ name: 'log_time', arguments: { taskId: TASK, minutes: 0, workedOn: '2026-12-10' } });
+    await client.close();
+    expect(result.isError).toBe(true);
+    expect(calls).toHaveLength(0);
   });
 
   it('reports a revoked token and rate limiting as tool errors', async () => {
