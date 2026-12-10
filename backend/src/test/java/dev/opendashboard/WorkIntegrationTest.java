@@ -38,6 +38,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -923,6 +928,681 @@ class WorkIntegrationTest extends PostgresIntegrationTest {
         empty(owner.write("DELETE", taskPath(taskId), null));
         assertThat(database.sql("SELECT count(*) FROM task_hooks WHERE task_id = :task")
                 .param("task", UUID.fromString(taskId)).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void recordsAndEditsTimeWithIndependentVersionsAndHistory() throws Exception {
+        var owner = login("time-work-owner", "en");
+        var admin = login("time-work-admin", "en");
+        var author = login("time-work-author", "en");
+        var peer = login("time-work-peer", "en");
+        var outsider = login("time-work-outsider", "en");
+        String team = createTeam(owner);
+        addMember(team, admin, "ADMIN");
+        addMember(team, author, "MEMBER");
+        addMember(team, peer, "MEMBER");
+        String board = boardPath(id(createBoard(owner, team, "Time work")));
+        var task = createTask(owner, board, Map.of("title", "Time"));
+        String path = taskPath(id(task));
+        String entries = path + "/time-entries";
+        var date = LocalDate.now(ZoneOffset.UTC);
+
+        var original = body(author.write("POST", entries, Map.of("minutes", 20, "workedOn", date.toString(),
+                "note", "Initial note", "userId", owner.id)), 201);
+        String entry = "/api/time-entries/" + id(original);
+        assertThat(UUID.fromString(id(original)).version()).isEqualTo(7);
+        assertThat(id(original.path("user"))).isEqualTo(author.id);
+        assertThat(original.path("user").path("name").asString()).isEqualTo("time-work-author");
+        assertThat(original.path("user").path("avatarUrl").isNull()).isTrue();
+        assertThat(original.path("taskId").asString()).isEqualTo(id(task));
+        assertThat(original.path("minutes").asInt()).isEqualTo(20);
+        assertThat(original.path("workedOn").asString()).isEqualTo(date.toString());
+        assertThat(original.path("note").asString()).isEqualTo("Initial note");
+        assertThat(original.path("version").asLong()).isZero();
+        assertThat(original.path("updatedAt")).isEqualTo(original.path("createdAt"));
+
+        var second = logTime(peer, path, 10, date.toString());
+        var earlier = logTime(author, path, 5, date.minusDays(1).toString());
+        var taskTime = body(peer.get(entries), 200);
+        assertThat(ids(taskTime.path("entries"))).containsExactly(id(second), id(original), id(earlier));
+        assertThat(taskTime.path("ownMinutes").asLong()).isEqualTo(35);
+        assertThat(taskTime.path("subtaskMinutes").asLong()).isZero();
+        assertThat(taskTime.path("totalMinutes").asLong()).isEqualTo(35);
+
+        for (Browser other : List.of(owner, admin, peer)) {
+            problem(other.write("PATCH", entry, Map.of("minutes", 30, "version", 0)), 403, "auth.forbidden");
+        }
+        problem(peer.write("DELETE", entry, null), 403, "auth.forbidden");
+        hidden(outsider.get(entries));
+        hidden(outsider.write("POST", entries, "bad JSON"));
+        hidden(outsider.write("PATCH", entry, "bad JSON"));
+        hidden(outsider.write("DELETE", entry, null));
+        hidden(owner.write("PATCH", "/api/time-entries/" + UUID.randomUUID(), "bad JSON"));
+
+        var edited = body(author.write("PATCH", entry, Map.of("minutes", 25, "version", 0)), 200);
+        assertThat(edited.path("note").asString()).isEqualTo("Initial note");
+        assertThat(edited.path("version").asLong()).isEqualTo(1);
+        assertThat(edited.path("updatedAt").asString()).isNotEqualTo(original.path("updatedAt").asString());
+        problem(author.write("PATCH", entry, Map.of("minutes", 30, "version", 0)), 409,
+                "time_entry.version_conflict");
+        var cleared = body(author.write("PATCH", entry, """
+                {"note":null,"version":1}
+                """), 200);
+        assertThat(cleared.path("note").isNull()).isTrue();
+        assertThat(cleared.path("version").asLong()).isEqualTo(2);
+
+        var detail = body(owner.get(path), 200);
+        assertThat(detail.path("timeSpentMinutes").asLong()).isEqualTo(40);
+        assertThat(detail.path("version")).isEqualTo(task.path("version"));
+        assertThat(detail.path("updatedAt")).isEqualTo(task.path("updatedAt"));
+        assertThat(body(owner.get(board + "/tasks"), 200).get(0).has("timeSpentMinutes")).isFalse();
+
+        empty(admin.write("DELETE", entry, null));
+        empty(owner.write("DELETE", "/api/time-entries/" + id(second), null));
+        empty(author.write("DELETE", "/api/time-entries/" + id(earlier), null));
+        hidden(author.write("DELETE", entry, null));
+        var history = body(owner.get(path + "/history"), 200).valueStream()
+                .filter(event -> event.path("field").asString().equals("time_entry"))
+                .filter(event -> id(event.path("oldValue")).equals(id(original))
+                        || id(event.path("newValue")).equals(id(original)))
+                .toList();
+        assertThat(history).hasSize(4);
+        assertThat(history.get(0).path("newValue").isNull()).isTrue();
+        assertThat(id(history.get(0).path("actor"))).isEqualTo(admin.id);
+        assertThat(history.get(1).path("newValue").path("minutes").asInt()).isEqualTo(25);
+        assertThat(history.get(2).path("oldValue").path("minutes").asInt()).isEqualTo(20);
+        assertThat(history.get(2).path("newValue").path("minutes").asInt()).isEqualTo(25);
+        assertThat(history.get(3).path("oldValue").isNull()).isTrue();
+        var snapshot = history.get(3).path("newValue");
+        assertThat(snapshot).hasSize(5);
+        assertThat(snapshot.path("userId").asString()).isEqualTo(author.id);
+        assertThat(snapshot.path("userName").asString()).isEqualTo("time-work-author");
+        assertThat(snapshot.path("workedOn").asString()).isEqualTo(date.toString());
+    }
+
+    @Test
+    void rejectsEmbeddedNullsInJsonWritesAndSearchQueries() throws Exception {
+        var owner = login("null-character-owner", "en");
+        String board = boardPath(id(createBoard(owner, createTeam(owner), "Input validation")));
+        String task = taskPath(id(createTask(owner, board, Map.of("title", "Searchable"))));
+        String entries = task + "/time-entries";
+        String comments = task + "/comments";
+        String invalid = "before" + Character.toString(0) + "after";
+
+        assertNullCharacter(owner.write("POST", entries,
+                Map.of("minutes", 30, "workedOn", "2024-01-01", "note", invalid)), "note");
+        assertNullCharacter(owner.write("POST", comments, Map.of("body", invalid)), "body");
+        assertNullCharacter(owner.write("POST", entries,
+                Map.of("minutes", 30, "workedOn", "2024-01-01", "extra", List.of(Map.of("text", invalid)))),
+                "extra/0/text");
+        assertThat(body(owner.get(entries), 200).path("entries")).isEmpty();
+        assertThat(body(owner.get(comments), 200)).isEmpty();
+
+        assertNullCharacter(owner.get(board + "/tasks?q=before%00after"), "q");
+        assertThat(body(owner.get(board + "/tasks?q=Searchable"), 200)).hasSize(1);
+
+        String literal = "The sequence " + (char) 92 + "u0000 is allowed.";
+        assertThat(body(owner.write("POST", comments, Map.of("body", literal)), 201).path("body").asString())
+                .isEqualTo(literal);
+    }
+
+    private void assertNullCharacter(HttpResponse<String> response, String field) {
+        problem(response, 400, "request.validation_failed");
+        var errors = json.readTree(response.body()).path("errors");
+        assertThat(errors).hasSize(1);
+        assertThat(errors.get(0).path("field").asString()).isEqualTo(field);
+        assertThat(errors.get(0).path("code").asString()).isEqualTo("NullCharacter");
+    }
+
+    @Test
+    void validatesTimeEntryMinutesNotesDatesAndPatches() throws Exception {
+        var owner = login("time-validation-owner", "en");
+        String board = boardPath(id(createBoard(owner, createTeam(owner), "Validation")));
+        String task = taskPath(id(createTask(owner, board, Map.of("title", "Validations"))));
+        String path = task + "/time-entries";
+        for (int minutes : List.of(0, 1441)) {
+            problem(owner.write("POST", path, Map.of("minutes", minutes, "workedOn", "2000-01-01")),
+                    400, "request.validation_failed");
+        }
+        for (Object invalid : List.of(1.5, "30")) {
+            assertThat(owner.write("POST", path, Map.of("minutes", invalid, "workedOn", "2000-01-01"))
+                    .statusCode()).isEqualTo(400);
+        }
+        problem(owner.write("POST", path, Map.of("minutes", 1, "workedOn", "2000-01-01", "note", "a".repeat(501))),
+                400, "request.validation_failed");
+        var tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1);
+        for (String date : List.of("1999-12-31", "2024-02-30", tomorrow.plusDays(1).toString(), "")) {
+            problem(owner.write("POST", path, Map.of("minutes", 1, "workedOn", date)),
+                    400, "time_entry.invalid_date");
+        }
+        problem(owner.write("POST", path, Map.of("minutes", 1)), 400, "time_entry.invalid_date");
+        logTime(owner, task, 1, "2000-01-01");
+        var last = body(owner.write("POST", path,
+                Map.of("minutes", 1440, "workedOn", tomorrow.toString(), "note", "  \t  ")), 201);
+        assertThat(last.path("note").isNull()).isTrue();
+        String entry = "/api/time-entries/" + id(last);
+        problem(owner.write("PATCH", entry, Map.of("workedOn", "1999-12-31", "version", 0)),
+                400, "time_entry.invalid_date");
+        problem(owner.write("PATCH", entry, Map.of("minutes", 1)), 400, "request.validation_failed");
+        problem(owner.write("PATCH", entry, Map.of("minutes", 1, "version", -1)), 400, "request.validation_failed");
+        assertThat(owner.write("PATCH", entry, """
+                {"version":0,"minutes":null}
+                """).statusCode()).isEqualTo(400);
+        assertThat(owner.write("PATCH", entry, """
+                {"version":0,"workedOn":null}
+                """).statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void serializesTimeEntryCreationAtOneThousandEntries() throws Exception {
+        var owner = login("time-limit-owner", "en");
+        String board = boardPath(id(createBoard(owner, createTeam(owner), "Limit")));
+        String task = id(createTask(owner, board, Map.of("title", "Time limit")));
+        String path = taskPath(task) + "/time-entries";
+        database.sql("""
+                INSERT INTO time_entries (id, task_id, user_id, minutes, worked_on, created_at, updated_at)
+                SELECT gen_random_uuid(), :task, :actor, 1, DATE '2024-01-01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                FROM generate_series(1, 999)
+                """).param("task", UUID.fromString(task)).param("actor", UUID.fromString(owner.id)).update();
+
+        var start = new CountDownLatch(1);
+        try (var executor = newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<HttpResponse<String>> request = () -> {
+                start.await();
+                return owner.write("POST", path, Map.of("minutes", 5, "workedOn", "2024-01-01"));
+            };
+            var first = executor.submit(request);
+            var second = executor.submit(request);
+            start.countDown();
+            var responses = List.of(first.get(), second.get());
+            assertThat(responses).extracting(HttpResponse::statusCode).containsExactlyInAnyOrder(201, 409);
+            problem(responses.stream().filter(response -> response.statusCode() == 409).findFirst().orElseThrow(),
+                    409, "time_entry.limit_reached");
+        }
+        var result = body(owner.get(path), 200);
+        assertThat(result.path("entries")).hasSize(1000);
+        assertThat(result.path("totalMinutes").asLong()).isEqualTo(1004);
+    }
+
+    @Test
+    void aggregatesTimeReportsAndEnforcesCurrentTeamAndRoleFilters() throws Exception {
+        var owner = login("time-report-owner", "en");
+        var member = login("time-report-member", "en");
+        var admin = login("time-report-admin", "en");
+        var former = login("time-report-former", "en");
+        var outsider = login("time-report-outsider", "en");
+        String team = createTeam(owner);
+        addMember(team, member, "MEMBER");
+        addMember(team, admin, "ADMIN");
+        addMember(team, former, "MEMBER");
+        String main = id(createBoard(owner, team, "Main"));
+        String secondary = id(createBoard(owner, team, "Secondary"));
+        String foreignTeam = createTeam(outsider);
+        String foreign = id(createBoard(outsider, foreignTeam, "Other team"));
+        addMember(foreignTeam, owner, "MEMBER");
+
+        var parent = createTask(owner, boardPath(main), Map.of("title", "Parent"));
+        String parentPath = taskPath(id(parent));
+        String child = id(createTask(owner, boardPath(main), Map.of("title", "Child", "parentId", id(parent))));
+        String childPath = taskPath(child);
+        String otherTask = taskPath(id(createTask(owner, boardPath(secondary), Map.of("title", "Other board"))));
+        logTime(owner, parentPath, 10, "2024-01-01");
+        logTime(owner, parentPath, 20, "2024-01-02");
+        logTime(owner, childPath, 40, "2024-12-31");
+        logTime(member, parentPath, 20, "2024-01-01");
+        logTime(member, childPath, 25, "2024-01-03");
+        logTime(member, otherTask, 5, "2024-01-03");
+        var formerEntry = logTime(former, childPath, 90, "2024-01-01");
+        logTime(member, parentPath, 1, "2025-01-01");
+        String formerMembership = "/api/teams/" + team + "/members/" + former.id;
+        empty(owner.write("DELETE", formerMembership, null));
+
+        var time = body(owner.get(parentPath + "/time-entries"), 200);
+        assertThat(time.path("entries")).hasSize(4);
+        assertThat(time.path("ownMinutes").asLong()).isEqualTo(51);
+        assertThat(time.path("subtaskMinutes").asLong()).isEqualTo(155);
+        assertThat(time.path("totalMinutes").asLong()).isEqualTo(206);
+        assertThat(body(owner.get(parentPath), 200).path("timeSpentMinutes")).isEqualTo(time.path("totalMinutes"));
+
+        String prefix = "/api/teams/" + team + "/reports/time";
+        String all = prefix + "?from=2024-01-01&to=2024-12-31";
+        String boardOnly = all + "&boardId=" + main;
+        var report = body(owner.get(all), 200);
+        assertThat(report.path("scope").asString()).isEqualTo("TEAM");
+        assertThat(report.path("from").asString()).isEqualTo("2024-01-01");
+        assertThat(report.path("to").asString()).isEqualTo("2024-12-31");
+        assertThat(report.path("teamMinutes").asLong()).isEqualTo(210);
+        assertThat(report.path("selectedMinutes").asLong()).isEqualTo(210);
+        assertThat(report.path("byUser").valueStream().map(row -> id(row.path("user"))).toList())
+                .containsExactly(former.id, owner.id, member.id);
+        assertThat(report.path("byUser").get(0).path("active").asBoolean()).isFalse();
+        assertThat(report.path("byUser").get(1).path("taskCount").asLong()).isEqualTo(2);
+        assertThat(report.path("byTask").valueStream().map(row -> row.path("minutes").asLong()).toList())
+                .containsExactly(90L, 40L, 30L, 25L, 20L, 5L);
+        var childRow = report.path("byTask").get(0);
+        assertThat(childRow.path("taskId").asString()).isEqualTo(child);
+        assertThat(childRow.path("taskTitle").asString()).isEqualTo("Child");
+        assertThat(childRow.path("boardName").asString()).isEqualTo("Main");
+        assertThat(childRow.path("parentNumber").asLong()).isEqualTo(parent.path("number").asLong());
+        assertThat(report.path("byTask").get(2).path("lastWorkedOn").asString()).isEqualTo("2024-01-02");
+        assertThat(report.path("byTask").get(2).path("parentNumber").isNull()).isTrue();
+
+        var scoped = body(member.get(boardOnly), 200);
+        assertThat(scoped.path("scope").asString()).isEqualTo("SELF");
+        assertThat(scoped.path("teamMinutes").asLong()).isEqualTo(205);
+        assertThat(scoped.path("selectedMinutes").asLong()).isEqualTo(45);
+        assertThat(scoped.path("byUser")).hasSize(1)
+                .allSatisfy(row -> assertThat(id(row.path("user"))).isEqualTo(member.id));
+        assertThat(scoped.path("byTask")).hasSize(2).allSatisfy(row -> {
+            assertThat(id(row.path("user"))).isEqualTo(member.id);
+            assertThat(row.path("boardId").asString()).isEqualTo(main);
+        });
+        assertThat(body(member.get(boardOnly + "&userId=" + member.id), 200)).isEqualTo(scoped);
+        problem(member.get(boardOnly + "&userId=" + former.id), 403, "report.forbidden_user");
+        var adminReport = body(admin.get(boardOnly + "&userId=" + former.id), 200);
+        assertThat(adminReport.path("scope").asString()).isEqualTo("TEAM");
+        assertThat(adminReport.path("teamMinutes").asLong()).isEqualTo(205);
+        assertThat(adminReport.path("selectedMinutes").asLong()).isEqualTo(90);
+
+        var emptyFilter = body(owner.get(all + "&userId=" + outsider.id), 200);
+        assertThat(emptyFilter).isEqualTo(body(owner.get(all + "&userId=" + UUID.randomUUID()), 200));
+        assertThat(emptyFilter.path("byUser")).isEmpty();
+        assertThat(emptyFilter.path("byTask")).isEmpty();
+        assertThat(emptyFilter.path("teamMinutes").asLong()).isEqualTo(210);
+        assertThat(emptyFilter.path("selectedMinutes").asLong()).isZero();
+        hidden(owner.get(all + "&boardId=" + foreign));
+        hidden(outsider.get(all));
+        hidden(former.get(all));
+        hidden(former.get(childPath + "/time-entries"));
+        hidden(former.write("POST", childPath + "/time-entries", Map.of("minutes", 1, "workedOn", "2024-01-01")));
+        hidden(former.write("PATCH", "/api/time-entries/" + id(formerEntry), Map.of("minutes", 1, "version", 0)));
+        hidden(former.write("DELETE", "/api/time-entries/" + id(formerEntry), null));
+
+        for (String query : List.of("", "?from=2024-01-01&to=2025-01-01",
+                "?from=2024-02-02&to=2024-02-01", "?from=2024-02-30&to=2024-12-31")) {
+            problem(owner.get(prefix + query), 400, "report.invalid_period");
+        }
+        addMember(team, former, "MEMBER");
+        assertThat(body(owner.get(all), 200).path("byUser").get(0).path("active").asBoolean()).isTrue();
+        body(owner.write("PATCH", "/api/teams/" + team + "/members/" + member.id, Map.of("role", "ADMIN")), 200);
+        assertThat(body(member.get(all), 200)).isEqualTo(body(owner.get(all), 200));
+    }
+
+    @Test
+    void removesTimeWhenDeletingTasksTheirParentsAndBoards() throws Exception {
+        var owner = login("time-cascade-owner", "en");
+        String team = createTeam(owner);
+        String board = boardPath(id(createBoard(owner, team, "Cascade")));
+        String standalone = id(createTask(owner, board, Map.of("title", "Standalone")));
+        String parent = id(createTask(owner, board, Map.of("title", "Parent")));
+        String child = id(createTask(owner, board, Map.of("title", "Child", "parentId", parent)));
+        String last = id(createTask(owner, board, Map.of("title", "Last on board")));
+        for (String task : List.of(standalone, parent, child, last)) {
+            logTime(owner, taskPath(task), 10, "2024-01-01");
+        }
+
+        String reportPath = "/api/teams/" + team + "/reports/time?from=2024-01-01&to=2024-01-01";
+        assertThat(body(owner.get(reportPath), 200).path("teamMinutes").asLong()).isEqualTo(40);
+        empty(owner.write("DELETE", taskPath(standalone), null));
+        assertThat(body(owner.get(reportPath), 200).path("teamMinutes").asLong()).isEqualTo(30);
+        empty(owner.write("DELETE", taskPath(parent), null));
+        assertThat(body(owner.get(reportPath), 200).path("teamMinutes").asLong()).isEqualTo(10);
+        hidden(owner.get(taskPath(child) + "/time-entries"));
+        empty(owner.write("DELETE", board, null));
+        var report = body(owner.get(reportPath), 200);
+        assertThat(report.path("teamMinutes").asLong()).isZero();
+        assertThat(report.path("byTask")).isEmpty();
+        assertThat(database.sql("SELECT count(*) FROM time_entries WHERE task_id IN (:tasks)")
+                .param("tasks", List.of(standalone, parent, child, last).stream().map(UUID::fromString).toList())
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void reconstructsDeliveriesAndCycleFromCurrentStatusRulesAndHistoricalTransitions() throws Exception {
+        var owner = login("progress-timeline-owner", "en");
+        String team = createTeam(owner);
+        var board = createBoard(owner, team, "Timeline");
+        String path = boardPath(id(board));
+        var statuses = board.path("statuses");
+        String todo = id(statuses.get(0));
+        String progress = id(statuses.get(1));
+        String done = id(statuses.get(2));
+        assertThat(statuses).allSatisfy(status -> assertThat(status.path("countsAsDelivery").asBoolean()).isTrue());
+        var canceledStatus = body(owner.write("POST", path + "/statuses",
+                Map.of("name", "Canceled", "category", "DONE", "countsAsDelivery", false)), 201);
+        String canceled = id(canceledStatus);
+        assertThat(canceledStatus.path("countsAsDelivery").asBoolean()).isFalse();
+        var renamed = body(owner.write("PATCH", "/api/statuses/" + canceled,
+                Map.of("name", "Canceled or duplicate", "version", 0)), 200);
+        assertThat(renamed.path("countsAsDelivery").asBoolean()).isFalse();
+        var retiredStatus = body(owner.write("POST", path + "/statuses", Map.of("name", "Retired", "category", "DONE")), 201);
+        assertThat(retiredStatus.path("countsAsDelivery").asBoolean()).isTrue();
+        String retired = id(retiredStatus);
+        empty(owner.write("DELETE", "/api/statuses/" + retired, null));
+
+        String day = "2024-03-04T";
+        String nextDay = "2024-03-05T";
+        historicTask(owner, path, Map.of("title", "Simple", "statusId", done), day + "08:00:00Z",
+                change(todo, progress, day + "10:00:00Z"), change(progress, done, day + "20:00:00Z"));
+        historicTask(owner, path, Map.of("title", "Reopened then completed", "statusId", done, "assigneeId", owner.id),
+                day + "08:00:00Z",
+                change(todo, progress, day + "09:00:00Z"), change(progress, done, day + "13:00:00Z"),
+                change(done, progress, day + "15:00:00Z"), change(progress, done, nextDay + "09:00:00Z"));
+        historicTask(owner, path, Map.of("title", "Canceled", "statusId", canceled), day + "08:00:00Z");
+        historicTask(owner, path, Map.of("title", "Canceled then completed", "statusId", done), day + "12:00:00Z",
+                change(todo, progress, day + "13:00:00Z"), change(progress, canceled, day + "16:00:00Z"),
+                change(canceled, done, nextDay + "20:00:00Z"));
+        historicTask(owner, path, Map.of("title", "Born complete", "statusId", done), day + "08:00:00Z");
+        historicTask(owner, path, Map.of("title", "Skipped progress", "statusId", done), day + "08:00:00Z",
+                change(todo, done, nextDay + "06:00:00Z"));
+        historicTask(owner, path, Map.of("title", "Retired old status", "statusId", done), day + "08:00:00Z",
+                change(retired, done, day + "16:00:00Z"));
+        historicTask(owner, path, Map.of("title", "History predates creation", "statusId", done), nextDay + "12:00:00Z",
+                change(todo, progress, nextDay + "11:00:00Z"), change(progress, done, nextDay + "13:00:00Z"));
+        historicTask(owner, path, Map.of("title", "Still reopened", "statusId", progress), day + "08:00:00Z",
+                change(todo, done, day + "10:00:00Z"), change(done, progress, day + "12:00:00Z"));
+
+        String reportPath = progressPath(team);
+        var report = body(owner.get(reportPath + "?from=2024-03-04&to=2024-03-05"), 200);
+        var deliveries = report.path("deliveries");
+        assertThat(deliveries.path("created").asLong()).isEqualTo(9);
+        assertThat(deliveries.path("delivered").asLong()).isEqualTo(7);
+        assertThat(deliveries.path("reopened").asLong()).isEqualTo(2);
+        assertThat(deliveries.path("openNow").asLong()).isEqualTo(1);
+        var cycle = report.path("cycle");
+        assertThat(cycle.path("measuredCount").asLong()).isEqualTo(5);
+        assertThat(cycle.path("medianHours").asDouble()).isEqualTo(8.0);
+        assertThat(cycle.path("p85Hours").asDouble()).isEqualTo(15.6);
+        assertThat(values(cycle.path("statuses"), "statusId")).containsExactly(todo, progress);
+        assertThat(cycle.path("statuses").get(0).path("medianHours").asDouble()).isEqualTo(1.5);
+        assertThat(cycle.path("statuses").get(1).path("taskCount").asLong()).isEqualTo(5);
+        assertThat(cycle.path("statuses").get(1).path("medianHours").asDouble()).isEqualTo(10.0);
+        assertThat(cycle.path("statuses").get(1).path("boardName").asString()).isEqualTo("Timeline");
+        var firstDay = body(owner.get(reportPath + "?from=2024-03-04&to=2024-03-04"), 200);
+        assertThat(firstDay.path("deliveries").path("delivered").asLong()).isEqualTo(4);
+        assertThat(firstDay.path("deliveries").path("reopened").asLong()).isEqualTo(2);
+        var visits = body(owner.get(reportPath + "?from=2024-03-04&to=2024-03-04&userId=" + owner.id), 200);
+        assertThat(visits.path("cycle").path("statuses").get(1).path("medianHours").asDouble()).isEqualTo(22.0);
+
+        String sameInstant = "2024-03-06T08:00:00Z";
+        historicTask(owner, path, Map.of("title", "First change at creation", "statusId", done), sameInstant,
+                change(todo, progress, sameInstant), change(progress, done, "2024-03-06T08:30:00Z"));
+        var sameInstantReport = body(owner.get(reportPath + "?from=2024-03-06&to=2024-03-06"), 200);
+        assertThat(sameInstantReport.path("cycle").path("medianHours").asDouble()).isEqualTo(0.5);
+
+        var updated = body(owner.write("PATCH", "/api/statuses/" + canceled,
+                Map.of("countsAsDelivery", true, "version", renamed.path("version").asLong())), 200);
+        assertThat(updated.path("countsAsDelivery").asBoolean()).isTrue();
+        assertThat(body(owner.get(reportPath + "?from=2024-03-04&to=2024-03-05"), 200)
+                .path("deliveries").path("delivered").asLong()).isEqualTo(8);
+        problem(owner.write("PATCH", "/api/statuses/" + canceled, Map.of("countsAsDelivery", false, "version", 0)),
+                409, "resource.version_conflict");
+    }
+
+    @Test
+    void bucketsOnlySelectedLocalDaysAcrossNewYearAndDaylightSaving() throws Exception {
+        var owner = login("progress-zone-owner", "en");
+        String team = createTeam(owner);
+        var board = createBoard(owner, team, "Timezone");
+        String path = boardPath(id(board));
+        String done = id(board.path("statuses").get(2));
+        var task = Map.<String, Object>of("title", "Completed when created", "statusId", done);
+        for (String instant : List.of("2023-12-31T04:59:59Z", "2024-01-01T04:59:59Z", "2024-01-01T05:00:00Z",
+                "2024-01-16T04:59:59Z", "2024-01-16T05:00:00Z", "2024-03-10T04:59:59Z", "2024-03-10T05:00:00Z",
+                "2024-03-11T02:00:00Z", "2024-03-11T03:59:59Z", "2024-03-11T04:00:00Z")) {
+            historicTask(owner, path, task, instant);
+        }
+
+        String endpoint = progressPath(team);
+        var newYear = body(owner.get(endpoint + "?from=2023-12-31&to=2024-01-15&tz=America/New_York"), 200);
+        assertThat(newYear.path("from").asString()).isEqualTo("2023-12-31");
+        assertThat(newYear.path("to").asString()).isEqualTo("2024-01-15");
+        var deliveries = newYear.path("deliveries");
+        var weeks = deliveries.path("weeks");
+        assertThat(values(weeks, "weekStart")).containsExactly("2023-12-25", "2024-01-01", "2024-01-08", "2024-01-15");
+        assertThat(values(weeks, "created")).containsExactly("1", "1", "0", "1");
+        assertThat(values(weeks, "delivered")).isEqualTo(values(weeks, "created"));
+        for (String field : List.of("created", "delivered")) {
+            assertThat(weeks.valueStream().mapToLong(week -> week.path(field).asLong()).sum())
+                    .isEqualTo(deliveries.path(field).asLong()).isEqualTo(3);
+        }
+
+        var dst = body(owner.get(endpoint + "?from=2024-03-10&to=2024-03-10&tz=America/New_York"), 200);
+        assertThat(dst.path("deliveries").path("created").asLong()).isEqualTo(3);
+        assertThat(dst.path("deliveries").path("delivered").asLong()).isEqualTo(3);
+        assertThat(values(dst.path("deliveries").path("weeks"), "weekStart")).containsExactly("2024-03-04");
+        assertThat(dst.path("cycle").path("measuredCount").asLong()).isZero();
+        assertThat(dst.path("cycle").path("medianHours").isNull()).isTrue();
+        assertThat(dst.path("cycle").path("p85Hours").isNull()).isTrue();
+        assertThat(body(owner.get(endpoint + "?from=2024-03-10&to=2024-03-10"), 200)
+                .path("deliveries").path("created").asLong()).isEqualTo(2);
+
+        for (String instant : List.of("2024-11-03T04:00:00Z", "2024-11-03T05:00:00Z", "2024-11-04T05:00:00Z")) {
+            historicTask(owner, path, task, instant);
+        }
+        var repeatedMidnight = body(owner.get(endpoint + "?from=2024-11-03&to=2024-11-03&tz=America/Havana"), 200);
+        assertThat(repeatedMidnight.path("deliveries").path("created").asLong()).isEqualTo(2);
+        assertThat(repeatedMidnight.path("deliveries").path("weeks").get(0).path("delivered").asLong()).isEqualTo(2);
+    }
+
+    @Test
+    void ranksCurrentAttentionUsingActivityLocalDueDatesAndFirstColumn() throws Exception {
+        var owner = login("progress-attention-owner", "en");
+        String team = createTeam(owner);
+        var board = createBoard(owner, team, "Attention");
+        String path = boardPath(id(board));
+        String first = id(board.path("statuses").get(0));
+        String progress = id(board.path("statuses").get(1));
+        body(owner.write("PATCH", "/api/statuses/" + first, Map.of("category", "IN_PROGRESS", "version", 0)), 200);
+        var now = Instant.now();
+        var zone = ZoneId.of(now.atOffset(ZoneOffset.UTC).getHour() < 10 ? "Pacific/Pago_Pago" : "Pacific/Kiritimati");
+        LocalDate today = LocalDate.ofInstant(now, zone);
+        assertThat(today).isNotEqualTo(LocalDate.ofInstant(now, ZoneOffset.UTC));
+        String oldest = now.minus(Duration.ofDays(30)).truncatedTo(ChronoUnit.MICROS).toString();
+        String old = now.minus(Duration.ofDays(20)).toString();
+
+        var firstColumn = historicTask(owner, path,
+                Map.of("title", "First column", "dueDate", today.toString()), oldest);
+        historicTask(owner, path, Map.of("title", "Assigned in first column", "assigneeId", owner.id), oldest);
+        var triple = historicTask(owner, path,
+                Map.of("title", "Stale, overdue and unassigned", "statusId", progress, "dueDate", today.minusDays(1).toString()), old);
+        var olderStale = historicTask(owner, path, Map.of("title", "Older stale", "statusId", progress,
+                "assigneeId", owner.id, "dueDate", today.minusDays(2).toString()), oldest);
+        var comment = historicTask(owner, path,
+                Map.of("title", "Comment", "statusId", progress, "assigneeId", owner.id), old);
+        body(owner.write("POST", taskPath(id(comment)) + "/comments", Map.of("body", "Recent activity")), 201);
+        var file = historicTask(owner, path,
+                Map.of("title", "Attachment", "statusId", progress, "assigneeId", owner.id), old);
+        body(owner.upload(taskPath(id(file)), "activity.txt", "text/plain", new byte[] {1, 2, 3}), 201);
+        var time = historicTask(owner, path,
+                Map.of("title", "Time entry", "statusId", progress, "assigneeId", owner.id), old);
+        logTime(owner, taskPath(id(time)), 15, today.minusDays(1).toString());
+
+        var report = body(owner.get(progressPath(team) + "?from=2020-01-01&to=2020-01-01&tz=" + zone), 200);
+        var attention = report.path("attention");
+        assertThat(attention.path("staleDays").asInt()).isEqualTo(7);
+        assertThat(attention.path("taskCount").asLong()).isEqualTo(3);
+        assertThat(report.path("deliveries").path("openNow").asLong()).isEqualTo(7);
+        assertAttention(attention, "stale", id(olderStale), id(triple));
+        assertAttention(attention, "overdue", id(olderStale), id(triple));
+        assertAttention(attention, "unassigned", id(firstColumn), id(triple));
+        var row = attention.path("stale").path("tasks").get(0);
+        assertThat(row.path("boardName").asString()).isEqualTo("Attention");
+        assertThat(id(row.path("assignee"))).isEqualTo(owner.id);
+        assertThat(Instant.parse(row.path("lastActivityAt").asString())).isEqualTo(Instant.parse(oldest));
+        assertThat(attention.path("unassigned").path("tasks").get(0).path("assignee").isNull()).isTrue();
+        assertThat(report.path("workload").get(0).path("inProgress").asLong()).isEqualTo(4);
+        assertThat(report.path("workload").get(0).path("notStarted").asLong()).isEqualTo(1);
+        assertThat(body(owner.get(progressPath(team) + "?from=2020-01-01&to=2020-01-01&staleDays=90"), 200)
+                .path("attention").path("stale").path("count").asLong()).isZero();
+    }
+
+    @Test
+    void keepsAttentionTotalsUncappedAndCountsSubtasksIndependently() throws Exception {
+        var owner = login("progress-limit-owner", "en");
+        String team = createTeam(owner);
+        var board = createBoard(owner, team, "Attention limit");
+        String path = boardPath(id(board));
+        String progress = id(board.path("statuses").get(1));
+        var parent = historicTask(owner, path, Map.of("title", "Parent", "statusId", progress, "dueDate", "2020-01-01"),
+                "2020-01-01T00:00:00Z");
+        var child = historicTask(owner, path,
+                Map.of("title", "Child", "statusId", progress, "dueDate", "2020-01-02", "parentId", id(parent)),
+                "2020-01-02T00:00:00Z");
+        database.sql("""
+                INSERT INTO tasks (id, board_id, number, status_id, title, priority, creator_id, due_date, position,
+                                   created_at, updated_at)
+                SELECT gen_random_uuid(), :board, n, :status, 'Backlog', 'MEDIUM', :owner, DATE '2020-01-03',
+                       'z' || n || 'a', TIMESTAMPTZ '2020-01-03 00:00Z' + n * INTERVAL '1 minute', CURRENT_TIMESTAMP
+                FROM generate_series(101, 199) AS seq(n)
+                """).param("board", UUID.fromString(id(board))).param("status", UUID.fromString(progress))
+                .param("owner", UUID.fromString(owner.id)).update();
+
+        var report = body(owner.get(progressPath(team) + "?from=2020-01-01&to=2020-01-05"), 200);
+        assertThat(report.path("deliveries").path("created").asLong()).isEqualTo(101);
+        var attention = report.path("attention");
+        assertThat(attention.path("taskCount").asLong()).isEqualTo(101);
+        for (String bucket : List.of("stale", "overdue", "unassigned")) {
+            var list = attention.path(bucket);
+            assertThat(list.path("count").asLong()).isEqualTo(101);
+            assertThat(list.path("tasks")).hasSize(100);
+            var childRow = list.path("tasks").get(1);
+            assertThat(childRow.path("taskId").asString()).isEqualTo(id(child));
+            assertThat(childRow.path("parentNumber").asLong()).isEqualTo(parent.path("number").asLong());
+        }
+    }
+
+    @Test
+    void filtersProgressByCurrentAssigneeAndBoardAndRestrictsMemberWorkload() throws Exception {
+        var owner = login("progress-filter-owner", "en");
+        var admin = login("progress-filter-admin", "en");
+        var member = login("progress-filter-member", "en");
+        var former = login("progress-filter-former", "en");
+        var outsider = login("progress-filter-outsider", "en");
+        String team = createTeam(owner);
+        addMember(team, admin, "ADMIN");
+        addMember(team, member, "MEMBER");
+        addMember(team, former, "MEMBER");
+        var main = createBoard(owner, team, "Main");
+        var other = createBoard(owner, team, "Secondary");
+        String board = boardPath(id(main));
+        String inProgress = id(main.path("statuses").get(1));
+        String done = id(main.path("statuses").get(2));
+        String from = "2024-03-04T12:00:00Z";
+        var reassigned = historicTask(owner, board, Map.of("title", "Member open", "assigneeId", owner.id), from);
+        body(owner.write("PATCH", taskPath(id(reassigned)), Map.of("assigneeId", member.id, "version", 0)), 200);
+        historicTask(owner, board, Map.of("title", "Former open", "statusId", inProgress, "assigneeId", former.id), from);
+        historicTask(owner, board, Map.of("title", "Former delivered", "statusId", done, "assigneeId", former.id), from);
+        historicTask(owner, boardPath(id(other)), Map.of("title", "Another board", "assigneeId", member.id), from);
+        String otherTeam = createTeam(outsider);
+        addMember(otherTeam, owner, "MEMBER");
+        String foreign = id(createBoard(outsider, otherTeam, "Foreign"));
+        empty(owner.write("DELETE", "/api/teams/" + team + "/members/" + former.id, null));
+
+        String endpoint = progressPath(team) + "?from=2024-03-04&to=2024-03-04";
+        var report = body(owner.get(endpoint), 200);
+        assertThat(report.path("scope").asString()).isEqualTo("TEAM");
+        assertThat(body(admin.get(endpoint), 200)).isEqualTo(report);
+        var rows = report.path("workload");
+        assertThat(rows.valueStream().map(row -> id(row.path("user"))).toList())
+                .containsExactly(admin.id, former.id, member.id, owner.id);
+        assertThat(rows.get(0).path("inProgress").asLong()).isZero();
+        assertThat(rows.get(1).path("active").asBoolean()).isFalse();
+        assertThat(rows.get(1).path("inProgress").asLong()).isEqualTo(1);
+        assertThat(rows.get(1).path("delivered").asLong()).isEqualTo(1);
+
+        var self = body(member.get(endpoint), 200);
+        assertThat(self.path("scope").asString()).isEqualTo("SELF");
+        assertThat(self.path("attention")).isEqualTo(report.path("attention"));
+        assertThat(self.path("deliveries")).isEqualTo(report.path("deliveries"));
+        assertThat(self.path("cycle")).isEqualTo(report.path("cycle"));
+        assertThat(self.path("workload")).hasSize(1);
+        assertThat(id(self.path("workload").get(0).path("user"))).isEqualTo(member.id);
+        assertThat(self.path("workload").get(0).path("notStarted").asLong()).isEqualTo(2);
+        var filtered = body(member.get(endpoint + "&boardId=" + id(main) + "&userId=" + member.id), 200);
+        assertThat(filtered.path("workload").get(0).path("notStarted").asLong()).isEqualTo(1);
+        assertThat(filtered.path("deliveries").path("created").asLong()).isEqualTo(1);
+        assertThat(filtered.path("deliveries").path("delivered").asLong()).isZero();
+        assertThat(filtered.path("attention").path("stale").path("count").asLong()).isZero();
+        assertThat(values(filtered.path("cycle").path("statuses"), "boardId")).containsExactly(id(main));
+        var formerOnly = body(owner.get(endpoint + "&userId=" + former.id), 200);
+        assertThat(formerOnly.path("workload")).hasSize(1);
+        assertThat(formerOnly.path("deliveries").path("created").asLong()).isEqualTo(2);
+        assertThat(formerOnly.path("attention").path("stale").path("count").asLong()).isEqualTo(1);
+        problem(member.get(endpoint + "&boardId=" + id(main) + "&userId=" + former.id), 403, "report.forbidden_user");
+        hidden(owner.get(endpoint + "&boardId=" + foreign));
+        hidden(outsider.get(endpoint));
+        hidden(former.get(endpoint));
+        problem(new Browser("en").get(endpoint), 401, "auth.unauthenticated");
+
+        addMember(team, former, "MEMBER");
+        assertThat(body(owner.get(endpoint), 200).path("workload").get(1).path("active").asBoolean()).isTrue();
+        body(owner.write("PATCH", "/api/teams/" + team + "/members/" + member.id, Map.of("role", "ADMIN")), 200);
+        assertThat(body(member.get(endpoint), 200).path("workload")).hasSize(4);
+    }
+
+    @Test
+    void validatesProgressPeriodTimezoneAndStaleDaysAndRejectsPersonalTokens() throws Exception {
+        var owner = login("progress-validation-owner", "en");
+        String endpoint = progressPath(createTeam(owner));
+        String leapYear = endpoint + "?from=2024-01-01&to=2024-12-31";
+        var valid = body(owner.get(leapYear + "&staleDays=1"), 200);
+        assertThat(valid.path("deliveries").path("weeks")).hasSize(53);
+        assertThat(valid.path("attention").path("staleDays").asInt()).isEqualTo(1);
+        assertThat(valid.path("workload")).hasSize(1);
+        problem(owner.get(endpoint + "?from=2024-01-01&to=2025-01-01"), 400, "report.invalid_period");
+        problem(owner.get(endpoint), 400, "report.invalid_period");
+        for (String zone : List.of("Mars/Olympus", "UTC%2B02%3A00", "+02:00", "SystemV/EST5", "")) {
+            problem(owner.get(leapYear + "&tz=" + zone), 400, "report.invalid_timezone");
+        }
+        for (int days : List.of(0, 91)) {
+            problem(owner.get(leapYear + "&staleDays=" + days), 400, "report.invalid_stale_days");
+        }
+        String token = body(owner.write("POST", "/api/me/access-tokens", Map.of("name", "Report client")), 201)
+                .path("token").asString();
+        var request = owner.request(leapYear).header("Authorization", "Bearer " + token).GET();
+        problem(owner.send(request), 403, "auth.token_scope");
+    }
+
+    private JsonNode historicTask(Browser owner, String board, Map<String, Object> data, String createdAt,
+                                  StatusChange... changes) throws Exception {
+        var task = createTask(owner, board, data);
+        var taskId = UUID.fromString(id(task));
+        database.sql("UPDATE tasks SET created_at = CAST(:created AS timestamptz) WHERE id = :task")
+                .param("task", taskId).param("created", createdAt).update();
+        database.sql("UPDATE task_history SET at = CAST(:created AS timestamptz) WHERE task_id = :task AND field = 'created'")
+                .param("task", taskId).param("created", createdAt).update();
+        for (var change : changes) {
+            database.sql("""
+                    INSERT INTO task_history (id, task_id, actor_id, field, old_value, new_value, at)
+                    VALUES (gen_random_uuid(), :task, :actor, 'status', CAST(:old AS jsonb), CAST(:new AS jsonb),
+                            CAST(:at AS timestamptz))
+                    """).param("task", taskId).param("actor", UUID.fromString(owner.id)).param("at", change.at())
+                    .param("old", json.writeValueAsString(Map.of("id", change.oldStatus(), "name", "Historical name")))
+                    .param("new", json.writeValueAsString(Map.of("id", change.newStatus(), "name", "Historical name"))).update();
+        }
+        return task;
+    }
+
+    private static String progressPath(String team) {
+        return "/api/teams/" + team + "/reports/progress";
+    }
+
+    private static StatusChange change(String oldStatus, String newStatus, String at) {
+        return new StatusChange(oldStatus, newStatus, at);
+    }
+
+    private record StatusChange(String oldStatus, String newStatus, String at) {
+    }
+
+    private static void assertAttention(JsonNode attention, String bucket, String... taskIds) {
+        var list = attention.path(bucket);
+        assertThat(list.path("count").asLong()).isEqualTo(taskIds.length);
+        assertThat(values(list.path("tasks"), "taskId")).containsExactly(taskIds);
+    }
+
+    private JsonNode logTime(Browser browser, String task, int minutes, String date) throws Exception {
+        return body(browser.write("POST", task + "/time-entries", Map.of("minutes", minutes, "workedOn", date)), 201);
     }
 
     private Browser login(String name, String language) throws Exception {

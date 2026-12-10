@@ -115,7 +115,8 @@ class BoardController {
     StatusResponse createStatus(@CurrentUser @Parameter(hidden = true) UserId actor,
             @PathVariable UUID boardId,
             @Valid @RequestBody StatusCreateRequest request) {
-        return StatusResponse.from(boards.createStatus(actor, boardId, request.name(), request.category()));
+        return StatusResponse.from(boards.createStatus(actor, boardId, request.name(), request.category(),
+                !Boolean.FALSE.equals(request.countsAsDelivery())));
     }
 
     @PatchMapping(value = "/statuses/{statusId}",
@@ -129,7 +130,8 @@ class BoardController {
     StatusResponse updateStatus(@CurrentUser @Parameter(hidden = true) UserId actor,
             @PathVariable UUID statusId,
             @Valid @RequestBody StatusPatchRequest request) {
-        return StatusResponse.from(boards.updateStatus(actor, statusId, request.name, request.category, request.version));
+        return StatusResponse.from(boards.updateStatus(actor, statusId, request.name, request.category,
+                request.countsAsDelivery, request.version));
     }
 
     @PutMapping(value = "/boards/{boardId}/status-order",

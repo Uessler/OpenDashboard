@@ -16,11 +16,13 @@ import dev.opendashboard.task.CommentAdded;
 import dev.opendashboard.task.HookTrigger;
 import dev.opendashboard.task.TaskChanged;
 import dev.opendashboard.task.TaskPriority;
+import dev.opendashboard.task.TimeEntryChanged;
 import dev.opendashboard.task.application.port.in.HookUseCases;
 import dev.opendashboard.task.application.port.in.HookUseCases.CreateHook;
 import dev.opendashboard.task.application.port.in.HookUseCases.UpdateHook;
 import dev.opendashboard.task.application.port.in.TaskDetailsUseCases;
 import dev.opendashboard.task.application.port.in.TaskUseCases;
+import dev.opendashboard.task.application.port.in.TaskTimeUseCases;
 import dev.opendashboard.task.application.port.in.TaskUseCases.CreateTask;
 import dev.opendashboard.task.application.port.in.TaskUseCases.UpdateTask;
 import dev.opendashboard.team.application.port.in.TeamUseCases;
@@ -48,6 +50,7 @@ import javax.sql.DataSource;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -91,6 +94,8 @@ class HookDeliveryIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     private TaskDetailsUseCases details;
     @Autowired
+    private TaskTimeUseCases time;
+    @Autowired
     private LoginForDevelopment login;
     @Autowired
     private UpdateUserLocale locales;
@@ -129,7 +134,7 @@ class HookDeliveryIntegrationTest extends PostgresIntegrationTest {
 
         locales.updateLocale(second, "en").orElseThrow();
         boards.updateBoard(first, fixture.board(), "Renamed board", FieldPatch.absent(), 0);
-        boards.updateStatus(first, fixture.done(), "Renamed status", null, 0);
+        boards.updateStatus(first, fixture.done(), "Renamed status", null, null, 0);
         transactions.executeWithoutResult(status -> publisher.publishEvent(moved));
         awaitPublication(moved.eventId(), "notification.taskChanged", "COMPLETED", 2);
 
@@ -354,6 +359,25 @@ class HookDeliveryIntegrationTest extends PostgresIntegrationTest {
         job.sendDueDeliveries();
         assertThat(state(replayId, owner).status()).isEqualTo("SENT");
         assertThat(sent(2)).allMatch(email -> email.subject().contains("Captured title"));
+    }
+
+    @Test
+    void timeEntriesDoNotQueueOrSendTaskHookEmails() {
+        var fixture = fixture("time-no-hook");
+        var owner = fixture.owner();
+        var task = tasks.createTask(owner, fixture.board(), new CreateTask("Track time", null, null, null, null,
+                null, List.of(), null, List.of(anyChange(owner)))).task();
+        assertThat(hooks.listHooks(owner, task.id())).hasSize(1);
+        var entry = time.add(owner, task.id(), 15, LocalDate.of(2024, 1, 1), null).entry();
+        time.edit(owner, entry.id(), new TaskTimeUseCases.EditEntry(30, FieldPatch.absent(), FieldPatch.absent(), 0));
+        time.delete(owner, entry.id());
+        assertThat(events.stream(TimeEntryChanged.class).filter(event -> event.taskId().equals(task.id())).count())
+                .isEqualTo(3);
+        assertThat(events.stream(TaskChanged.class).filter(event -> event.taskId().equals(task.id()))).isEmpty();
+        assertThat(database.sql("SELECT count(*) FROM notification_deliveries WHERE team_id = :team")
+                .param("team", fixture.team()).query(Long.class).single()).isZero();
+        job.sendDueDeliveries();
+        verify(sender, times(0)).send(argThat(email -> email.recipient().equals("time-no-hook@example.test")));
     }
 
     private Fixture fixture(String user) {

@@ -2,7 +2,7 @@ package dev.opendashboard.task.domain;
 
 import java.util.UUID;
 
-public record TaskDetails(Parent parent, Counts counts) {
+public record TaskDetails(Parent parent, Counts counts, long timeSpentMinutes) {
 
     public record Parent(UUID id, long number, String title) {
     }

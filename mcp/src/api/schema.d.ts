@@ -80,6 +80,7 @@ export interface paths {
          *     | `task.created`, `task.deleted` | `{taskId, parentId?, actorId}` |
          *     | `task.updated`, `task.moved` | `{taskId, parentId?, actorId, version}` |
          *     | `task.comments_changed`, `task.attachments_changed` | `{taskId, actorId}` |
+         *     | `task.time_changed` | `{taskId, parentId, actorId}` (parentId is null for top-level tasks) |
          *     | `board.updated`, `board.deleted` | `{boardId, actorId}` |
          *
          *     All IDs are UUIDs. `parentId` is present for subtasks. `version` is the committed task version.
@@ -521,6 +522,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{taskId}/time-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a task's time entries and totals
+         * @description Entries belong to the requested task and are sorted by work date and creation time, newest first. The total includes direct subtasks.
+         */
+        get: operations["getTaskTime"];
+        put?: never;
+        /**
+         * Log time on a task as the current user
+         * @description Dates from 2000-01-01 through tomorrow in UTC are allowed. Returns time_entry.invalid_date or time_entry.limit_reached when applicable.
+         */
+        post: operations["createTimeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams": {
         parameters: {
             query?: never;
@@ -654,6 +679,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams/{teamId}/reports/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report task progress for a team
+         * @description The inclusive period applies to deliveries and cycle metrics. Attention and openNow reflect the current board. The userId filter selects the current assignee across the report. Members see the team's progress but only their own workload row. Personal access tokens cannot access this report.
+         */
+        get: operations["getProgressReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teams/{teamId}/reports/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report time for a team over an inclusive date range
+         * @description Owners and admins see team breakdowns. Members only see their own breakdowns. Everyone on the team can see the aggregate for the selected boards, independent of userId. Returns report.invalid_period for an invalid period and report.forbidden_user if a member selects another user.
+         */
+        get: operations["getTimeReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/time-entries/{timeEntryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a time entry as its author, the owner or an admin */
+        delete: operations["deleteTimeEntry"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a time entry as its author
+         * @description Omitted fields stay unchanged. Null or blank clears note. A stale version returns time_entry.version_conflict.
+         */
+        patch: operations["updateTimeEntry"];
+        trace?: never;
+    };
     "/logout": {
         parameters: {
             query?: never;
@@ -716,6 +802,24 @@ export interface components {
             /** Format: binary */
             file: string;
         };
+        AttentionTask: {
+            assignee: components["schemas"]["TaskAssignee"];
+            /** Format: uuid */
+            boardId: string;
+            boardName: string;
+            /** Format: date */
+            dueDate: string | null;
+            /** Format: date-time */
+            lastActivityAt: string;
+            /** Format: int64 */
+            parentNumber: number | null;
+            statusName: string;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: int64 */
+            taskNumber: number;
+            taskTitle: string;
+        };
         Board: {
             /** Format: date-time */
             createdAt: string;
@@ -743,7 +847,7 @@ export interface components {
             boardId: string;
         };
         /** @enum {string} */
-        BoardEventType: "ready" | "task.created" | "task.updated" | "task.moved" | "task.deleted" | "task.comments_changed" | "task.attachments_changed" | "board.updated" | "board.deleted";
+        BoardEventType: "ready" | "task.created" | "task.updated" | "task.moved" | "task.deleted" | "task.comments_changed" | "task.attachments_changed" | "task.time_changed" | "board.updated" | "board.deleted";
         BoardPatchRequest: {
             description?: string | null;
             name?: string;
@@ -838,16 +942,27 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            field: "created" | "title" | "description" | "priority" | "dueDate" | "status" | "assignee" | "labels" | "attachment";
+            field: "created" | "title" | "description" | "priority" | "dueDate" | "status" | "assignee" | "labels" | "attachment" | "time_entry";
             /** Format: uuid */
             id: string;
-            newValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["Label"][];
-            oldValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["Label"][];
+            newValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["HistoryTimeEntry"] | components["schemas"]["Label"][];
+            oldValue: (string | null) | components["schemas"]["HistoryReference"] | components["schemas"]["HistoryAttachment"] | components["schemas"]["HistoryTimeEntry"] | components["schemas"]["Label"][];
         };
         HistoryReference: {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        HistoryTimeEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            minutes: number;
+            /** Format: uuid */
+            userId: string;
+            userName: string;
+            /** Format: date */
+            workedOn: string;
         };
         Hook: {
             active: boolean;
@@ -965,9 +1080,87 @@ export interface components {
             /** Format: uuid */
             statusId: string;
         };
+        ProgressAttention: {
+            overdue: components["schemas"]["ProgressAttentionList"];
+            stale: components["schemas"]["ProgressAttentionList"];
+            /** Format: int32 */
+            staleDays: number;
+            /** Format: int64 */
+            taskCount: number;
+            unassigned: components["schemas"]["ProgressAttentionList"];
+        };
+        ProgressAttentionList: {
+            /** Format: int64 */
+            count: number;
+            tasks: components["schemas"]["AttentionTask"][];
+        };
+        ProgressCycle: {
+            /** Format: int64 */
+            measuredCount: number;
+            medianHours: number | null;
+            p85Hours: number | null;
+            statuses: components["schemas"]["ProgressCycleStatus"][];
+        };
+        ProgressCycleStatus: {
+            /** Format: uuid */
+            boardId: string;
+            boardName: string;
+            medianHours: number;
+            /** Format: uuid */
+            statusId: string;
+            statusName: string;
+            /** Format: int64 */
+            taskCount: number;
+        };
+        ProgressDeliveries: {
+            /** Format: int64 */
+            created: number;
+            /** Format: int64 */
+            delivered: number;
+            /** Format: int64 */
+            openNow: number;
+            /** Format: int64 */
+            reopened: number;
+            weeks: components["schemas"]["ProgressWeek"][];
+        };
+        ProgressReport: {
+            attention: components["schemas"]["ProgressAttention"];
+            cycle: components["schemas"]["ProgressCycle"];
+            deliveries: components["schemas"]["ProgressDeliveries"];
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            scope: "TEAM" | "SELF";
+            /** Format: date */
+            to: string;
+            workload: components["schemas"]["ProgressWorkload"][];
+        };
+        ProgressWeek: {
+            /** Format: int64 */
+            created: number;
+            /** Format: int64 */
+            delivered: number;
+            /** Format: date */
+            weekStart: string;
+        };
+        ProgressWorkload: {
+            active: boolean;
+            /** Format: int64 */
+            delivered: number;
+            /** Format: int64 */
+            inProgress: number;
+            /** Format: int64 */
+            notStarted: number;
+            /** Format: int64 */
+            overdue: number;
+            /** Format: int64 */
+            stale: number;
+            user: components["schemas"]["TaskUser"];
+        };
         Status: {
             /** @enum {string} */
             category: "TODO" | "IN_PROGRESS" | "DONE";
+            countsAsDelivery: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -978,6 +1171,8 @@ export interface components {
         StatusCreateRequest: {
             /** @enum {string} */
             category: "TODO" | "IN_PROGRESS" | "DONE";
+            /** @default true */
+            countsAsDelivery: boolean;
             name: string;
         };
         StatusOrderRequest: {
@@ -986,6 +1181,7 @@ export interface components {
         StatusPatchRequest: {
             /** @enum {string} */
             category?: "TODO" | "IN_PROGRESS" | "DONE";
+            countsAsDelivery?: boolean;
             name?: string;
             /** Format: int64 */
             version: number;
@@ -1025,6 +1221,8 @@ export interface components {
             subtaskCount: number;
             /** Format: int64 */
             subtaskDoneCount: number;
+            /** Format: int64 */
+            timeSpentMinutes: number;
             title: string;
             /** Format: date-time */
             updatedAt: string;
@@ -1128,6 +1326,23 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        TaskTime: {
+            entries: components["schemas"]["TimeEntry"][];
+            /** Format: int64 */
+            ownMinutes: number;
+            /** Format: int64 */
+            subtaskMinutes: number;
+            /** Format: int64 */
+            totalMinutes: number;
+        };
+        TaskTimeEventData: {
+            /** Format: uuid */
+            actorId: string;
+            /** Format: uuid */
+            parentId: string | null;
+            /** Format: uuid */
+            taskId: string;
+        };
         TaskUser: {
             avatarUrl: string | null;
             /** Format: uuid */
@@ -1147,6 +1362,79 @@ export interface components {
         };
         TeamNameRequest: {
             name: string;
+        };
+        TimeEntry: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            minutes: number;
+            note: string | null;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: date-time */
+            updatedAt: string;
+            user: components["schemas"]["TaskUser"];
+            /** Format: int64 */
+            version: number;
+            /** Format: date */
+            workedOn: string;
+        };
+        TimeEntryCreateRequest: {
+            /** Format: int32 */
+            minutes: number;
+            note?: string | null;
+            /** Format: date */
+            workedOn: string;
+        };
+        TimeEntryPatchRequest: {
+            /** Format: int32 */
+            minutes?: number;
+            note?: string | null;
+            /** Format: int64 */
+            version: number;
+            /** Format: date */
+            workedOn?: string;
+        };
+        TimeReport: {
+            byTask: components["schemas"]["TimeReportTask"][];
+            byUser: components["schemas"]["TimeReportUser"][];
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            scope: "TEAM" | "SELF";
+            /** Format: int64 */
+            selectedMinutes: number;
+            /** Format: int64 */
+            teamMinutes: number;
+            /** Format: date */
+            to: string;
+        };
+        TimeReportTask: {
+            /** Format: uuid */
+            boardId: string;
+            boardName: string;
+            /** Format: date */
+            lastWorkedOn: string;
+            /** Format: int64 */
+            minutes: number;
+            /** Format: int64 */
+            parentNumber: number | null;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: int64 */
+            taskNumber: number;
+            taskTitle: string;
+            user: components["schemas"]["TaskUser"];
+        };
+        TimeReportUser: {
+            active: boolean;
+            /** Format: int64 */
+            minutes: number;
+            /** Format: int64 */
+            taskCount: number;
+            user: components["schemas"]["TaskUser"];
         };
         UpdateLocaleRequest: {
             /** @enum {string} */
@@ -1419,7 +1707,7 @@ export interface operations {
                      *
                      *     : ping
                      */
-                    "text/event-stream": components["schemas"]["BoardEventType"] | components["schemas"]["TaskEventData"] | components["schemas"]["TaskActivityEventData"] | components["schemas"]["BoardEventData"];
+                    "text/event-stream": components["schemas"]["BoardEventType"] | components["schemas"]["TaskEventData"] | components["schemas"]["TaskActivityEventData"] | components["schemas"]["TaskTimeEventData"] | components["schemas"]["BoardEventData"];
                 };
             };
             /** @description Authentication required */
@@ -2368,6 +2656,63 @@ export interface operations {
             429: components["responses"]["AccessTokenRateLimited"];
         };
     };
+    getTaskTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Task time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTime"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["AccessTokenRateLimited"];
+        };
+    };
+    createTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeEntryCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Time entry created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["AccessTokenRateLimited"];
+        };
+    };
     listTeams: {
         parameters: {
             query?: never;
@@ -2688,6 +3033,125 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getProgressReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description IANA timezone */
+                tz?: string;
+                boardId?: string;
+                userId?: string;
+                staleDays?: number;
+            };
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aggregated progress report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTimeReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                userId?: string;
+                boardId?: string;
+            };
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aggregated time report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timeEntryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Time entry deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timeEntryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeEntryPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Time entry updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     logout: {

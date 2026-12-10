@@ -13,6 +13,8 @@ public interface TaskRepository {
 
     Optional<UUID> findBoardId(UUID taskId);
 
+    Optional<UUID> findParentId(UUID taskId);
+
     Optional<UUID> findCreatorId(UUID taskId);
 
     Optional<TaskIdentity> findIdentity(UUID taskId);

@@ -64,7 +64,7 @@ final class TaskDetailsDtos {
     @Schema(name = "HistoryEntry", requiredProperties = {"id", "actor", "at", "field", "oldValue", "newValue"})
     record HistoryEntryResponse(UUID id, TaskUserResponse actor, Instant at,
                                 @Schema(allowableValues = {"created", "title", "description", "priority", "dueDate",
-                                        "status", "assignee", "labels", "attachment"}) String field,
+                                        "status", "assignee", "labels", "attachment", "time_entry"}) String field,
                                 Object oldValue, Object newValue) {
 
         static HistoryEntryResponse from(HistoryEntry entry) {

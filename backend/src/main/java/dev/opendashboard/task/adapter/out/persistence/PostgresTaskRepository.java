@@ -64,6 +64,12 @@ class PostgresTaskRepository implements TaskRepository {
     }
 
     @Override
+    public Optional<UUID> findParentId(UUID taskId) {
+        return database.sql("SELECT parent_id FROM tasks WHERE id = :id AND parent_id IS NOT NULL")
+                .param("id", taskId).query(UUID.class).optional();
+    }
+
+    @Override
     public Optional<UUID> findCreatorId(UUID taskId) {
         return database.sql("SELECT creator_id FROM tasks WHERE id = :id")
                 .param("id", taskId).query(UUID.class).optional();
@@ -101,9 +107,10 @@ class PostgresTaskRepository implements TaskRepository {
 
     @Override
     public TaskDetails getDetails(UUID taskId) {
-        return database.sql("SELECT task.parent_id, " + DETAIL_FIELDS + " FROM tasks task " + DETAIL_JOINS
-                        + " WHERE task.id = :task")
-                .param("task", taskId).query((row, index) -> details(row)).single();
+        return database.sql("SELECT task.parent_id, spent.own_minutes + spent.subtask_minutes AS time_spent_minutes, "
+                        + DETAIL_FIELDS + " FROM tasks task " + DETAIL_JOINS
+                        + " CROSS JOIN (" + PostgresTimeEntryRepository.TASK_TOTALS + ") spent WHERE task.id = :task")
+                .param("task", taskId).query((row, index) -> details(row, row.getLong("time_spent_minutes"))).single();
     }
 
     @Override
@@ -240,15 +247,15 @@ class PostgresTaskRepository implements TaskRepository {
                 row.getObject("due_date", LocalDate.class), row.getString("position"),
                 row.getObject("created_at", OffsetDateTime.class).toInstant(),
                 row.getObject("updated_at", OffsetDateTime.class).toInstant(), row.getLong("version"), readLabelIds(row));
-        return new TaskRow(task, details(row));
+        return new TaskRow(task, details(row, 0));
     }
 
-    private static TaskDetails details(ResultSet row) throws SQLException {
+    private static TaskDetails details(ResultSet row, long timeSpentMinutes) throws SQLException {
         var parentId = row.getObject("parent_id", UUID.class);
         var parent = parentId == null ? null : new Parent(parentId, row.getLong("parent_number"),
                 row.getString("parent_title"));
         return new TaskDetails(parent, new Counts(row.getLong("subtask_count"), row.getLong("subtask_done_count"),
-                row.getLong("comment_count"), row.getLong("attachment_count")));
+                row.getLong("comment_count"), row.getLong("attachment_count")), timeSpentMinutes);
     }
 
     private static List<UUID> readLabelIds(ResultSet row) throws SQLException {

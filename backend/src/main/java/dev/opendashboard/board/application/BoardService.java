@@ -73,7 +73,7 @@ class BoardService implements BoardUseCases, BoardAccess {
         for (int i = 0; i < DEFAULT_CATEGORIES.size(); i++) {
             var category = DEFAULT_CATEGORIES.get(i);
             String statusName = messages.getMessage("board.default-status." + category.name(), null, locale);
-            var status = new BoardStatus(UuidV7.generate(), board.id(), statusName, category, positions.get(i), 0);
+            var status = new BoardStatus(UuidV7.generate(), board.id(), statusName, category, true, positions.get(i), 0);
             boards.addStatus(status);
             statuses.add(status);
         }
@@ -129,7 +129,8 @@ class BoardService implements BoardUseCases, BoardAccess {
 
     @Override
     @Transactional
-    public BoardStatus createStatus(UserId actor, UUID boardId, String name, StatusCategory category) {
+    public BoardStatus createStatus(UserId actor, UUID boardId, String name, StatusCategory category,
+                                    boolean countsAsDelivery) {
         var scope = lockBoard(actor, boardId);
         var existing = boards.listStatuses(boardId);
         String position = FractionalIndex.between(existing.isEmpty() ? null : existing.getLast().position(), null);
@@ -138,7 +139,7 @@ class BoardService implements BoardUseCases, BoardAccess {
             boards.updateStatusPositions(withPositions(existing, positions));
             position = positions.getLast();
         }
-        var status = new BoardStatus(UuidV7.generate(), boardId, name.strip(), category, position, 0);
+        var status = new BoardStatus(UuidV7.generate(), boardId, name.strip(), category, countsAsDelivery, position, 0);
         boards.addStatus(status);
         boardUpdated(actor, boardId, scope.teamId());
         return status;
@@ -146,13 +147,16 @@ class BoardService implements BoardUseCases, BoardAccess {
 
     @Override
     @Transactional
-    public BoardStatus updateStatus(UserId actor, UUID statusId, String name, StatusCategory category, long version) {
+    public BoardStatus updateStatus(UserId actor, UUID statusId, String name, StatusCategory category,
+                                    Boolean countsAsDelivery, long version) {
         var boardId = boards.findBoardIdByStatus(statusId).orElseThrow(BoardService::notFound);
         var scope = lockBoard(actor, boardId);
         var existing = boards.findStatus(statusId).orElseThrow(BoardService::notFound);
         checkVersion(version, existing.version());
         var updated = new BoardStatus(statusId, boardId, name == null ? existing.name() : name.strip(),
-                category == null ? existing.category() : category, existing.position(), existing.version());
+                category == null ? existing.category() : category,
+                countsAsDelivery == null ? existing.countsAsDelivery() : countsAsDelivery,
+                existing.position(), existing.version());
         if (updated.equals(existing)) {
             return existing;
         }
@@ -259,6 +263,11 @@ class BoardService implements BoardUseCases, BoardAccess {
         var board = boards.lockBoard(boardId).orElseThrow(BoardService::notFound);
         // Membership may have changed while this request waited for the board row.
         return new Scope(teamId, teams.requireMember(teamId, actor), board.name());
+    }
+
+    @Override
+    public Map<UUID, String> boardNames(UUID teamId) {
+        return boards.listNames(teamId);
     }
 
     @Override

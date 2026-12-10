@@ -23,6 +23,7 @@ class TaskHistoryOpenApi {
             var models = ModelConverters.getInstance();
             models.readAll(TaskDetailsDtos.HistoryReference.class).forEach(components::addSchemas);
             models.readAll(TaskDetailsDtos.HistoryAttachment.class).forEach(components::addSchemas);
+            models.readAll(TimeEntryDtos.HistoryTimeEntry.class).forEach(components::addSchemas);
             entry.addProperty("oldValue", historyValue());
             entry.addProperty("newValue", historyValue());
         };
@@ -33,6 +34,7 @@ class TaskHistoryOpenApi {
                 .addOneOfItem(new StringSchema().nullable(true))
                 .addOneOfItem(reference("HistoryReference"))
                 .addOneOfItem(reference("HistoryAttachment"))
+                .addOneOfItem(reference("HistoryTimeEntry"))
                 .addOneOfItem(new ArraySchema().items(reference("Label")));
     }
 

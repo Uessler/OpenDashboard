@@ -300,7 +300,7 @@ class TaskService implements TaskUseCases {
             var task = row.task();
             return new TaskView(task, person(profiles, task.assigneeId()),
                     task.labelIds().stream().map(labels::get).toList(), person(profiles, task.creatorId()),
-                    row.details().parent(), row.details().counts());
+                    row.details().parent(), row.details().counts(), row.details().timeSpentMinutes());
         }).toList();
     }
 

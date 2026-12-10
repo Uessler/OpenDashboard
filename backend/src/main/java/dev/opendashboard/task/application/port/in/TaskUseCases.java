@@ -44,6 +44,7 @@ public interface TaskUseCases {
     record Person(UUID id, String name, String avatarUrl) {
     }
 
-    record TaskView(Task task, Person assignee, List<Label> labels, Person creator, Parent parent, Counts counts) {
+    record TaskView(Task task, Person assignee, List<Label> labels, Person creator, Parent parent, Counts counts,
+                    long timeSpentMinutes) {
     }
 }

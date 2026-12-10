@@ -7,6 +7,7 @@ import dev.opendashboard.identity.UserId;
 import dev.opendashboard.shared.FieldPatch;
 import dev.opendashboard.task.application.port.in.TaskDetailsUseCases;
 import dev.opendashboard.task.application.port.in.TaskUseCases;
+import dev.opendashboard.task.application.port.in.TaskTimeUseCases;
 import dev.opendashboard.task.application.port.in.TaskUseCases.CreateTask;
 import dev.opendashboard.task.application.port.in.TaskUseCases.UpdateTask;
 import dev.opendashboard.team.application.port.in.TeamUseCases;
@@ -37,6 +38,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +75,8 @@ class RealtimeIntegrationTest extends PostgresIntegrationTest {
     private TaskUseCases tasks;
     @Autowired
     private TaskDetailsUseCases details;
+    @Autowired
+    private TaskTimeUseCases time;
     @Autowired
     private TransactionTemplate transactions;
     @Autowired
@@ -152,9 +156,9 @@ class RealtimeIntegrationTest extends PostgresIntegrationTest {
         try (var stream = open(fixture.owner(), fixture.board())) {
             boards.updateBoard(actor, fixture.board(), "Renamed board", FieldPatch.of("Description"), 0);
             assertBoard(stream.notice("board.updated"), fixture);
-            var status = boards.createStatus(actor, fixture.board(), "New status", StatusCategory.TODO);
+            var status = boards.createStatus(actor, fixture.board(), "New status", StatusCategory.TODO, true);
             assertBoard(stream.notice("board.updated"), fixture);
-            boards.updateStatus(actor, status.id(), "Renamed status", null, status.version());
+            boards.updateStatus(actor, status.id(), null, null, false, status.version());
             assertBoard(stream.notice("board.updated"), fixture);
             var statuses = boards.getBoard(actor, fixture.board()).statuses().stream().map(BoardStatus::id).toList();
             boards.reorderStatuses(actor, fixture.board(), statuses.reversed());
@@ -181,6 +185,44 @@ class RealtimeIntegrationTest extends PostgresIntegrationTest {
             assertTask(stream.notice("task.attachments_changed"), task, actor);
             details.deleteAttachment(actor, file.id());
             assertTask(stream.notice("task.attachments_changed"), task, actor);
+        }
+    }
+
+    @Test
+    void sendsOnlyTheTimeEventAfterCommitWithTheParentId() throws Exception {
+        var fixture = fixture("time");
+        var actor = fixture.owner().id;
+        var viewer = member(fixture, "sse-time-viewer");
+        UUID parent = create(fixture, "Parent", null);
+        UUID child = create(fixture, "Child", parent);
+        LocalDate day = LocalDate.of(2024, 1, 1);
+
+        try (var stream = open(viewer, fixture.board())) {
+            var entry = transactions.execute(status -> {
+                var logged = time.add(actor, child, 12, day, null);
+                stream.expectQuiet(Duration.ofMillis(200));
+                return logged.entry();
+            });
+            var logged = stream.notice("task.time_changed");
+            assertTask(logged, child, actor);
+            assertThat(logged.path("parentId").asString()).isEqualTo(parent.toString());
+            assertThat(logged.has("version")).isFalse();
+
+            time.edit(actor, entry.id(), new TaskTimeUseCases.EditEntry(15, FieldPatch.absent(),
+                    FieldPatch.absent(), 0));
+            assertTask(stream.notice("task.time_changed"), child, actor);
+            time.delete(actor, entry.id());
+            assertTask(stream.notice("task.time_changed"), child, actor);
+
+            transactions.executeWithoutResult(status -> {
+                time.add(actor, child, 60, day, null);
+                status.setRollbackOnly();
+            });
+            stream.expectQuiet(Duration.ofMillis(200));
+            time.add(actor, parent, 12, day, null);
+            var top = stream.notice("task.time_changed");
+            assertTask(top, parent, actor);
+            assertThat(top.path("parentId").isNull()).isTrue();
         }
     }
 

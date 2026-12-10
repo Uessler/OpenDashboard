@@ -190,6 +190,22 @@ class DevAuthenticationTest extends PostgresIntegrationTest {
         assertThat(document.at("/components/securitySchemes/csrf/in").asText()).isEqualTo("header");
         assertThat(document.at("/components/securitySchemes/csrf/name").asText()).isEqualTo("X-XSRF-TOKEN");
         assertThat(document.at("/components/securitySchemes/bearerAuth/scheme").asString()).isEqualTo("bearer");
+        var timeEntries = document.at("/paths/~1api~1tasks~1{taskId}~1time-entries");
+        assertThat(timeEntries.at("/get/security/1/bearerAuth").isArray()).isTrue();
+        assertThat(timeEntries.at("/post/security/0/csrf").isArray()).isTrue();
+        assertThat(timeEntries.at("/post/security/1/bearerAuth").isArray()).isTrue();
+        var timeEntry = document.at("/paths/~1api~1time-entries~1{timeEntryId}");
+        assertThat(timeEntry.at("/patch/security")).hasSize(1);
+        assertThat(timeEntry.at("/delete/security")).hasSize(1);
+        assertThat(document.at("/paths/~1api~1teams~1{teamId}~1reports~1time/get/security")).hasSize(1);
+        assertThat(document.at("/components/schemas/Task/properties/timeSpentMinutes/format").asString())
+                .isEqualTo("int64");
+        assertThat(document.at("/components/schemas/TaskSummary/properties/timeSpentMinutes").isMissingNode()).isTrue();
+        assertThat(document.at("/components/schemas/TimeEntryPatchRequest/properties/note/nullable").asBoolean()).isTrue();
+        assertThat(document.at("/components/schemas/BoardEventType/enum").valueStream()
+                .map(JsonNode::asString).toList()).contains("task.time_changed");
+        assertThat(document.at("/paths/~1api~1boards~1{boardId}~1events/get/description").asString())
+                .contains("task.time_changed");
         assertThat(document.at("/paths/~1api~1me/get/security/1/bearerAuth").isArray()).isTrue();
         var taskCreationSecurity = document.at("/paths/~1api~1boards~1{boardId}~1tasks/post/security");
         assertThat(taskCreationSecurity.get(0).path("session").isArray()).isTrue();

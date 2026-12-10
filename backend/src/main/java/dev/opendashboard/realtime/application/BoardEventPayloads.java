@@ -19,6 +19,10 @@ public final class BoardEventPayloads {
     public record TaskActivityEventData(UUID taskId, UUID actorId) {
     }
 
+    @Schema(requiredProperties = {"taskId", "parentId", "actorId"})
+    public record TaskTimeEventData(UUID taskId, @Schema(nullable = true) UUID parentId, UUID actorId) {
+    }
+
     @Schema(requiredProperties = {"boardId", "actorId"})
     public record BoardEventData(UUID boardId, UUID actorId) {
     }

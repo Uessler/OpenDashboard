@@ -5,6 +5,7 @@ import dev.opendashboard.identity.UserId;
 import dev.opendashboard.realtime.application.BoardEventPayloads.BoardEventData;
 import dev.opendashboard.realtime.application.BoardEventPayloads.TaskActivityEventData;
 import dev.opendashboard.realtime.application.BoardEventPayloads.TaskEventData;
+import dev.opendashboard.realtime.application.BoardEventPayloads.TaskTimeEventData;
 import dev.opendashboard.realtime.application.BoardEventType;
 import dev.opendashboard.realtime.application.port.in.SubscribeBoardEvents;
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,6 +57,7 @@ class BoardEventsController {
                     | `task.created`, `task.deleted` | `{taskId, parentId?, actorId}` |
                     | `task.updated`, `task.moved` | `{taskId, parentId?, actorId, version}` |
                     | `task.comments_changed`, `task.attachments_changed` | `{taskId, actorId}` |
+                    | `task.time_changed` | `{taskId, parentId, actorId}` (parentId is null for top-level tasks) |
                     | `board.updated`, `board.deleted` | `{boardId, actorId}` |
 
                     All IDs are UUIDs. `parentId` is present for subtasks. `version` is the committed task version.
@@ -69,7 +71,8 @@ class BoardEventsController {
             @Header(name = "X-Accel-Buffering", schema = @Schema(type = "string", allowableValues = "no"))
     }, content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
             schema = @Schema(description = "SSE frames. The referenced types describe the event names and JSON data.",
-                    anyOf = {BoardEventType.class, TaskEventData.class, TaskActivityEventData.class, BoardEventData.class}),
+                    anyOf = {BoardEventType.class, TaskEventData.class, TaskActivityEventData.class,
+                            TaskTimeEventData.class, BoardEventData.class}),
             examples = @io.swagger.v3.oas.annotations.media.ExampleObject(value = "event: ready\ndata: {}\n\n: ping\n\n")))
     @ApiResponse(responseCode = "401", description = "Authentication required",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

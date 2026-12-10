@@ -5,6 +5,7 @@ import dev.opendashboard.board.BoardUpdated;
 import dev.opendashboard.realtime.application.BoardEventPayloads.BoardEventData;
 import dev.opendashboard.realtime.application.BoardEventPayloads.TaskActivityEventData;
 import dev.opendashboard.realtime.application.BoardEventPayloads.TaskEventData;
+import dev.opendashboard.realtime.application.BoardEventPayloads.TaskTimeEventData;
 import dev.opendashboard.realtime.application.port.out.RealtimePublisher;
 import dev.opendashboard.task.AttachmentAdded;
 import dev.opendashboard.task.AttachmentRemoved;
@@ -15,6 +16,7 @@ import dev.opendashboard.task.TaskChanged;
 import dev.opendashboard.task.TaskCreated;
 import dev.opendashboard.task.TaskDeleted;
 import dev.opendashboard.task.TaskMoved;
+import dev.opendashboard.task.TimeEntryChanged;
 import dev.opendashboard.team.MemberRemoved;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +40,7 @@ class BoardEventsListener {
 
     @EventListener({TaskCreated.class, TaskChanged.class, TaskMoved.class, TaskDeleted.class,
             CommentAdded.class, CommentEdited.class, CommentDeleted.class, AttachmentAdded.class,
-            AttachmentRemoved.class, BoardUpdated.class, BoardDeleted.class, MemberRemoved.class})
+            AttachmentRemoved.class, TimeEntryChanged.class, BoardUpdated.class, BoardDeleted.class, MemberRemoved.class})
     public void onEvent(Object event) {
         // A synchronous Spring listener registers an after-commit callback without an outbox publication.
         if (!TransactionSynchronizationManager.isActualTransactionActive()
@@ -69,6 +71,8 @@ class BoardEventsListener {
             case CommentDeleted comment -> comments(comment.boardId(), comment.taskId(), comment.actorId());
             case AttachmentAdded attachment -> attachments(attachment.boardId(), attachment.taskId(), attachment.actorId());
             case AttachmentRemoved attachment -> attachments(attachment.boardId(), attachment.taskId(), attachment.actorId());
+            case TimeEntryChanged change -> publisher.publish(change.boardId(), BoardEventType.TASK_TIME_CHANGED,
+                    new TaskTimeEventData(change.taskId(), change.parentId(), change.actorId()));
             case BoardUpdated board -> publisher.publish(board.boardId(), BoardEventType.BOARD_UPDATED,
                     new BoardEventData(board.boardId(), board.actorId()));
             case BoardDeleted board -> publisher.closeBoard(board.boardId(),

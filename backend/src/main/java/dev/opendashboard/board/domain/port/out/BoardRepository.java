@@ -6,6 +6,7 @@ import dev.opendashboard.board.domain.BoardStatus;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,6 +25,8 @@ public interface BoardRepository {
     void deleteBoard(UUID id);
 
     List<Summary> listBoards(UUID teamId);
+
+    Map<UUID, String> listNames(UUID teamId);
 
     long nextTaskNumber(UUID boardId);
 

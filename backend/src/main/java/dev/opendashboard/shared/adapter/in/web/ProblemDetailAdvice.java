@@ -46,10 +46,14 @@ class ProblemDetailAdvice extends ResponseEntityExceptionHandler {
                 .map(error -> new ApiProblem.FieldError(error.getField(), error.getCode(), error.getDefaultMessage()))
                 .toList();
 
-        ProblemDetail problem = ApiException.problem(HttpStatus.BAD_REQUEST, "request.validation_failed",
+        return handleExceptionInternal(exception, validationProblem(errors), headers, status, request);
+    }
+
+    static ProblemDetail validationProblem(List<ApiProblem.FieldError> errors) {
+        var problem = ApiException.problem(HttpStatus.BAD_REQUEST, "request.validation_failed",
                 "Request validation failed.");
         problem.setProperty("errors", errors);
-        return handleExceptionInternal(exception, problem, headers, status, request);
+        return problem;
     }
 
     @Override

@@ -37,7 +37,9 @@ class AccessTokenScope {
             new Route(HttpMethod.PATCH, "/api/tasks/{taskId}"),
             new Route(HttpMethod.POST, "/api/tasks/{taskId}/move"),
             new Route(HttpMethod.GET, "/api/tasks/{taskId}/subtasks"),
-            new Route(HttpMethod.GET, "/api/tasks/{taskId}/comments"));
+            new Route(HttpMethod.GET, "/api/tasks/{taskId}/comments"),
+            new Route(HttpMethod.GET, "/api/tasks/{taskId}/time-entries"),
+            new Route(HttpMethod.POST, "/api/tasks/{taskId}/time-entries"));
 
     static RequestMatcher[] matchers() {
         var matcher = withDefaults();

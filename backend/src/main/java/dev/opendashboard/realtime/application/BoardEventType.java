@@ -12,6 +12,7 @@ public enum BoardEventType {
     TASK_DELETED("task.deleted"),
     TASK_COMMENTS_CHANGED("task.comments_changed"),
     TASK_ATTACHMENTS_CHANGED("task.attachments_changed"),
+    TASK_TIME_CHANGED("task.time_changed"),
     BOARD_UPDATED("board.updated"),
     BOARD_DELETED("board.deleted");
 

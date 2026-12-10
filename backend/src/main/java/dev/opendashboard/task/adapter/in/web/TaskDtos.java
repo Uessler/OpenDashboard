@@ -143,7 +143,7 @@ final class TaskDtos {
     @Schema(name = "Task", requiredProperties = {"id", "number", "title", "statusId", "position",
             "priority", "assignee", "dueDate", "labels", "creatorId", "createdAt", "updatedAt", "version",
             "description", "boardId", "creator", "parentId", "parentNumber", "parent",
-            "subtaskCount", "subtaskDoneCount", "commentCount", "attachmentCount"})
+            "subtaskCount", "subtaskDoneCount", "commentCount", "attachmentCount", "timeSpentMinutes"})
     record TaskResponse(UUID id, long number, String title, UUID statusId, String position, TaskPriority priority,
                         TaskAssigneeResponse assignee,
                         @Schema(nullable = true) LocalDate dueDate, List<TaskLabelResponse> labels,
@@ -151,7 +151,7 @@ final class TaskDtos {
                         @Schema(nullable = true) String description, UUID boardId, TaskUserResponse creator,
                         @Schema(nullable = true) UUID parentId, @Schema(nullable = true) Long parentNumber,
                         TaskParentResponse parent, long subtaskCount, long subtaskDoneCount, long commentCount,
-                        long attachmentCount) {
+                        long attachmentCount, long timeSpentMinutes) {
 
         static TaskResponse from(TaskView view) {
             var task = view.task();
@@ -162,7 +162,8 @@ final class TaskDtos {
                     task.creatorId(), task.createdAt(), task.updatedAt(), task.version(), task.description(),
                     task.boardId(), TaskUserResponse.from(view.creator()), parent == null ? null : parent.id(),
                     parent == null ? null : parent.number(), parent, view.counts().subtaskCount(),
-                    view.counts().subtaskDoneCount(), view.counts().commentCount(), view.counts().attachmentCount());
+                    view.counts().subtaskDoneCount(), view.counts().commentCount(), view.counts().attachmentCount(),
+                    view.timeSpentMinutes());
         }
     }
 

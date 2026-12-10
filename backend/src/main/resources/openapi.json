@@ -275,7 +275,7 @@
     },
     "/api/boards/{boardId}/events" : {
       "get" : {
-        "description" : "Each SSE message contains `event: <type>` and `data: <JSON>`.\n\n| Event | JSON data |\n| --- | --- |\n| `ready` | `{}` |\n| `task.created`, `task.deleted` | `{taskId, parentId?, actorId}` |\n| `task.updated`, `task.moved` | `{taskId, parentId?, actorId, version}` |\n| `task.comments_changed`, `task.attachments_changed` | `{taskId, actorId}` |\n| `board.updated`, `board.deleted` | `{boardId, actorId}` |\n\nAll IDs are UUIDs. `parentId` is present for subtasks. `version` is the committed task version.\nThe server sends a `: ping` comment every 25 seconds by default. A stream lasts at most 30 minutes.\nThe eleventh subscription for a user closes their oldest stream. Leaving the team closes streams for\nthat team. Deleting the board sends `board.deleted` and closes its streams. Reconnect and refetch to\nresynchronize after a disconnect. The server does not replay events or use Last-Event-ID.\n",
+        "description" : "Each SSE message contains `event: <type>` and `data: <JSON>`.\n\n| Event | JSON data |\n| --- | --- |\n| `ready` | `{}` |\n| `task.created`, `task.deleted` | `{taskId, parentId?, actorId}` |\n| `task.updated`, `task.moved` | `{taskId, parentId?, actorId, version}` |\n| `task.comments_changed`, `task.attachments_changed` | `{taskId, actorId}` |\n| `task.time_changed` | `{taskId, parentId, actorId}` (parentId is null for top-level tasks) |\n| `board.updated`, `board.deleted` | `{boardId, actorId}` |\n\nAll IDs are UUIDs. `parentId` is present for subtasks. `version` is the committed task version.\nThe server sends a `: ping` comment every 25 seconds by default. A stream lasts at most 30 minutes.\nThe eleventh subscription for a user closes their oldest stream. Leaving the team closes streams for\nthat team. Deleting the board sends `board.deleted` and closes its streams. Reconnect and refetch to\nresynchronize after a disconnect. The server does not replay events or use Last-Event-ID.\n",
         "operationId" : "subscribeBoardEvents",
         "parameters" : [ {
           "in" : "path",
@@ -298,6 +298,8 @@
                     "$ref" : "#/components/schemas/TaskEventData"
                   }, {
                     "$ref" : "#/components/schemas/TaskActivityEventData"
+                  }, {
+                    "$ref" : "#/components/schemas/TaskTimeEventData"
                   }, {
                     "$ref" : "#/components/schemas/BoardEventData"
                   } ],
@@ -1975,6 +1977,110 @@
         "tags" : [ "task-details-controller" ]
       }
     },
+    "/api/tasks/{taskId}/time-entries" : {
+      "get" : {
+        "description" : "Entries belong to the requested task and are sorted by work date and creation time, newest first. The total includes direct subtasks.",
+        "operationId" : "getTaskTime",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaskTime"
+                }
+              }
+            },
+            "description" : "Task time"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Get a task's time entries and totals",
+        "tags" : [ "time-entry-controller" ]
+      },
+      "post" : {
+        "description" : "Dates from 2000-01-01 through tomorrow in UTC are allowed. Returns time_entry.invalid_date or time_entry.limit_reached when applicable.",
+        "operationId" : "createTimeEntry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "taskId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimeEntryCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimeEntry"
+                }
+              }
+            },
+            "description" : "Time entry created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/AccessTokenRateLimited"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        }, {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Log time on a task as the current user",
+        "tags" : [ "time-entry-controller" ]
+      }
+    },
     "/api/teams" : {
       "get" : {
         "operationId" : "listTeams",
@@ -2538,6 +2644,268 @@
         "tags" : [ "board-controller" ]
       }
     },
+    "/api/teams/{teamId}/reports/progress" : {
+      "get" : {
+        "description" : "The inclusive period applies to deliveries and cycle metrics. Attention and openNow reflect the current board. The userId filter selects the current assignee across the report. Members see the team's progress but only their own workload row. Personal access tokens cannot access this report.",
+        "operationId" : "getProgressReport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "IANA timezone",
+          "in" : "query",
+          "name" : "tz",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "UTC"
+          }
+        }, {
+          "in" : "query",
+          "name" : "boardId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "staleDays",
+          "required" : false,
+          "schema" : {
+            "maximum" : 90,
+            "minimum" : 1,
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 7
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProgressReport"
+                }
+              }
+            },
+            "description" : "Aggregated progress report"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Report task progress for a team",
+        "tags" : [ "progress-report-controller" ]
+      }
+    },
+    "/api/teams/{teamId}/reports/time" : {
+      "get" : {
+        "description" : "Owners and admins see team breakdowns. Members only see their own breakdowns. Everyone on the team can see the aggregate for the selected boards, independent of userId. Returns report.invalid_period for an invalid period and report.forbidden_user if a member selects another user.",
+        "operationId" : "getTimeReport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "boardId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimeReport"
+                }
+              }
+            },
+            "description" : "Aggregated time report"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "session" : [ ]
+        } ],
+        "summary" : "Report time for a team over an inclusive date range",
+        "tags" : [ "time-report-controller" ]
+      }
+    },
+    "/api/time-entries/{timeEntryId}" : {
+      "delete" : {
+        "operationId" : "deleteTimeEntry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "timeEntryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Time entry deleted"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Delete a time entry as its author, the owner or an admin",
+        "tags" : [ "time-entry-controller" ]
+      },
+      "patch" : {
+        "description" : "Omitted fields stay unchanged. Null or blank clears note. A stale version returns time_entry.version_conflict.",
+        "operationId" : "updateTimeEntry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "timeEntryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TimeEntryPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TimeEntry"
+                }
+              }
+            },
+            "description" : "Time entry updated"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "csrf" : [ ],
+          "session" : [ ]
+        } ],
+        "summary" : "Update a time entry as its author",
+        "tags" : [ "time-entry-controller" ]
+      }
+    },
     "/logout" : {
       "post" : {
         "operationId" : "logout",
@@ -2763,6 +3131,50 @@
           }
         }
       },
+      "AttentionTask" : {
+        "required" : [ "assignee", "boardId", "boardName", "dueDate", "lastActivityAt", "parentNumber", "statusName", "taskId", "taskNumber", "taskTitle" ],
+        "type" : "object",
+        "properties" : {
+          "assignee" : {
+            "$ref" : "#/components/schemas/TaskAssignee"
+          },
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "boardName" : {
+            "type" : "string"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date",
+            "nullable" : true
+          },
+          "lastActivityAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "parentNumber" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "statusName" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "taskNumber" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taskTitle" : {
+            "type" : "string"
+          }
+        }
+      },
       "Board" : {
         "required" : [ "createdAt", "description", "id", "labels", "name", "statuses", "teamId", "updatedAt", "version" ],
         "type" : "object",
@@ -2841,7 +3253,7 @@
       },
       "BoardEventType" : {
         "type" : "string",
-        "enum" : [ "ready", "task.created", "task.updated", "task.moved", "task.deleted", "task.comments_changed", "task.attachments_changed", "board.updated", "board.deleted" ]
+        "enum" : [ "ready", "task.created", "task.updated", "task.moved", "task.deleted", "task.comments_changed", "task.attachments_changed", "task.time_changed", "board.updated", "board.deleted" ]
       },
       "BoardPatchRequest" : {
         "required" : [ "version" ],
@@ -3093,7 +3505,7 @@
           },
           "field" : {
             "type" : "string",
-            "enum" : [ "created", "title", "description", "priority", "dueDate", "status", "assignee", "labels", "attachment" ]
+            "enum" : [ "created", "title", "description", "priority", "dueDate", "status", "assignee", "labels", "attachment", "time_entry" ]
           },
           "id" : {
             "type" : "string",
@@ -3107,6 +3519,8 @@
               "$ref" : "#/components/schemas/HistoryReference"
             }, {
               "$ref" : "#/components/schemas/HistoryAttachment"
+            }, {
+              "$ref" : "#/components/schemas/HistoryTimeEntry"
             }, {
               "type" : "array",
               "items" : {
@@ -3122,6 +3536,8 @@
               "$ref" : "#/components/schemas/HistoryReference"
             }, {
               "$ref" : "#/components/schemas/HistoryAttachment"
+            }, {
+              "$ref" : "#/components/schemas/HistoryTimeEntry"
             }, {
               "type" : "array",
               "items" : {
@@ -3141,6 +3557,31 @@
           },
           "name" : {
             "type" : "string"
+          }
+        }
+      },
+      "HistoryTimeEntry" : {
+        "required" : [ "id", "minutes", "userId", "userName", "workedOn" ],
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "userName" : {
+            "type" : "string"
+          },
+          "workedOn" : {
+            "type" : "string",
+            "format" : "date"
           }
         }
       },
@@ -3424,13 +3865,217 @@
           }
         }
       },
+      "ProgressAttention" : {
+        "required" : [ "overdue", "stale", "staleDays", "taskCount", "unassigned" ],
+        "type" : "object",
+        "properties" : {
+          "overdue" : {
+            "$ref" : "#/components/schemas/ProgressAttentionList"
+          },
+          "stale" : {
+            "$ref" : "#/components/schemas/ProgressAttentionList"
+          },
+          "staleDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "taskCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unassigned" : {
+            "$ref" : "#/components/schemas/ProgressAttentionList"
+          }
+        }
+      },
+      "ProgressAttentionList" : {
+        "required" : [ "count", "tasks" ],
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tasks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AttentionTask"
+            }
+          }
+        }
+      },
+      "ProgressCycle" : {
+        "required" : [ "measuredCount", "medianHours", "p85Hours", "statuses" ],
+        "type" : "object",
+        "properties" : {
+          "measuredCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "medianHours" : {
+            "type" : "number",
+            "nullable" : true
+          },
+          "p85Hours" : {
+            "type" : "number",
+            "nullable" : true
+          },
+          "statuses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProgressCycleStatus"
+            }
+          }
+        }
+      },
+      "ProgressCycleStatus" : {
+        "required" : [ "boardId", "boardName", "medianHours", "statusId", "statusName", "taskCount" ],
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "boardName" : {
+            "type" : "string"
+          },
+          "medianHours" : {
+            "type" : "number"
+          },
+          "statusId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "statusName" : {
+            "type" : "string"
+          },
+          "taskCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ProgressDeliveries" : {
+        "required" : [ "created", "delivered", "openNow", "reopened", "weeks" ],
+        "type" : "object",
+        "properties" : {
+          "created" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "delivered" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "openNow" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reopened" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "weeks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProgressWeek"
+            }
+          }
+        }
+      },
+      "ProgressReport" : {
+        "required" : [ "attention", "cycle", "deliveries", "from", "scope", "to", "workload" ],
+        "type" : "object",
+        "properties" : {
+          "attention" : {
+            "$ref" : "#/components/schemas/ProgressAttention"
+          },
+          "cycle" : {
+            "$ref" : "#/components/schemas/ProgressCycle"
+          },
+          "deliveries" : {
+            "$ref" : "#/components/schemas/ProgressDeliveries"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "scope" : {
+            "type" : "string",
+            "enum" : [ "TEAM", "SELF" ]
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "workload" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProgressWorkload"
+            }
+          }
+        }
+      },
+      "ProgressWeek" : {
+        "required" : [ "created", "delivered", "weekStart" ],
+        "type" : "object",
+        "properties" : {
+          "created" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "delivered" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "weekStart" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "ProgressWorkload" : {
+        "required" : [ "active", "delivered", "inProgress", "notStarted", "overdue", "stale", "user" ],
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "delivered" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inProgress" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "notStarted" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "overdue" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stale" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          }
+        }
+      },
       "Status" : {
-        "required" : [ "category", "id", "name", "position", "version" ],
+        "required" : [ "category", "countsAsDelivery", "id", "name", "position", "version" ],
         "type" : "object",
         "properties" : {
           "category" : {
             "type" : "string",
             "enum" : [ "TODO", "IN_PROGRESS", "DONE" ]
+          },
+          "countsAsDelivery" : {
+            "type" : "boolean"
           },
           "id" : {
             "type" : "string",
@@ -3455,6 +4100,10 @@
           "category" : {
             "type" : "string",
             "enum" : [ "TODO", "IN_PROGRESS", "DONE" ]
+          },
+          "countsAsDelivery" : {
+            "type" : "boolean",
+            "default" : true
           },
           "name" : {
             "maxLength" : 200,
@@ -3484,6 +4133,9 @@
             "type" : "string",
             "enum" : [ "TODO", "IN_PROGRESS", "DONE" ]
           },
+          "countsAsDelivery" : {
+            "type" : "boolean"
+          },
           "name" : {
             "maxLength" : 200,
             "minLength" : 1,
@@ -3497,7 +4149,7 @@
         }
       },
       "Task" : {
-        "required" : [ "assignee", "attachmentCount", "boardId", "commentCount", "createdAt", "creator", "creatorId", "description", "dueDate", "id", "labels", "number", "parent", "parentId", "parentNumber", "position", "priority", "statusId", "subtaskCount", "subtaskDoneCount", "title", "updatedAt", "version" ],
+        "required" : [ "assignee", "attachmentCount", "boardId", "commentCount", "createdAt", "creator", "creatorId", "description", "dueDate", "id", "labels", "number", "parent", "parentId", "parentNumber", "position", "priority", "statusId", "subtaskCount", "subtaskDoneCount", "timeSpentMinutes", "title", "updatedAt", "version" ],
         "type" : "object",
         "properties" : {
           "assignee" : {
@@ -3578,6 +4230,10 @@
             "format" : "int64"
           },
           "subtaskDoneCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "timeSpentMinutes" : {
             "type" : "integer",
             "format" : "int64"
           },
@@ -3847,6 +4503,49 @@
           }
         }
       },
+      "TaskTime" : {
+        "required" : [ "entries", "ownMinutes", "subtaskMinutes", "totalMinutes" ],
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TimeEntry"
+            }
+          },
+          "ownMinutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subtaskMinutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalMinutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TaskTimeEventData" : {
+        "required" : [ "actorId", "parentId", "taskId" ],
+        "type" : "object",
+        "properties" : {
+          "actorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "nullable" : true
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "TaskUser" : {
         "required" : [ "avatarUrl", "id", "name" ],
         "type" : "object",
@@ -3897,6 +4596,193 @@
             "maxLength" : 200,
             "minLength" : 0,
             "type" : "string"
+          }
+        }
+      },
+      "TimeEntry" : {
+        "required" : [ "createdAt", "id", "minutes", "note", "taskId", "updatedAt", "user", "version", "workedOn" ],
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "note" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "workedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "TimeEntryCreateRequest" : {
+        "required" : [ "minutes", "workedOn" ],
+        "type" : "object",
+        "properties" : {
+          "minutes" : {
+            "maximum" : 1440,
+            "minimum" : 1,
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "note" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string",
+            "nullable" : true
+          },
+          "workedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "TimeEntryPatchRequest" : {
+        "required" : [ "version" ],
+        "type" : "object",
+        "properties" : {
+          "minutes" : {
+            "maximum" : 1440,
+            "minimum" : 1,
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "note" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string",
+            "nullable" : true
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "workedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "TimeReport" : {
+        "required" : [ "byTask", "byUser", "from", "scope", "selectedMinutes", "teamMinutes", "to" ],
+        "type" : "object",
+        "properties" : {
+          "byTask" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TimeReportTask"
+            }
+          },
+          "byUser" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TimeReportUser"
+            }
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "scope" : {
+            "type" : "string",
+            "enum" : [ "TEAM", "SELF" ]
+          },
+          "selectedMinutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teamMinutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "TimeReportTask" : {
+        "required" : [ "boardId", "boardName", "lastWorkedOn", "minutes", "parentNumber", "taskId", "taskNumber", "taskTitle", "user" ],
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "boardName" : {
+            "type" : "string"
+          },
+          "lastWorkedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "parentNumber" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "taskId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "taskNumber" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taskTitle" : {
+            "type" : "string"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/TaskUser"
+          }
+        }
+      },
+      "TimeReportUser" : {
+        "required" : [ "active", "minutes", "taskCount", "user" ],
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taskCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/TaskUser"
           }
         }
       },

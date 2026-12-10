@@ -22,6 +22,7 @@ class BoardStatusEntity {
 
     @Enumerated(EnumType.STRING)
     private StatusCategory category;
+    private boolean countsAsDelivery;
     private String position;
 
     @Version
@@ -39,10 +40,11 @@ class BoardStatusEntity {
     void update(BoardStatus status) {
         name = status.name();
         category = status.category();
+        countsAsDelivery = status.countsAsDelivery();
         position = status.position();
     }
 
     BoardStatus toDomain() {
-        return new BoardStatus(id, boardId, name, category, position, version);
+        return new BoardStatus(id, boardId, name, category, countsAsDelivery, position, version);
     }
 }

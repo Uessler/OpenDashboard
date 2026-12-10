@@ -23,9 +23,11 @@ public interface BoardUseCases {
 
     void deleteBoard(UserId actor, UUID boardId);
 
-    BoardStatus createStatus(UserId actor, UUID boardId, String name, StatusCategory category);
+    BoardStatus createStatus(UserId actor, UUID boardId, String name, StatusCategory category,
+                             boolean countsAsDelivery);
 
-    BoardStatus updateStatus(UserId actor, UUID statusId, String name, StatusCategory category, long version);
+    BoardStatus updateStatus(UserId actor, UUID statusId, String name, StatusCategory category,
+                             Boolean countsAsDelivery, long version);
 
     List<BoardStatus> reorderStatuses(UserId actor, UUID boardId, List<UUID> statusIds);
 

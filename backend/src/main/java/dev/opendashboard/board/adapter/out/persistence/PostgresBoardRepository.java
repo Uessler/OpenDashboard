@@ -12,8 +12,10 @@ import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Repository
 class PostgresBoardRepository implements BoardRepository {
@@ -74,6 +76,14 @@ class PostgresBoardRepository implements BoardRepository {
                         row.getObject("id", UUID.class), row.getString("name"), row.getLong("task_count"),
                         row.getObject("updated_at", OffsetDateTime.class).toInstant()))
                 .list();
+    }
+
+    @Override
+    public Map<UUID, String> listNames(UUID teamId) {
+        return database.sql("SELECT id, name FROM boards WHERE team_id = :team")
+                .param("team", teamId)
+                .query((row, index) -> Map.entry(row.getObject("id", UUID.class), row.getString("name")))
+                .stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     @Override

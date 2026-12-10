@@ -180,6 +180,32 @@ class AccessTokenIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void allowsReadingAndLoggingTimeWithPatButRejectsOtherTimeRoutes() throws Exception {
+        Browser owner = login("Time owner");
+        Browser other = login("Other owner");
+        String token = createToken(owner, Map.of("name", "Time client")).path("token").asString();
+        String outsidersToken = createToken(other, Map.of("name", "Other time client")).path("token").asString();
+        String team = id(body(owner.send("POST", "/api/teams", Map.of("name", "Time team"), true), 201));
+        String board = id(body(owner.send("POST", "/api/teams/" + team + "/boards", Map.of("name", "Time"), true), 201));
+        String taskId = id(body(owner.send("POST", "/api/boards/" + board + "/tasks", Map.of("title", "Time"), true), 201));
+        String task = "/api/tasks/" + taskId;
+        String entries = task + "/time-entries";
+
+        var entry = tokenBody(bearer("POST", entries, Map.of("minutes", 20, "workedOn", "2024-01-01"), token), 201);
+        assertThat(id(entry.path("user"))).isEqualTo(owner.id);
+        assertThat(tokenBody(bearer("GET", entries, null, token), 200).path("totalMinutes").asLong()).isEqualTo(20);
+        assertThat(tokenBody(bearer("GET", task, null, token), 200).path("timeSpentMinutes").asLong()).isEqualTo(20);
+        tokenProblem(bearer("GET", entries, null, outsidersToken), 404, "resource.not_found");
+        tokenProblem(bearer("POST", entries, Map.of("minutes", 20, "workedOn", "2024-01-01"), outsidersToken),
+                404, "resource.not_found");
+        String path = "/api/time-entries/" + id(entry);
+        tokenProblem(bearer("PATCH", path, Map.of("minutes", 30, "version", 0), token), 403, "auth.token_scope");
+        tokenProblem(bearer("DELETE", path, null, token), 403, "auth.token_scope");
+        tokenProblem(bearer("GET", "/api/teams/" + team + "/reports/time?from=2024-01-01&to=2024-01-01",
+                null, token), 403, "auth.token_scope");
+    }
+
+    @Test
     void serializesIssuanceAtTheActiveTokenLimit() throws Exception {
         Browser owner = login("Owner");
         var payload = Map.of("name", "Token");

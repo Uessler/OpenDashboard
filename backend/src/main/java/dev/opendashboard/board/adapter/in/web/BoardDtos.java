@@ -55,7 +55,8 @@ final class BoardDtos {
         }
     }
 
-    record StatusCreateRequest(@NotBlank @Size(max = 200) String name, @NotNull StatusCategory category) {
+    record StatusCreateRequest(@NotBlank @Size(max = 200) String name, @NotNull StatusCategory category,
+                               @Schema(defaultValue = "true") Boolean countsAsDelivery) {
     }
 
     static final class StatusPatchRequest {
@@ -65,6 +66,9 @@ final class BoardDtos {
 
         @JsonSetter(nulls = Nulls.FAIL)
         public StatusCategory category;
+
+        @JsonSetter(nulls = Nulls.FAIL)
+        public Boolean countsAsDelivery;
 
         @NotNull @PositiveOrZero
         public Long version;
@@ -114,11 +118,13 @@ final class BoardDtos {
         }
     }
 
-    @Schema(name = "Status", requiredProperties = {"id", "name", "category", "position", "version"})
-    record StatusResponse(UUID id, String name, StatusCategory category, String position, long version) {
+    @Schema(name = "Status", requiredProperties = {"id", "name", "category", "countsAsDelivery", "position", "version"})
+    record StatusResponse(UUID id, String name, StatusCategory category, boolean countsAsDelivery,
+                          String position, long version) {
 
         static StatusResponse from(BoardStatus status) {
-            return new StatusResponse(status.id(), status.name(), status.category(), status.position(), status.version());
+            return new StatusResponse(status.id(), status.name(), status.category(), status.countsAsDelivery(),
+                    status.position(), status.version());
         }
     }
 
