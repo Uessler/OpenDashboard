@@ -140,6 +140,7 @@ const SAMPLE_HOME: TeamHome = {
       },
     ],
   },
+  unassignedTasks: { count: 0, tasks: [] },
   boards: [
     {
       boardId: BOARD_1_ID,
@@ -397,6 +398,7 @@ describe('TeamOverviewPage (Phase 10 Home dashboard)', () => {
     const user = userEvent.setup();
     let homeData: TeamHome = {
       myTasks: { count: 0, tasks: [] },
+      unassignedTasks: { count: 0, tasks: [] },
       boards: [],
       activity: [],
     };
@@ -758,5 +760,316 @@ describe('TeamOverviewPage (Phase 10 Home dashboard)', () => {
       expect(homeFetchCount).toBeGreaterThan(fetchesBeforeUndo);
       expect(screen.getByText('Publicar release')).toBeInTheDocument();
     });
+  });
+
+  it('supports Phase 10.1 filters with counts, auto-resets emptied filter to Todas, hides board name for 1 board, and paginates at 20', async () => {
+    const user = userEvent.setup();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayIso = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+
+    const tasks22: TeamHome['myTasks']['tasks'] = [
+      {
+        taskId: 'task-ov',
+        taskNumber: 1,
+        taskTitle: 'Tarefa atrasada única',
+        parentNumber: null,
+        boardId: BOARD_1_ID,
+        boardName: 'Sprint 10',
+        statusId: 'st-doing',
+        statusName: 'Em revisão',
+        started: true,
+        priority: 'HIGH',
+        dueDate: yesterdayIso,
+        finishStatusId: 'st-done',
+      },
+      ...Array.from({ length: 21 }, (_, idx) => ({
+        taskId: `task-todo-${idx + 2}`,
+        taskNumber: idx + 2,
+        taskTitle: `Tarefa pendente ${idx + 2}`,
+        parentNumber: null,
+        boardId: BOARD_1_ID,
+        boardName: 'Sprint 10',
+        statusId: 'st-todo',
+        statusName: 'Backlog',
+        started: false,
+        priority: 'MEDIUM' as const,
+        dueDate: null,
+        finishStatusId: 'st-done',
+      })),
+    ];
+
+    let homeData: TeamHome = {
+      myTasks: { count: tasks22.length, tasks: tasks22 },
+      unassignedTasks: { count: 0, tasks: [] },
+      boards: [SAMPLE_HOME.boards[0]!],
+      activity: [],
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, method, request } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(USER_ANA);
+      if (pathname === '/api/teams') return jsonResponse([TEAM_OWNER]);
+      if (pathname === `/api/teams/${TEAM_ID}`) return jsonResponse(TEAM_OWNER);
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/home`) return jsonResponse(homeData);
+      if (pathname === `/api/teams/${TEAM_ID}/reports/progress`) {
+        return jsonResponse(SAMPLE_PROGRESS);
+      }
+      if (pathname === `/api/boards/${BOARD_1_ID}/tasks` && method === 'GET') {
+        return jsonResponse([{ id: 'task-ov', statusId: 'st-doing' }]);
+      }
+      if (pathname.endsWith('/move') && method === 'POST') {
+        const taskId = pathname.split('/')[3]!;
+        const body = (await request?.json()) as { statusId: string };
+        homeData = {
+          ...homeData,
+          myTasks: {
+            count: homeData.myTasks.tasks.length - 1,
+            tasks: homeData.myTasks.tasks.filter((t) => t.taskId !== taskId),
+          },
+        };
+        return jsonResponse({
+          id: taskId,
+          boardId: BOARD_1_ID,
+          number: 1,
+          title: 'Tarefa atrasada única',
+          description: null,
+          statusId: body.statusId,
+          position: 'a0',
+          priority: 'HIGH',
+          assignee: null,
+          dueDate: yesterdayIso,
+          labels: [],
+          parentId: null,
+          parentNumber: null,
+          parent: null,
+          subtaskCount: 0,
+          subtaskDoneCount: 0,
+          commentCount: 0,
+          attachmentCount: 0,
+          creatorId: USER_ANA.id,
+          creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+          timeSpentMinutes: 0,
+          createdAt: '2026-12-01T12:00:00Z',
+          updatedAt: '2026-12-10T12:00:00Z',
+          version: 1,
+        });
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    renderApp([`/teams/${TEAM_ID}`]);
+
+    expect(await screen.findByText('Tarefa atrasada única')).toBeInTheDocument();
+
+    // Status name appears; board name does NOT appear inside My Tasks rows when all tasks are from 1 board
+    const myTasksCard = screen
+      .getByRole('heading', { name: 'Minhas tarefas' })
+      .closest('div[data-slot="card"], .rounded-xl') as HTMLElement;
+    expect(within(myTasksCard).getByText('Em revisão')).toBeInTheDocument();
+    expect(within(myTasksCard).queryByText('Sprint 10')).not.toBeInTheDocument();
+
+    // Pagination limit is 20: item 20 visible, item 21 hidden until "Ver mais"
+    expect(within(myTasksCard).getByText('Tarefa pendente 20')).toBeInTheDocument();
+    expect(within(myTasksCard).queryByText('Tarefa pendente 21')).not.toBeInTheDocument();
+    await user.click(within(myTasksCard).getByRole('button', { name: 'Ver mais' }));
+    expect(within(myTasksCard).getByText('Tarefa pendente 22')).toBeInTheDocument();
+
+    // Filters show accurate counts; selecting Atrasadas filters list; finishing last overdue returns to Todas
+    const filterGroup = within(myTasksCard).getByRole('group', {
+      name: 'Filtrar minhas tarefas',
+    });
+    const allBtn = within(filterGroup).getByRole('button', { name: /Todas\s*22/ });
+    const overdueBtn = within(filterGroup).getByRole('button', {
+      name: /Atrasadas\s*1/,
+    });
+    expect(allBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(overdueBtn);
+    expect(overdueBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(myTasksCard).queryByText('Tarefa pendente 2')).not.toBeInTheDocument();
+
+    await user.click(
+      within(myTasksCard).getByRole('button', {
+        name: 'Finalizar #1 Tarefa atrasada única',
+      }),
+    );
+
+    // Filter "Atrasadas" emptied -> disappears and active filter falls back to "Todas"
+    await waitFor(() => {
+      expect(
+        within(filterGroup).queryByRole('button', { name: /Atrasadas/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(filterGroup).getByRole('button', { name: /Todas\s*21/ }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(within(myTasksCard).getByText('Tarefa pendente 2')).toBeInTheDocument();
+    });
+  });
+
+  it('renders Sem responsável without finish circle, assigns task to me (GET + PATCH with version), and handles 409 conflict', async () => {
+    const user = userEvent.setup();
+    const unassignedTask: TeamHome['myTasks']['tasks'][number] = {
+      taskId: 'task-un-21',
+      taskNumber: 21,
+      taskTitle: 'Ajustar filtro',
+      parentNumber: null,
+      boardId: BOARD_2_ID,
+      boardName: 'Roadmap',
+      statusId: 'st-todo',
+      statusName: 'A fazer',
+      started: false,
+      priority: 'HIGH',
+      dueDate: null,
+      finishStatusId: 'st-done',
+    };
+
+    let homeData: TeamHome = {
+      myTasks: { count: 1, tasks: [SAMPLE_HOME.myTasks.tasks[0]!] },
+      unassignedTasks: { count: 1, tasks: [unassignedTask] },
+      boards: SAMPLE_HOME.boards,
+      activity: [],
+    };
+
+    let patchStatus = 200;
+    const patchPayloads: Array<{ assigneeId?: string | null; version: number }> = [];
+    let homeFetchCount = 0;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const { pathname, method, request } = getRequestInfo(input, init);
+      if (pathname === '/api/me') return jsonResponse(USER_ANA);
+      if (pathname === '/api/teams') return jsonResponse([TEAM_OWNER]);
+      if (pathname === `/api/teams/${TEAM_ID}`) return jsonResponse(TEAM_OWNER);
+      if (pathname === `/api/teams/${TEAM_ID}/boards`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/members`) return jsonResponse([]);
+      if (pathname === `/api/teams/${TEAM_ID}/home`) {
+        homeFetchCount += 1;
+        return jsonResponse(homeData);
+      }
+      if (pathname === `/api/teams/${TEAM_ID}/reports/progress`) {
+        return jsonResponse(SAMPLE_PROGRESS);
+      }
+      if (pathname === '/api/tasks/task-un-21' && method === 'GET') {
+        return jsonResponse({
+          id: 'task-un-21',
+          boardId: BOARD_2_ID,
+          number: 21,
+          title: 'Ajustar filtro',
+          description: null,
+          statusId: 'st-todo',
+          position: 'a0',
+          priority: 'HIGH',
+          assignee: null,
+          dueDate: null,
+          labels: [],
+          parentId: null,
+          parentNumber: null,
+          parent: null,
+          subtaskCount: 0,
+          subtaskDoneCount: 0,
+          commentCount: 0,
+          attachmentCount: 0,
+          creatorId: USER_ANA.id,
+          creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+          timeSpentMinutes: 0,
+          createdAt: '2026-12-01T12:00:00Z',
+          updatedAt: '2026-12-10T12:00:00Z',
+          version: 7,
+        });
+      }
+      if (pathname === '/api/tasks/task-un-21' && method === 'PATCH') {
+        const body = (await request?.json()) as {
+          assigneeId?: string | null;
+          version: number;
+        };
+        patchPayloads.push(body);
+        if (patchStatus === 409) {
+          return jsonResponse({ code: 'task.version_conflict', status: 409 }, 409);
+        }
+        homeData = {
+          ...homeData,
+          myTasks: {
+            count: 2,
+            tasks: [...homeData.myTasks.tasks, unassignedTask],
+          },
+          unassignedTasks: { count: 0, tasks: [] },
+        };
+        return jsonResponse({
+          id: 'task-un-21',
+          boardId: BOARD_2_ID,
+          number: 21,
+          title: 'Ajustar filtro',
+          description: null,
+          statusId: 'st-todo',
+          position: 'a0',
+          priority: 'HIGH',
+          assignee: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+          dueDate: null,
+          labels: [],
+          parentId: null,
+          parentNumber: null,
+          parent: null,
+          subtaskCount: 0,
+          subtaskDoneCount: 0,
+          commentCount: 0,
+          attachmentCount: 0,
+          creatorId: USER_ANA.id,
+          creator: { id: USER_ANA.id, name: USER_ANA.name, avatarUrl: null },
+          timeSpentMinutes: 0,
+          createdAt: '2026-12-01T12:00:00Z',
+          updatedAt: '2026-12-10T12:00:00Z',
+          version: 8,
+        });
+      }
+      throw new Error(`Unexpected request: ${method} ${pathname}`);
+    });
+
+    const view = renderApp([`/teams/${TEAM_ID}`]);
+
+    // Section appears with link to task, board name (2 boards total), NO finish circle, and WCAG-compliant button
+    expect(
+      await screen.findByText('Criadas por mim, sem responsável'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '#21 Ajustar filtro' })).toHaveAttribute(
+      'href',
+      `/teams/${TEAM_ID}/boards/${BOARD_2_ID}/tasks/task-un-21`,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Finalizar #21 Ajustar filtro' }),
+    ).not.toBeInTheDocument();
+
+    const assignBtn = screen.getByRole('button', {
+      name: 'Atribuir a mim #21 Ajustar filtro',
+    });
+
+    // 409 conflict shows alert and reloads /home
+    patchStatus = 409;
+    const fetchesBeforeConflict = homeFetchCount;
+    await user.click(assignBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Outra pessoa alterou este item. Suas alterações não foram salvas.',
+    );
+    expect(patchPayloads[0]).toEqual({ assigneeId: USER_ANA.id, version: 7 });
+    await waitFor(() => {
+      expect(homeFetchCount).toBeGreaterThan(fetchesBeforeConflict);
+    });
+
+    // Success moves task to top list, removes Sem responsável section, and moves focus sensibly
+    patchStatus = 200;
+    await user.click(assignBtn);
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Criadas por mim, sem responsável'),
+      ).not.toBeInTheDocument();
+      const movedFinishBtn = screen.getByRole('button', {
+        name: 'Finalizar #21 Ajustar filtro',
+      });
+      expect(movedFinishBtn).toBeInTheDocument();
+      expect(movedFinishBtn).toHaveFocus();
+    });
+    expect(patchPayloads[1]).toEqual({ assigneeId: USER_ANA.id, version: 7 });
+    view.unmount();
   });
 });

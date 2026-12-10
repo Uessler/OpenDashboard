@@ -132,6 +132,16 @@
         "dueToday": "hoje",
         "dueOverdue_one": "atrasada há {{count}} dia",
         "dueOverdue_other": "atrasada há {{count}} dias",
+        "filtersLabel": "Filtrar minhas tarefas",
+        "filters": {
+          "all": "Todas",
+          "overdue": "Atrasadas",
+          "inProgress": "Em andamento",
+          "todo": "A fazer"
+        },
+        "unassignedTitle": "Criadas por mim, sem responsável",
+        "assignToMe": "Atribuir a mim",
+        "assignToMeAriaLabel": "Atribuir a mim #{{number}} {{title}}",
         "groups": {
           "overdue": "Atrasadas",
           "today": "Hoje",
@@ -148,6 +158,7 @@
       },
       "boards": {
         "noTasks": "Sem tarefas",
+        "finishedCount_zero": "{{count}} finalizadas",
         "finishedCount_one": "{{count}} finalizada",
         "finishedCount_other": "{{count}} finalizadas",
         "inProgressCount": "{{count}} em andamento",

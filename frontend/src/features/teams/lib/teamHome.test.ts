@@ -3,10 +3,13 @@ import i18n from '@/locales/i18n';
 import type { HomeActivity, HomeMyTask } from '../api/teamsApi';
 import {
   coalesceHomeActivity,
+  countMyTaskFilters,
+  filterMyTasks,
   formatHomeActivityAction,
   formatHomeDueDate,
   getFirstName,
   groupMyTasks,
+  hasMultipleBoards,
   resolveUndoMoveNeighbors,
 } from './teamHome';
 
@@ -126,6 +129,56 @@ describe('teamHome helpers', () => {
     // Empty groups are omitted
     const onlyTodo = groupMyTasks([makeTask({ taskId: 'only', started: false })], now);
     expect(onlyTodo.map((g) => g.key)).toEqual(['todo']);
+  });
+
+  it('counts and filters my tasks (overdue by dueDate < today; inProgress/todo by started regardless of dueDate) and detects multiple boards', () => {
+    const now = new Date(2026, 11, 10, 23, 45, 0);
+    const tasks: HomeMyTask[] = [
+      makeTask({
+        taskId: 't1',
+        boardId: 'b-1',
+        dueDate: '2026-12-09',
+        started: true,
+      }),
+      makeTask({
+        taskId: 't2',
+        boardId: 'b-1',
+        dueDate: '2026-12-10',
+        started: true,
+      }),
+      makeTask({
+        taskId: 't3',
+        boardId: 'b-1',
+        dueDate: '2026-12-08',
+        started: false,
+      }),
+      makeTask({
+        taskId: 't4',
+        boardId: 'b-2',
+        dueDate: null,
+        started: false,
+      }),
+    ];
+
+    expect(countMyTaskFilters(tasks, now)).toEqual({
+      all: 4,
+      overdue: 2,
+      inProgress: 2,
+      todo: 2,
+    });
+    expect(filterMyTasks(tasks, 'overdue', now).map((t) => t.taskId)).toEqual([
+      't1',
+      't3',
+    ]);
+    expect(filterMyTasks(tasks, 'inProgress', now).map((t) => t.taskId)).toEqual([
+      't1',
+      't2',
+    ]);
+    expect(filterMyTasks(tasks, 'todo', now).map((t) => t.taskId)).toEqual(['t3', 't4']);
+
+    expect(hasMultipleBoards([])).toBe(false);
+    expect(hasMultipleBoards(tasks.slice(0, 3))).toBe(false);
+    expect(hasMultipleBoards(tasks)).toBe(true);
   });
 
   it('formats home due dates for overdue, today, weekday within 6 days, and date beyond', () => {

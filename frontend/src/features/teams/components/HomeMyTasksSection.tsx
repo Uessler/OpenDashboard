@@ -4,7 +4,8 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PriorityBadge } from '@/features/boards/components/PriorityBadge';
-import { useQuickMoveTask } from '@/features/tasks/api/tasksApi';
+import { getTodayIsoLocalDate } from '@/features/boards/lib/dueDate';
+import { useAssignTaskToMe, useQuickMoveTask } from '@/features/tasks/api/tasksApi';
 import { getTaskPagePath } from '@/features/tasks/lib/taskRoutes';
 import { apiClient } from '@/shared/api/client';
 import {
@@ -18,13 +19,19 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { type HomeMyTask, teamHomeQueryKey } from '../api/teamsApi';
 import {
+  countMyTaskFilters,
+  filterMyTasks,
   formatHomeDueDate,
   groupMyTasks,
+  hasMultipleBoards,
+  isMyTaskOverdue,
+  MY_TASK_FILTER_ORDER,
+  type MyTaskFilterKey,
   type MyTaskGroupKey,
   resolveUndoMoveNeighbors,
 } from '../lib/teamHome';
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 20;
 const UNDO_TIMEOUT_MS = 6_000;
 
 interface UndoNotice {
@@ -40,14 +47,23 @@ interface UndoNotice {
 interface HomeMyTasksSectionProps {
   teamId: string;
   tasks: HomeMyTask[];
+  unassignedTasks?: HomeMyTask[];
+  currentUserId?: string;
 }
 
-export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
+export function HomeMyTasksSection({
+  teamId,
+  tasks,
+  unassignedTasks = [],
+  currentUserId,
+}: HomeMyTasksSectionProps) {
   const { t, i18n } = useTranslation();
   const headingId = useId();
   const queryClient = useQueryClient();
   const quickMove = useQuickMoveTask(teamId);
+  const assignTaskToMe = useAssignTaskToMe(teamId);
 
+  const [selectedFilter, setSelectedFilter] = useState<MyTaskFilterKey>('all');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   // Tracks tasks hidden immediately after completion while waiting for `/home` to refresh.
   // Tied to `baseTasks` so any fresh `/home` fetch clears it automatically (reopened tasks reappear).
@@ -57,18 +73,25 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
   } | null>(null);
   const [exitingIds, setExitingIds] = useState<Set<string>>(() => new Set());
   const [undoingIds, setUndoingIds] = useState<Set<string>>(() => new Set());
+  const [assigningIds, setAssigningIds] = useState<Set<string>>(() => new Set());
   const [undoNotice, setUndoNotice] = useState<UndoNotice | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const inFlightCompleteRef = useRef<Set<string>>(new Set());
   const inFlightUndoRef = useRef<Set<string>>(new Set());
+  const inFlightAssignRef = useRef<Set<string>>(new Set());
   const latestTasksRef = useRef<HomeMyTask[]>(tasks);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rowFocusRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const assignFocusRefs = useRef<Map<string, HTMLElement>>(new Map());
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingFocusRef = useRef<{
     removedTaskId: string;
     target: string | 'heading';
+  } | null>(null);
+  const pendingAssignFocusRef = useRef<{
+    assignedTaskId: string;
+    nextUnassignedId: string | null;
   } | null>(null);
 
   useEffect(() => {
@@ -94,11 +117,40 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
     [activeHiddenIds, tasks],
   );
 
-  const allGroups = useMemo(() => groupMyTasks(remainingTasks), [remainingTasks]);
+  const filterCounts = useMemo(
+    () => countMyTaskFilters(remainingTasks),
+    [remainingTasks],
+  );
 
-  const { visibleGroups, flatVisibleIds, totalRemaining } = useMemo(() => {
+  if (selectedFilter !== 'all' && filterCounts[selectedFilter] === 0) {
+    setSelectedFilter('all');
+  }
+  const activeFilter: MyTaskFilterKey =
+    selectedFilter !== 'all' && filterCounts[selectedFilter] === 0
+      ? 'all'
+      : selectedFilter;
+
+  const visibleFilterKeys = useMemo(() => {
+    if (remainingTasks.length === 0) {
+      return [];
+    }
+    return MY_TASK_FILTER_ORDER.filter((key) => key === 'all' || filterCounts[key] > 0);
+  }, [filterCounts, remainingTasks.length]);
+
+  const filteredTasks = useMemo(
+    () => filterMyTasks(remainingTasks, activeFilter),
+    [activeFilter, remainingTasks],
+  );
+
+  const allGroups = useMemo(() => groupMyTasks(filteredTasks), [filteredTasks]);
+
+  const { visibleGroups, flatVisibleIds, totalFiltered } = useMemo(() => {
     let remainingBudget = visibleLimit;
-    const slicedGroups: Array<{ key: MyTaskGroupKey; tasks: HomeMyTask[] }> = [];
+    const slicedGroups: Array<{
+      key: MyTaskGroupKey;
+      tasks: HomeMyTask[];
+      totalCount: number;
+    }> = [];
     const flatIds: string[] = [];
 
     for (const group of allGroups) {
@@ -107,7 +159,11 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
       }
       const slice = group.tasks.slice(0, remainingBudget);
       if (slice.length > 0) {
-        slicedGroups.push({ key: group.key, tasks: slice });
+        slicedGroups.push({
+          key: group.key,
+          tasks: slice,
+          totalCount: group.tasks.length,
+        });
         for (const item of slice) {
           flatIds.push(item.taskId);
         }
@@ -118,9 +174,19 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
     return {
       visibleGroups: slicedGroups,
       flatVisibleIds: flatIds,
-      totalRemaining: remainingTasks.length,
+      totalFiltered: filteredTasks.length,
     };
-  }, [allGroups, remainingTasks.length, visibleLimit]);
+  }, [allGroups, filteredTasks.length, visibleLimit]);
+
+  const showBoardName = useMemo(
+    () => hasMultipleBoards([...filteredTasks, ...unassignedTasks]),
+    [filteredTasks, unassignedTasks],
+  );
+
+  const unassignedTaskIds = useMemo(
+    () => unassignedTasks.map((task) => task.taskId),
+    [unassignedTasks],
+  );
 
   useEffect(() => {
     const pending = pendingFocusRef.current;
@@ -139,6 +205,27 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
       headingRef.current?.focus({ preventScroll: true });
     }
   }, [flatVisibleIds]);
+
+  useEffect(() => {
+    const pending = pendingAssignFocusRef.current;
+    if (!pending || unassignedTaskIds.includes(pending.assignedTaskId)) {
+      return;
+    }
+    pendingAssignFocusRef.current = null;
+    if (pending.nextUnassignedId) {
+      const nextBtn = assignFocusRefs.current.get(pending.nextUnassignedId);
+      if (nextBtn) {
+        nextBtn.focus({ preventScroll: true });
+        return;
+      }
+    }
+    const movedRowEl = rowFocusRefs.current.get(pending.assignedTaskId);
+    if (movedRowEl) {
+      movedRowEl.focus({ preventScroll: true });
+      return;
+    }
+    headingRef.current?.focus({ preventScroll: true });
+  }, [flatVisibleIds, unassignedTaskIds]);
 
   function scheduleUndoClear(taskId: string) {
     if (undoTimerRef.current !== null) {
@@ -336,7 +423,58 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
     }
   }
 
-  const hasMore = totalRemaining > flatVisibleIds.length;
+  async function handleAssignToMe(task: HomeMyTask) {
+    if (!currentUserId || inFlightAssignRef.current.has(task.taskId)) {
+      return;
+    }
+
+    const currentIndex = unassignedTaskIds.indexOf(task.taskId);
+    const nextUnassignedId =
+      currentIndex >= 0
+        ? (unassignedTaskIds[currentIndex + 1] ??
+          unassignedTaskIds[currentIndex - 1] ??
+          null)
+        : null;
+    pendingAssignFocusRef.current = {
+      assignedTaskId: task.taskId,
+      nextUnassignedId,
+    };
+
+    inFlightAssignRef.current.add(task.taskId);
+    setAssigningIds((prev) => new Set(prev).add(task.taskId));
+    setActionError(null);
+
+    try {
+      await assignTaskToMe.mutateAsync({
+        taskId: task.taskId,
+        boardId: task.boardId,
+        assigneeId: currentUserId,
+      });
+    } catch (err) {
+      if (pendingAssignFocusRef.current?.assignedTaskId === task.taskId) {
+        pendingAssignFocusRef.current = null;
+      }
+      if (isVersionConflictError(err)) {
+        setActionError(t('conflict.dialog.description'));
+        void queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) });
+      } else {
+        setActionError(translateApiError(err, t).message);
+      }
+    } finally {
+      inFlightAssignRef.current.delete(task.taskId);
+      setAssigningIds((prev) => {
+        if (!prev.has(task.taskId)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.delete(task.taskId);
+        return next;
+      });
+    }
+  }
+
+  const todayIso = getTodayIsoLocalDate();
+  const hasMore = totalFiltered > flatVisibleIds.length;
   const isCurrentUndoPending = undoNotice ? undoingIds.has(undoNotice.taskId) : false;
 
   return (
@@ -351,9 +489,9 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
           >
             {t('teams.home.myTasks.title')}
           </CardTitle>
-          {totalRemaining > 0 && (
+          {remainingTasks.length > 0 && (
             <span className="text-muted-foreground text-xs tabular-nums">
-              {totalRemaining}
+              {remainingTasks.length}
             </span>
           )}
         </div>
@@ -369,6 +507,40 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
           </div>
         )}
 
+        {visibleFilterKeys.length > 0 && (
+          <div
+            role="group"
+            aria-label={t('teams.home.myTasks.filtersLabel')}
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {visibleFilterKeys.map((filterKey) => {
+              const isSelected = activeFilter === filterKey;
+              return (
+                <button
+                  key={filterKey}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setSelectedFilter(filterKey);
+                    setVisibleLimit(PAGE_SIZE);
+                  }}
+                  className={cn(
+                    'focus-visible:ring-ring inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                    isSelected
+                      ? 'border-primary/40 bg-accent text-accent-foreground font-medium'
+                      : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  <span>{t(`teams.home.myTasks.filters.${filterKey}`)}</span>{' '}
+                  <span className="tabular-nums opacity-80">
+                    {filterCounts[filterKey]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {visibleGroups.length === 0 ? (
           <p className="text-muted-foreground py-4 text-sm">
             {t('teams.home.myTasks.empty')}
@@ -379,11 +551,12 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
               <div key={group.key} className="space-y-1.5">
                 <h3
                   className={cn(
-                    'text-xs font-semibold tracking-wide uppercase',
+                    'flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase',
                     group.key === 'overdue' ? 'text-red-700' : 'text-muted-foreground',
                   )}
                 >
-                  {t(`teams.home.myTasks.groups.${group.key}`)}
+                  <span>{t(`teams.home.myTasks.groups.${group.key}`)}</span>{' '}
+                  <span className="font-normal tabular-nums">{group.totalCount}</span>
                 </h3>
 
                 <ul className="divide-border/60 divide-y">
@@ -392,7 +565,7 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
                     const dueLabel = task.dueDate
                       ? formatHomeDueDate(task.dueDate, t, i18n.language)
                       : null;
-                    const isOverdue = group.key === 'overdue';
+                    const isOverdue = isMyTaskOverdue(task, todayIso);
 
                     return (
                       <li
@@ -443,7 +616,7 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
                             >
                               <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
                                 #{task.taskNumber}
-                              </span>
+                              </span>{' '}
                               <span className="min-w-0 [overflow-wrap:anywhere]">
                                 {task.taskTitle}
                               </span>
@@ -470,7 +643,13 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
                           </div>
 
                           <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                            <span className="truncate">{task.boardName}</span>
+                            <span className="truncate">{task.statusName}</span>
+                            {showBoardName && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="truncate">{task.boardName}</span>
+                              </>
+                            )}
                             {dueLabel && (
                               <>
                                 <span aria-hidden="true">·</span>
@@ -531,6 +710,117 @@ export function HomeMyTasksSection({ teamId, tasks }: HomeMyTasksSectionProps) {
             >
               {t('teams.home.myTasks.undo')}
             </Button>
+          </div>
+        )}
+
+        {unassignedTasks.length > 0 && (
+          <div className="border-border/70 space-y-2 border-t pt-4">
+            <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+              <span>{t('teams.home.myTasks.unassignedTitle')}</span>{' '}
+              <span className="font-normal tabular-nums">{unassignedTasks.length}</span>
+            </h3>
+
+            <ul className="divide-border/60 divide-y">
+              {unassignedTasks.map((task) => {
+                const isAssigning = assigningIds.has(task.taskId);
+                const dueLabel = task.dueDate
+                  ? formatHomeDueDate(task.dueDate, t, i18n.language)
+                  : null;
+                const isOverdue = isMyTaskOverdue(task, todayIso);
+
+                return (
+                  <li
+                    key={task.taskId}
+                    className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-2.5 first:pt-1 last:pb-1"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                        <Link
+                          to={getTaskPagePath(teamId, task.boardId, task.taskId)}
+                          className="text-foreground hover:text-primary focus-visible:ring-ring inline-flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
+                            #{task.taskNumber}
+                          </span>{' '}
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            {task.taskTitle}
+                          </span>
+                        </Link>
+                        {task.parentNumber !== null && (
+                          <span
+                            className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums"
+                            title={t('tasks.counters.subtaskOf', {
+                              number: task.parentNumber,
+                            })}
+                          >
+                            <span aria-hidden="true">
+                              {t('tasks.counters.subtaskBadge', {
+                                number: task.parentNumber,
+                              })}
+                            </span>
+                            <span className="sr-only">
+                              {t('tasks.counters.subtaskOf', {
+                                number: task.parentNumber,
+                              })}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                        <span className="truncate">{task.statusName}</span>
+                        {showBoardName && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">{task.boardName}</span>
+                          </>
+                        )}
+                        {dueLabel && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span
+                              className={cn(
+                                'tabular-nums',
+                                isOverdue && 'font-medium text-red-700',
+                              )}
+                            >
+                              {dueLabel}
+                            </span>
+                          </>
+                        )}
+                        {task.priority !== 'MEDIUM' && (
+                          <PriorityBadge priority={task.priority} compact />
+                        )}
+                      </div>
+                    </div>
+
+                    {currentUserId && (
+                      <Button
+                        ref={(node) => {
+                          if (node) {
+                            assignFocusRefs.current.set(task.taskId, node);
+                          } else {
+                            assignFocusRefs.current.delete(task.taskId);
+                          }
+                        }}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isAssigning}
+                        aria-label={t('teams.home.myTasks.assignToMeAriaLabel', {
+                          number: task.taskNumber,
+                          title: task.taskTitle,
+                        })}
+                        onClick={() => void handleAssignToMe(task)}
+                        className="h-7 shrink-0 px-2.5 text-xs"
+                      >
+                        {t('teams.home.myTasks.assignToMe')}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         )}
       </CardContent>

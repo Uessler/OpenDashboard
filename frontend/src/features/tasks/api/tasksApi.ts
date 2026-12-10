@@ -470,6 +470,66 @@ export function useQuickMoveTask(teamId: string) {
   });
 }
 
+export function useAssignTaskToMe(teamId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      taskId,
+      assigneeId,
+    }: {
+      taskId: string;
+      boardId: string;
+      assigneeId: string;
+    }): Promise<Task> => {
+      const {
+        data: currentTask,
+        error: getError,
+        response: getResponse,
+      } = await apiClient.GET('/api/tasks/{taskId}', {
+        params: { path: { taskId } },
+      });
+      if (getError || !getResponse.ok || !currentTask) {
+        throw new ApiError(
+          getResponse.status,
+          isApiProblem(getError) ? getError : undefined,
+        );
+      }
+
+      const {
+        data: updatedTask,
+        error: patchError,
+        response: patchResponse,
+      } = await apiClient.PATCH('/api/tasks/{taskId}', {
+        params: { path: { taskId } },
+        body: {
+          assigneeId,
+          version: currentTask.version,
+        },
+      });
+      if (patchError || !patchResponse.ok || !updatedTask) {
+        throw new ApiError(
+          patchResponse.status,
+          isApiProblem(patchError) ? patchError : undefined,
+        );
+      }
+      return updatedTask;
+    },
+    onSuccess: async (task, variables) => {
+      queryClient.setQueryData(taskQueryKey(task.id), task);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: teamHomeQueryKey(teamId) }),
+        queryClient.invalidateQueries({
+          queryKey: boardTasksPrefixKey(variables.boardId),
+        }),
+        queryClient.invalidateQueries({ queryKey: taskQueryKey(task.id) }),
+        queryClient.invalidateQueries({ queryKey: taskHistoryQueryKey(task.id) }),
+        queryClient.invalidateQueries({ queryKey: teamReportsPrefixKey(teamId) }),
+      ]);
+    },
+  });
+}
+
 export function useDeleteTask(boardId: string, teamId?: string) {
   const queryClient = useQueryClient();
 

@@ -22,6 +22,93 @@ export interface MyTaskGroup {
   tasks: HomeMyTask[];
 }
 
+export type MyTaskFilterKey = 'all' | 'overdue' | 'inProgress' | 'todo';
+
+export const MY_TASK_FILTER_ORDER: readonly MyTaskFilterKey[] = [
+  'all',
+  'overdue',
+  'inProgress',
+  'todo',
+] as const;
+
+export function isMyTaskOverdue(
+  task: Pick<HomeMyTask, 'dueDate'>,
+  todayIso: string,
+): boolean {
+  return Boolean(task.dueDate && task.dueDate < todayIso);
+}
+
+export function matchesMyTaskFilter(
+  task: Pick<HomeMyTask, 'dueDate' | 'started'>,
+  filter: MyTaskFilterKey,
+  todayIso: string,
+): boolean {
+  switch (filter) {
+    case 'all':
+      return true;
+    case 'overdue':
+      return isMyTaskOverdue(task, todayIso);
+    case 'inProgress':
+      return task.started;
+    case 'todo':
+      return !task.started;
+  }
+}
+
+export function countMyTaskFilters(
+  tasks: readonly Pick<HomeMyTask, 'dueDate' | 'started'>[],
+  now: Date = new Date(),
+): Record<MyTaskFilterKey, number> {
+  const todayIso = getTodayIsoLocalDate(now);
+  let overdue = 0;
+  let inProgress = 0;
+  let todo = 0;
+
+  for (const task of tasks) {
+    if (isMyTaskOverdue(task, todayIso)) {
+      overdue += 1;
+    }
+    if (task.started) {
+      inProgress += 1;
+    } else {
+      todo += 1;
+    }
+  }
+
+  return {
+    all: tasks.length,
+    overdue,
+    inProgress,
+    todo,
+  };
+}
+
+export function filterMyTasks<T extends Pick<HomeMyTask, 'dueDate' | 'started'>>(
+  tasks: readonly T[],
+  filter: MyTaskFilterKey,
+  now: Date = new Date(),
+): T[] {
+  if (filter === 'all') {
+    return [...tasks];
+  }
+  const todayIso = getTodayIsoLocalDate(now);
+  return tasks.filter((task) => matchesMyTaskFilter(task, filter, todayIso));
+}
+
+export function hasMultipleBoards(
+  tasks: readonly Pick<HomeMyTask, 'boardId'>[],
+): boolean {
+  let firstBoardId: string | null = null;
+  for (const task of tasks) {
+    if (firstBoardId === null) {
+      firstBoardId = task.boardId;
+    } else if (task.boardId !== firstBoardId) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function getFirstName(fullName: string | null | undefined): string {
   const trimmed = fullName?.trim() ?? '';
   if (!trimmed) {

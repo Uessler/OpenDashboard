@@ -132,6 +132,16 @@
         "dueToday": "today",
         "dueOverdue_one": "overdue by {{count}} day",
         "dueOverdue_other": "overdue by {{count}} days",
+        "filtersLabel": "Filter my tasks",
+        "filters": {
+          "all": "All",
+          "overdue": "Overdue",
+          "inProgress": "In progress",
+          "todo": "To do"
+        },
+        "unassignedTitle": "Created by me, unassigned",
+        "assignToMe": "Assign to me",
+        "assignToMeAriaLabel": "Assign to me #{{number}} {{title}}",
         "groups": {
           "overdue": "Overdue",
           "today": "Today",
@@ -148,6 +158,7 @@
       },
       "boards": {
         "noTasks": "No tasks",
+        "finishedCount_zero": "{{count}} finished",
         "finishedCount_one": "{{count}} finished",
         "finishedCount_other": "{{count}} finished",
         "inProgressCount": "{{count}} in progress",

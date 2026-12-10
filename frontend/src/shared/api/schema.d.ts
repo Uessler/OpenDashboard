@@ -1445,6 +1445,7 @@ export interface components {
             activity: components["schemas"]["HomeActivity"][];
             boards: components["schemas"]["HomeBoard"][];
             myTasks: components["schemas"]["MyTasks"];
+            unassignedTasks: components["schemas"]["MyTasks"];
         };
         TeamNameRequest: {
             name: string;

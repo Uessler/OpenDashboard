@@ -336,6 +336,9 @@ export function TeamOverviewPage() {
   const homeMyTasks = Array.isArray(homeQuery.data?.myTasks?.tasks)
     ? homeQuery.data.myTasks.tasks
     : [];
+  const homeUnassignedTasks = Array.isArray(homeQuery.data?.unassignedTasks?.tasks)
+    ? homeQuery.data.unassignedTasks.tasks
+    : [];
   const homeActivity = Array.isArray(homeQuery.data?.activity)
     ? homeQuery.data.activity
     : [];
@@ -451,7 +454,13 @@ export function TeamOverviewPage() {
     );
 
   const myTasksSection = homeQuery.data ? (
-    <HomeMyTasksSection key={team.id} teamId={team.id} tasks={homeMyTasks} />
+    <HomeMyTasksSection
+      key={team.id}
+      teamId={team.id}
+      tasks={homeMyTasks}
+      unassignedTasks={homeUnassignedTasks}
+      currentUserId={currentUser?.id}
+    />
   ) : null;
 
   const teamNumbersSection = <HomeTeamNumbersCard teamId={team.id} />;
